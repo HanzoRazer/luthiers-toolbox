@@ -34,6 +34,155 @@ from ..calculators.acoustic_body_volume import (
 )
 
 
+class OffsetSide(str, Enum):
+    """Requested machining side of a closed-profile offset (INV-037 R6)."""
+    OUTSIDE = "outside"  # toolpath must contain the profile (perimeter cut-out)
+    INSIDE = "inside"    # toolpath must be contained by the profile (binding, pocket)
+
+
+class OffsetContainmentError(ValueError):
+    """An offset toolpath failed its containment verification; no G-code is emitted."""
+
+
+def _signed_area(points: List[Tuple[float, float]]) -> float:
+    n = len(points)
+    return 0.5 * sum(points[i][0] * points[(i + 1) % n][1] - points[(i + 1) % n][0] * points[i][1]
+                     for i in range(n))
+
+
+def _point_in_polygon(pt: Tuple[float, float], poly: List[Tuple[float, float]]) -> bool:
+    x, y = pt
+    inside = False
+    n = len(poly)
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            inside = not inside
+    return inside
+
+
+def _segments_touch(a, b, c, d) -> bool:
+    """True if segments ab and cd intersect (touching counts)."""
+    def orient(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    def on_seg(p, q, r):
+        return min(p[0], r[0]) <= q[0] <= max(p[0], r[0]) and min(p[1], r[1]) <= q[1] <= max(p[1], r[1])
+
+    o1, o2, o3, o4 = orient(a, b, c), orient(a, b, d), orient(c, d, a), orient(c, d, b)
+    if o1 and o2 and o3 and o4 and ((o1 > 0) != (o2 > 0)) and ((o3 > 0) != (o4 > 0)):
+        return True
+    return ((o1 == 0 and on_seg(a, c, b)) or (o2 == 0 and on_seg(a, d, b))
+            or (o3 == 0 and on_seg(c, a, d)) or (o4 == 0 and on_seg(c, b, d)))
+
+
+def _is_simple(poly: List[Tuple[float, float]]) -> bool:
+    """True if no two non-adjacent edges of the closed polygon touch."""
+    n = len(poly)
+    for i in range(n):
+        a, b = poly[i], poly[(i + 1) % n]
+        for j in range(i + 2, n):
+            if i == 0 and j == n - 1:
+                continue  # adjacent through the closing edge
+            if _segments_touch(a, b, poly[j], poly[(j + 1) % n]):
+                return False
+    return True
+
+
+def verify_offset_containment(
+    source: List[Tuple[float, float]],
+    path: List[Tuple[float, float]],
+    side: OffsetSide,
+) -> None:
+    """Verify an offset's containment relationship; raise OffsetContainmentError if it fails.
+
+    Topology: ``path`` is a simple closed polygon with the same winding as ``source``
+    (an inside offset larger than the part inverts or self-intersects). Separation: no
+    ``path`` edge touches or crosses a ``source`` edge. Containment: OUTSIDE, every
+    source vertex lies inside ``path``; INSIDE, every path vertex lies inside ``source``.
+    """
+    side = OffsetSide(side)
+    if len(path) < 3 or not _is_simple(path):
+        raise OffsetContainmentError(f"{side.value} offset is not a simple closed polygon")
+    if _signed_area(path) * _signed_area(source) <= 0:
+        raise OffsetContainmentError(f"{side.value} offset inverted (winding flipped or zero area)")
+    for i in range(len(source)):
+        a, b = source[i], source[(i + 1) % len(source)]
+        for j in range(len(path)):
+            if _segments_touch(a, b, path[j], path[(j + 1) % len(path)]):
+                raise OffsetContainmentError(f"{side.value} offset touches or crosses the source profile")
+    if side is OffsetSide.OUTSIDE:
+        stray = [p for p in source if not _point_in_polygon(p, path)]
+    else:
+        stray = [p for p in path if not _point_in_polygon(p, source)]
+    if stray:
+        raise OffsetContainmentError(
+            f"{side.value} offset containment failed: {len(stray)} point(s) on the wrong side, e.g. {stray[0]}")
+
+
+def offset_closed_profile(
+    points: List[Tuple[float, float]],
+    distance_mm: float,
+    side: OffsetSide | str,
+) -> List[Tuple[float, float]]:
+    """Offset a closed profile by ``distance_mm`` to the requested side, then verify it.
+
+    INV-037 R6 (XFER-037-02): the winding is determined from the signed area and only
+    used to normalise the ring to one canonical winding (clockwise, start vertex kept);
+    ``side`` alone chooses the side, and the result must pass
+    ``verify_offset_containment`` or OffsetContainmentError (a ValueError) is raised.
+    The per-vertex offset (averaged unit edge normal) is the pre-R6 construction,
+    unchanged, so an input already in the canonical winding yields the same path as before.
+    """
+    side = OffsetSide(side)
+    if not (math.isfinite(distance_mm) and distance_mm > 0):
+        raise ValueError(f"offset distance must be a finite value > 0, got {distance_mm}")
+    pts: List[Tuple[float, float]] = []
+    for p in points:
+        q = (float(p[0]), float(p[1]))
+        if not pts or q != pts[-1]:
+            pts.append(q)
+    while len(pts) > 1 and pts[0] == pts[-1]:
+        pts.pop()
+    if len(pts) < 3:
+        raise ValueError("offset needs a closed profile of at least 3 distinct points")
+    area = _signed_area(pts)
+    if area == 0:
+        raise ValueError("offset needs a closed profile with non-zero area")
+    if area > 0:
+        pts = [pts[0]] + pts[:0:-1]  # normalise to the canonical winding, keeping the start vertex
+
+    # Canonical winding: the left unit normal (-dy, dx) of each edge points away from the part.
+    offset = distance_mm if side is OffsetSide.OUTSIDE else -distance_mm
+    path = []
+    n = len(pts)
+    for i in range(n):
+        p0 = pts[(i - 1) % n]
+        p1 = pts[i]
+        p2 = pts[(i + 1) % n]
+
+        dx1 = p1[0] - p0[0]
+        dy1 = p1[1] - p0[1]
+        len1 = math.sqrt(dx1**2 + dy1**2) or 1
+        n1 = (-dy1 / len1, dx1 / len1)
+
+        dx2 = p2[0] - p1[0]
+        dy2 = p2[1] - p1[1]
+        len2 = math.sqrt(dx2**2 + dy2**2) or 1
+        n2 = (-dy2 / len2, dx2 / len2)
+
+        nx = (n1[0] + n2[0]) / 2
+        ny = (n1[1] + n2[1]) / 2
+        nlen = math.sqrt(nx**2 + ny**2) or 1
+        nx, ny = nx / nlen, ny / nlen
+
+        path.append((p1[0] + nx * offset, p1[1] + ny * offset))
+
+    verify_offset_containment(pts, path, side)
+    return path
+
+
 class AcousticBodyStyle(str, Enum):
     """Supported acoustic guitar body styles."""
     DREADNOUGHT = "dreadnought"
@@ -353,19 +502,17 @@ class AcousticBodyGenerator:
 
         Returns:
             G-code string for perimeter operation
+
+        Raises:
+            OffsetContainmentError: the offset toolpath fails containment verification
         """
         outline = self.generate_outline()
 
         if not outline.points:
             return "; ERROR: No outline points available for this style"
 
-        # Calculate tool offset
-        offset = tool_diameter_mm / 2
-        if offset_direction == "inside":
-            offset = -offset
-
-        # Offset the path
-        path = self._offset_path(outline.points, offset)
+        # Tool-radius offset to the requested side, verified (winding-independent)
+        path = self._offset_path(outline.points, tool_diameter_mm / 2, offset_direction)
 
         # Calculate passes
         num_passes = max(1, math.ceil(total_depth_mm / stepdown_mm))
@@ -561,9 +708,8 @@ class AcousticBodyGenerator:
         if not outline.points:
             return "; ERROR: No outline points available"
 
-        # Offset path inward by half tool diameter
-        offset = -tool_diameter_mm / 2
-        path = self._offset_path(outline.points, offset)
+        # Offset path inside the part by half tool diameter, verified (winding-independent)
+        path = self._offset_path(outline.points, tool_diameter_mm / 2, OffsetSide.INSIDE)
 
         num_passes = max(1, math.ceil(channel_depth_mm / stepdown_mm))
 
@@ -610,41 +756,14 @@ class AcousticBodyGenerator:
 
         return "\n".join(lines)
 
-    def _offset_path(self, points: List[Tuple[float, float]], offset: float) -> List[Tuple[float, float]]:
-        """Offset a closed path by the given distance (positive = outward)."""
-        if len(points) < 3:
-            return points
-
-        result = []
-        n = len(points)
-
-        for i in range(n):
-            # Get adjacent points
-            p0 = points[(i - 1) % n]
-            p1 = points[i]
-            p2 = points[(i + 1) % n]
-
-            # Calculate normals for both edges
-            dx1 = p1[0] - p0[0]
-            dy1 = p1[1] - p0[1]
-            len1 = math.sqrt(dx1**2 + dy1**2) or 1
-            n1 = (-dy1 / len1, dx1 / len1)
-
-            dx2 = p2[0] - p1[0]
-            dy2 = p2[1] - p1[1]
-            len2 = math.sqrt(dx2**2 + dy2**2) or 1
-            n2 = (-dy2 / len2, dx2 / len2)
-
-            # Average normal
-            nx = (n1[0] + n2[0]) / 2
-            ny = (n1[1] + n2[1]) / 2
-            nlen = math.sqrt(nx**2 + ny**2) or 1
-            nx, ny = nx / nlen, ny / nlen
-
-            # Offset point
-            result.append((p1[0] + nx * offset, p1[1] + ny * offset))
-
-        return result
+    def _offset_path(
+        self,
+        points: List[Tuple[float, float]],
+        distance_mm: float,
+        side: OffsetSide | str,
+    ) -> List[Tuple[float, float]]:
+        """Offset a closed path to the requested side; see offset_closed_profile."""
+        return offset_closed_profile(points, distance_mm, side)
 
     def _path_length(self, points: List[Tuple[float, float]]) -> float:
         """Calculate total path length."""
