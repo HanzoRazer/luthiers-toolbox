@@ -193,7 +193,11 @@ def compute_routing_spec(
         "medium":   d.body_routing_depth_med,
         "low":      d.body_routing_depth_low,
     }
-    pocket_depth = depth_map.get(body_depth_variant, d.body_routing_depth_std)
+    if body_depth_variant not in depth_map:
+        raise ValueError(
+            f"Unknown body_depth_variant: '{body_depth_variant}'. Available: {list(depth_map)}"
+        )
+    pocket_depth = depth_map[body_depth_variant]
 
     # Stud spacing: total plate width minus offsets from each edge
     # Stud CL bass  = stud_offset_bass_mm from bass edge of plate

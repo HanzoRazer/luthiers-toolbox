@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.core.safety import safety_critical
@@ -73,6 +73,16 @@ class ValidateResponse(BaseModel):
     preflight_warnings: list = []
 
 
+def _load_spec_or_422(variant: str):
+    """Load the Flying V spec for an explicit variant; unknown variant -> 422."""
+    from app.cam.flying_v import load_flying_v_spec
+
+    try:
+        return load_flying_v_spec(variant)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
 # -----------------------------------------------------------------------------
 # Endpoints
 # -----------------------------------------------------------------------------
@@ -80,12 +90,10 @@ class ValidateResponse(BaseModel):
 
 @router.get("/spec", response_model=FlyingVSpecSummary)
 def get_flying_v_spec(
-    variant: str = Query("original_1958", description="original_1958 | reissue_2023"),
+    variant: str = Query(..., description="original_1958 | reissue_2023"),
 ) -> FlyingVSpecSummary:
     """Return Flying V spec summary (cavity dimensions from gibson_flying_v_1958.json)."""
-    from app.cam.flying_v import load_flying_v_spec
-
-    spec = load_flying_v_spec(variant)
+    spec = _load_spec_or_422(variant)
     return FlyingVSpecSummary(
         model_id=spec.model_id,
         variant=spec.variant,
@@ -100,12 +108,12 @@ def get_flying_v_spec(
 @router.post("/toolpath/control_cavity", response_model=ToolpathResponse)
 @safety_critical
 def generate_control_cavity_toolpath(
-    variant: str = Query("original_1958", description="Spec variant"),
+    variant: str = Query(..., description="Spec variant: original_1958 | reissue_2023"),
 ) -> ToolpathResponse:
     """Generate G-code for Flying V control cavity pocket (parametric placement from body outline)."""
-    from app.cam.flying_v import load_flying_v_spec, generate_control_cavity_toolpath as gen
+    from app.cam.flying_v import generate_control_cavity_toolpath as gen
 
-    spec = load_flying_v_spec(variant)
+    spec = _load_spec_or_422(variant)
     gcode = gen(spec)
     return ToolpathResponse(
         ok=True,
@@ -119,12 +127,12 @@ def generate_control_cavity_toolpath(
 @router.post("/toolpath/neck_pocket", response_model=ToolpathResponse)
 @safety_critical
 def generate_neck_pocket_toolpath(
-    variant: str = Query("original_1958", description="Spec variant"),
+    variant: str = Query(..., description="Spec variant: original_1958 | reissue_2023"),
 ) -> ToolpathResponse:
     """Generate G-code for Flying V neck pocket mortise (roughing + finishing)."""
-    from app.cam.flying_v import load_flying_v_spec, generate_neck_pocket_toolpath as gen
+    from app.cam.flying_v import generate_neck_pocket_toolpath as gen
 
-    spec = load_flying_v_spec(variant)
+    spec = _load_spec_or_422(variant)
     gcode = gen(spec)
     return ToolpathResponse(
         ok=True,
@@ -139,14 +147,14 @@ def generate_neck_pocket_toolpath(
 @safety_critical
 def generate_pickup_toolpath(
     pickup: str = Query("both", description="neck | bridge | both"),
-    variant: str = Query("original_1958", description="Spec variant"),
+    variant: str = Query(..., description="Spec variant: original_1958 | reissue_2023"),
 ) -> ToolpathResponse:
     """Generate G-code for Flying V pickup cavity pocket(s)."""
-    from app.cam.flying_v import load_flying_v_spec, generate_pickup_cavity_toolpath as gen
+    from app.cam.flying_v import generate_pickup_cavity_toolpath as gen
 
     if pickup not in ("neck", "bridge", "both"):
         pickup = "both"
-    spec = load_flying_v_spec(variant)
+    spec = _load_spec_or_422(variant)
     gcode = gen(spec, pickup=pickup)
     return ToolpathResponse(
         ok=True,

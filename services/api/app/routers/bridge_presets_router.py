@@ -3,10 +3,10 @@
 Provides preset data for acoustic bridge saddle geometry calculations.
 """
 
-from typing import List, Optional
+from typing import List, Literal, Optional
 
-from fastapi import APIRouter
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
 
 
 router = APIRouter(prefix="/cam/bridge", tags=["cam", "bridge"])
@@ -157,7 +157,9 @@ def get_electric_bridges(family: str = None) -> dict:
 
 @router.get("/electric/{bridge_id}")
 def get_electric_bridge(bridge_id: str, scale_length_mm: float = 647.7) -> dict:
-    """Full specification for a single electric bridge type."""
+    """Full specification for a single electric bridge type (unknown id -> 404)."""
+    if bridge_id not in ELECTRIC_BRIDGES:
+        raise HTTPException(status_code=404, detail=f"Bridge '{bridge_id}' not found")
     return get_bridge_preset_dict(bridge_id, scale_length_mm)
 
 
@@ -184,7 +186,7 @@ from typing import Optional
 
 class FloydRoseRequest(BaseModel):
     scale_length_mm: float = 647.7
-    body_depth_variant: str = "standard"
+    body_depth_variant: Literal["standard", "medium", "low"] = Field(...)
     fingerboard_radius_mm: Optional[float] = None
     generate_gcode: bool = False
     tool_dia_mm: float = 6.35

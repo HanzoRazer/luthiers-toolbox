@@ -83,7 +83,7 @@ def load_flying_v_spec(variant: str = "original_1958") -> FlyingVSpec:
 
     Raises:
         FileNotFoundError: If spec JSON not found
-        KeyError: If variant not found in spec
+        ValueError: If variant not found in spec
     """
     if not SPEC_PATH.exists():
         raise FileNotFoundError(f"Flying V spec not found: {SPEC_PATH}")
@@ -94,7 +94,7 @@ def load_flying_v_spec(variant: str = "original_1958") -> FlyingVSpec:
     # Get variant-specific data
     variants = spec.get("variants", {})
     if variant not in variants:
-        raise KeyError(f"Variant '{variant}' not found. Available: {list(variants.keys())}")
+        raise ValueError(f"Unknown variant: '{variant}'. Available: {list(variants.keys())}")
 
     var_data = variants[variant]
 

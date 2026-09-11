@@ -24,7 +24,7 @@ from __future__ import annotations
 import io
 import uuid
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -37,10 +37,15 @@ from ....db.session import get_db
 from ....db.models.project import Project
 from ....projects.service import parse_design_state
 from ....schemas.instrument_project import InstrumentProjectData
+from ....generators.neck_headstock_presets import NECK_PRESETS
+from .registry_cam_router import _get_model as _get_registry_model
 
 from app.core.safety import safety_critical
 
 router = APIRouter(tags=["CAM", "G-code", "GEN-4"])
+
+# Closed set of neck presets (keys of NECK_PRESETS): an unknown preset is a 422.
+NeckPresetName = Literal[tuple(NECK_PRESETS)]  # type: ignore[valid-type]
 
 
 # =============================================================================
@@ -277,7 +282,7 @@ def generate_les_paul_body_gcode(
 def generate_flying_v_body_gcode(
     project_id: str = Query(..., description="Project UUID"),
     operations: str = Query("all", description="Operations: all, control_cavity, neck_pocket, pickup"),
-    variant: str = Query("original_1958", description="Spec variant"),
+    variant: str = Query(..., description="Spec variant: original_1958 | reissue_2023"),
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ) -> StreamingResponse:
@@ -356,7 +361,9 @@ def generate_flying_v_body_gcode(
 def generate_neck_gcode(
     model_id: str,
     project_id: str = Query(..., description="Project UUID"),
-    preset: str = Query(None, description="Neck preset: gibson_50s, fender_vintage, etc."),
+    preset: Optional[NeckPresetName] = Query(
+        None, description="Neck preset: gibson_50s, fender_vintage, etc. Omit to use the project's own neck dimensions."
+    ),
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ) -> StreamingResponse:
@@ -366,18 +373,22 @@ def generate_neck_gcode(
     Uses NeckDimensions.from_project() to get dimensions,
     then generates neck carving G-code.
 
-    Works for any model_id - neck dimensions come from project.spec.
+    model_id must name a model in the instrument registry (unknown -> 404).
+    Neck dimensions come from the preset when given, else from project.spec.
 
     Returns .nc file as streaming download.
     """
+    if _get_registry_model(model_id) is None:
+        raise HTTPException(status_code=404, detail=f"Model '{model_id}' not found")
+
     project = _get_project_or_404(project_id, principal, db)
     design_state = _parse_design_state_or_422(project)
 
     try:
-        from ....generators.neck_headstock_config import NeckDimensions, NECK_PRESETS
+        from ....generators.neck_headstock_config import NeckDimensions
 
-        # Use preset or from_project()
-        if preset and preset in NECK_PRESETS:
+        # Use the (validated) preset, or the project's own dimensions when omitted
+        if preset is not None:
             dims = NECK_PRESETS[preset]
         else:
             dims = NeckDimensions.from_project(design_state)
