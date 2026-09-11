@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import asdict
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.calculators.build_sequence import (
@@ -28,6 +28,13 @@ from app.calculators.build_sequence import (
 
 router = APIRouter(tags=["instrument-geometry", "build-sequence"])
 
+# Build-sequence presets: an unknown preset is an error, never the dreadnought spec
+_PRESET_SPECS = {
+    "dreadnought": create_dreadnought_spec,
+    "om": create_om_spec,
+    "classical": create_classical_spec,
+}
+
 
 # ─── Models ────────────────────────────────────────────────────────────────────
 
@@ -35,7 +42,7 @@ class BuildSequenceRequest(BaseModel):
     """Request for running a complete build sequence."""
     build_id: Optional[str] = Field(default=None, description="Unique build identifier")
     preset: str = Field(
-        default="dreadnought",
+        ...,
         description="Preset type: dreadnought, om, classical"
     )
     scale_length_mm: Optional[float] = Field(default=None, gt=0)
@@ -100,12 +107,13 @@ def run_build_sequence_endpoint(req: BuildSequenceRequest) -> BuildSequenceRespo
     Each stage reads from and writes to the shared BuildSpec state.
     """
     # Create spec from preset
-    if req.preset.lower() == "om":
-        spec = create_om_spec(req.build_id)
-    elif req.preset.lower() == "classical":
-        spec = create_classical_spec(req.build_id)
-    else:
-        spec = create_dreadnought_spec(req.build_id)
+    create_spec = _PRESET_SPECS.get(req.preset.lower())
+    if create_spec is None:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Unknown preset: '{req.preset}'. Available: {list(_PRESET_SPECS)}",
+        )
+    spec = create_spec(req.build_id)
 
     # Apply overrides from request
     if req.scale_length_mm is not None:
@@ -173,7 +181,7 @@ def run_build_sequence_endpoint(req: BuildSequenceRequest) -> BuildSequenceRespo
 def get_build_sequence_options() -> BuildSequenceOptionsResponse:
     """Return available presets and options for build sequence."""
     return BuildSequenceOptionsResponse(
-        presets=["dreadnought", "om", "classical"],
+        presets=list(_PRESET_SPECS),
         instrument_types=[t.value for t in InstrumentType],
         body_styles=[s.value for s in BodyStyle],
         neck_joint_types=[j.value for j in NeckJointType],

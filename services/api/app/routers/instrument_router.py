@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Dict, List, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from ..calculators.nut_compensation_calc import (
@@ -236,13 +236,16 @@ def get_soundhole_spec(payload: SoundholeRequest) -> SoundholeResponse:
             center_y_mm=payload.spiral_params.center_y_mm,
         )
 
-    spec = compute_soundhole_spec(
-        body_style=payload.body_style,
-        body_length_mm=payload.body_length_mm,
-        custom_diameter_mm=payload.custom_diameter_mm,
-        soundhole_type=sh_type,
-        spiral_params=spiral_params,
-    )
+    try:
+        spec = compute_soundhole_spec(
+            body_style=payload.body_style,
+            body_length_mm=payload.body_length_mm,
+            custom_diameter_mm=payload.custom_diameter_mm,
+            soundhole_type=sh_type,
+            spiral_params=spiral_params,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
 
     return SoundholeResponse(**spec.to_dict())
 

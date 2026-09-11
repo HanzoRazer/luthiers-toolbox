@@ -11,7 +11,7 @@ Design calculations for guitar and bass construction:
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
@@ -38,7 +38,9 @@ class NeckProfileRequest(BaseModel):
     heel_width_mm: float = Field(56.0, description="Width at heel/body joint")
     fret_count: int = Field(22, description="Number of frets")
     neck_joint_fret: int = Field(16, description="Fret at body joint")
-    profile_shape: str = Field("C", description="Profile shape: C, D, V, U, asymmetric")
+    profile_shape: Literal["C", "D", "V", "U", "asymmetric"] = Field(
+        ..., description="Profile shape: C, D, V, U, asymmetric"
+    )
     thickness_at_1st_mm: float = Field(20.0, description="Thickness at 1st fret")
     thickness_at_12th_mm: float = Field(22.0, description="Thickness at 12th fret")
 
@@ -56,7 +58,7 @@ class NeckProfileResponse(V1Response):
 
 class BodyGeometryRequest(BaseModel):
     """Request body geometry calculations."""
-    body_style: str = Field("dreadnought", description="Style: dreadnought, om, parlor, classical, les_paul, strat")
+    body_style: str = Field(..., description="Style: dreadnought, om, parlor, classical, les_paul, strat")
     scale_length_mm: float = Field(648.0, description="Scale length for bridge placement")
     body_length_mm: Optional[float] = Field(None, description="Override body length")
     lower_bout_mm: Optional[float] = Field(None, description="Override lower bout width")

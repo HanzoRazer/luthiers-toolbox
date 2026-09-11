@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import List, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.calculators.side_bending_calc import (
@@ -42,7 +42,7 @@ class SideBendingRequest(BaseModel):
     side_thickness_mm: float = Field(..., gt=0, description="Side thickness in mm")
     waist_radius_mm: float = Field(..., gt=0, description="Tightest bend radius (waist) in mm")
     instrument_type: str = Field(
-        default="steel_string_acoustic",
+        ...,
         description="Instrument type (steel_string_acoustic, classical, archtop_jazz, etc.)"
     )
 
@@ -86,7 +86,7 @@ class SupportedOptionsResponse(BaseModel):
 class BlocksRequest(BaseModel):
     """Request for neck and tail block calculation."""
     body_style: str = Field(
-        default="dreadnought",
+        ...,
         description="Body style (dreadnought, om_000, parlor, classical, archtop, jumbo, concert)"
     )
     neck_heel_width_mm: Optional[float] = Field(None, gt=0, description="Neck heel width in mm")
@@ -128,12 +128,15 @@ class BlockOptionsResponse(BaseModel):
 )
 def calculate_side_bending(req: SideBendingRequest) -> SideBendingResponse:
     """Calculate side bending parameters with risk assessment."""
-    plan: BendingPlan = compute_bending_parameters(
-        species=req.species,
-        side_thickness_mm=req.side_thickness_mm,
-        waist_radius_mm=req.waist_radius_mm,
-        instrument_type=req.instrument_type,
-    )
+    try:
+        plan: BendingPlan = compute_bending_parameters(
+            species=req.species,
+            side_thickness_mm=req.side_thickness_mm,
+            waist_radius_mm=req.waist_radius_mm,
+            instrument_type=req.instrument_type,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     return SideBendingResponse(**plan.to_dict())
 
 
@@ -144,10 +147,13 @@ def calculate_side_bending(req: SideBendingRequest) -> SideBendingResponse:
 )
 def get_side_thickness(req: SideThicknessRequest) -> SideThicknessResponse:
     """Get side thickness recommendation for instrument/species combo."""
-    spec: SideThicknessSpec = check_side_thickness(
-        instrument_type=req.instrument_type,
-        species=req.species,
-    )
+    try:
+        spec: SideThicknessSpec = check_side_thickness(
+            instrument_type=req.instrument_type,
+            species=req.species,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     return SideThicknessResponse(**spec.to_dict())
 
 
@@ -173,13 +179,16 @@ def get_bending_options() -> SupportedOptionsResponse:
 )
 def calculate_blocks(req: BlocksRequest) -> BlocksResponse:
     """Calculate neck and tail block dimensions."""
-    blocks = compute_both_blocks(
-        body_style=req.body_style,
-        neck_heel_width_mm=req.neck_heel_width_mm,
-        side_depth_at_neck_mm=req.side_depth_at_neck_mm,
-        side_depth_at_tail_mm=req.side_depth_at_tail_mm,
-        material=req.material,
-    )
+    try:
+        blocks = compute_both_blocks(
+            body_style=req.body_style,
+            neck_heel_width_mm=req.neck_heel_width_mm,
+            side_depth_at_neck_mm=req.side_depth_at_neck_mm,
+            side_depth_at_tail_mm=req.side_depth_at_tail_mm,
+            material=req.material,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     return BlocksResponse(
         neck=BlockResponse(**blocks["neck"].to_dict()),
         tail=BlockResponse(**blocks["tail"].to_dict()),

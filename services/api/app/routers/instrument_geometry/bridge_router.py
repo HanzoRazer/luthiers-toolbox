@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import List, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.calculators.bridge_calc import (
@@ -83,12 +83,19 @@ class BridgeOptionsResponse(BaseModel):
 )
 def calculate_bridge(req: BridgeRequest) -> BridgeResponse:
     """Calculate bridge geometry for body style."""
-    spec: BridgeSpec = compute_bridge_spec(
-        body_style=req.body_style,
-        scale_length_mm=req.scale_length_mm,
-        string_count=req.string_count,
-        custom_spacing_mm=req.custom_spacing_mm,
-    )
+    try:
+        spec: BridgeSpec = compute_bridge_spec(
+            body_style=req.body_style,
+            scale_length_mm=req.scale_length_mm,
+            string_count=req.string_count,
+            custom_spacing_mm=req.custom_spacing_mm,
+        )
+    except ValueError:
+        # compute_bridge_spec raises ValueError only for an unknown body style
+        raise HTTPException(
+            status_code=422,
+            detail=f"Unknown body_style: '{req.body_style}'. Available: {list_bridge_body_styles()}",
+        )
     return BridgeResponse(**spec.to_dict())
 
 

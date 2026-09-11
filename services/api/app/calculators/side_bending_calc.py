@@ -767,6 +767,16 @@ class SideThicknessSpec:
 # Main computation functions
 # ─────────────────────────────────────────────────────────────────────────────
 
+def _resolve_instrument_type(instrument_type: str) -> str:
+    """Normalize an instrument type key; unknown -> ValueError (no steel-string default)."""
+    key = instrument_type.lower().strip().replace(" ", "_")
+    if key not in THICKNESS_TARGETS:
+        raise ValueError(
+            f"Unknown instrument_type: '{instrument_type}'. Available: {list(THICKNESS_TARGETS)}"
+        )
+    return key
+
+
 def compute_bending_parameters(
     species: str,
     side_thickness_mm: float,
@@ -788,8 +798,10 @@ def compute_bending_parameters(
         BendingPlan with complete preparation and risk assessment.
 
     Raises:
-        ValueError: If species is not found in SPECIES_DATA or wood_species.json
+        ValueError: If species is not found in SPECIES_DATA or wood_species.json,
+            or instrument_type is not a known instrument type
     """
+    instr_key = _resolve_instrument_type(instrument_type)
     key    = species.lower().strip().replace(" ", "_")
     db_id  = _resolve_db_id(key)
     # Get bending overlay (or default)
@@ -823,8 +835,7 @@ def compute_bending_parameters(
     notes: List[str] = []
 
     # Thickness check
-    instr_key = instrument_type.lower().strip().replace(" ", "_")
-    tt = THICKNESS_TARGETS.get(instr_key)
+    tt = THICKNESS_TARGETS[instr_key]
     if tt:
         if side_thickness_mm < tt.min_mm:
             notes.append(
@@ -909,17 +920,14 @@ def check_side_thickness(
     use the upper end for better durability.
 
     Raises:
-        ValueError: If species is not found in SPECIES_DATA or wood_species.json
+        ValueError: If species is not found in SPECIES_DATA or wood_species.json,
+            or instrument_type is not a known instrument type
     """
-    instr_key = instrument_type.lower().strip().replace(" ", "_")
+    instr_key = _resolve_instrument_type(instrument_type)
     sp_key    = species.lower().strip().replace(" ", "_")
 
-    tt = THICKNESS_TARGETS.get(instr_key)
-    if not tt:
-        tt = THICKNESS_TARGETS["steel_string_acoustic"]
-        instr_note = f"Unknown instrument type '{instrument_type}' — using steel-string defaults. "
-    else:
-        instr_note = ""
+    tt = THICKNESS_TARGETS[instr_key]
+    instr_note = ""
 
     # Resolve through DB and overlay
     db_id   = _resolve_db_id(sp_key)

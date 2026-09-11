@@ -122,13 +122,20 @@ def compute_soundhole_spec(
 
     Returns:
         SoundholeSpec with diameter, position, gate status, and type-specific geometry
+
+    Raises:
+        ValueError: body_style is not a known style (no default is substituted)
     """
     import math
     notes: List[str] = []
     gate = "GREEN"
 
-    # Normalize body style
+    # Normalize body style; an unknown style is an error, never a default
     style_key = body_style.lower().replace("-", "_").replace(" ", "_")
+    if style_key not in STANDARD_DIAMETERS_MM:
+        raise ValueError(
+            f"Unknown body_style: '{body_style}'. Available: {list(STANDARD_DIAMETERS_MM)}"
+        )
 
     # Handle archtop / f-holes separately
     if style_key == "archtop" or soundhole_type == SoundholeType.FHOLE:
@@ -189,7 +196,7 @@ def compute_soundhole_spec(
             notes.append(f"Growth rate k={params.growth_rate_k} is low — spiral is nearly circular")
 
         # Calculate position (spiral typically positioned like traditional soundhole)
-        position_fraction = STANDARD_POSITION_FRACTION.get(style_key, 0.50)
+        position_fraction = STANDARD_POSITION_FRACTION[style_key]
         position_mm = body_length_mm * position_fraction
 
         return SoundholeSpec(
@@ -222,7 +229,7 @@ def compute_soundhole_spec(
 
         notes.append(f"Oval soundhole {width_mm:.0f}×{height_mm:.0f}mm (Selmer/Maccaferri style)")
 
-        position_fraction = STANDARD_POSITION_FRACTION.get(style_key, 0.50)
+        position_fraction = STANDARD_POSITION_FRACTION[style_key]
         position_mm = body_length_mm * position_fraction
 
         return SoundholeSpec(
@@ -239,13 +246,7 @@ def compute_soundhole_spec(
 
     # Default: round soundhole
     # Get standard diameter
-    if style_key in STANDARD_DIAMETERS_MM:
-        standard_diameter = STANDARD_DIAMETERS_MM[style_key]
-    else:
-        # Unknown style, use average
-        standard_diameter = 95.0
-        notes.append(f"Unknown body style '{body_style}'; using default 95mm diameter")
-        gate = "YELLOW"
+    standard_diameter = STANDARD_DIAMETERS_MM[style_key]
 
     # Use custom diameter if provided
     diameter_mm = custom_diameter_mm if custom_diameter_mm is not None else standard_diameter
@@ -265,7 +266,7 @@ def compute_soundhole_spec(
         gate = "YELLOW" if gate == "GREEN" else gate
 
     # Calculate position
-    position_fraction = STANDARD_POSITION_FRACTION.get(style_key, 0.50)
+    position_fraction = STANDARD_POSITION_FRACTION[style_key]
     position_mm = body_length_mm * position_fraction
 
     # Validate position against body length

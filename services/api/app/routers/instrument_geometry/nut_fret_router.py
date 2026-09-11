@@ -19,10 +19,10 @@ Total: 11 endpoints
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.calculators.nut_slot_calc import (
     NutSlotSpec,
@@ -30,7 +30,11 @@ from app.calculators.nut_slot_calc import (
     list_fret_types,
     list_string_sets,
     get_string_set,
+    STANDARD_STRING_SETS,
 )
+
+# Closed set of preset string sets: an unknown preset_name is a 422.
+StringSetName = Literal[tuple(STANDARD_STRING_SETS)]  # type: ignore[valid-type]
 from app.calculators.nut_comp_calc import (
     NutCompSpec,
     compute_nut_compensation,
@@ -75,7 +79,7 @@ class NutSlotsRequest(BaseModel):
         default=None,
         description="List of strings with name and gauge_inch. If not provided, use preset_name."
     )
-    preset_name: Optional[str] = Field(
+    preset_name: Optional[StringSetName] = Field(
         default=None,
         description="Predefined string set name (light_electric_009, regular_electric_010, etc.)"
     )
@@ -85,6 +89,13 @@ class NutSlotsRequest(BaseModel):
     )
     nut_width_mm: float = Field(default=43.0, gt=0, description="Nut width in mm")
     clearance_mm: float = Field(default=0.13, ge=0.05, le=0.3, description="Clearance above first fret")
+
+    @model_validator(mode="after")
+    def _string_set_or_preset_required(self):
+        # No default string set is substituted when neither is given
+        if not self.string_set and self.preset_name is None:
+            raise ValueError("Either string_set or preset_name is required")
+        return self
 
 
 class NutSlotResponse(BaseModel):
@@ -269,10 +280,8 @@ def calculate_nut_slots(req: NutSlotsRequest) -> NutSlotsResponse:
     """Calculate nut slot schedule for string set."""
     if req.string_set:
         string_set = [{"name": s.name, "gauge_inch": s.gauge_inch} for s in req.string_set]
-    elif req.preset_name:
-        string_set = get_string_set(req.preset_name)
     else:
-        string_set = get_string_set("light_acoustic_012")
+        string_set = get_string_set(req.preset_name)
 
     schedule = compute_nut_slot_schedule(
         string_set=string_set,

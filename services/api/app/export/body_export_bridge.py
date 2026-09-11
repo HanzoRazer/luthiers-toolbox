@@ -14,7 +14,7 @@ import hashlib
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 if TYPE_CHECKING:
     from .cad_semantics import CadSemantics
@@ -49,6 +49,16 @@ class IBGContext(BaseModel):
     radii_by_zone: Optional[Dict[str, float]] = None
     missing_landmarks: Optional[List[str]] = None
     recovery_mode: Optional[str] = None
+
+    @field_validator("instrument_spec")
+    @classmethod
+    def _instrument_spec_known(cls, v: str) -> str:
+        # The spec is recorded as export provenance: it must name an IBG instrument spec
+        from app.instrument_geometry.body.ibg.instrument_body_generator import INSTRUMENT_SPECS
+
+        if v not in INSTRUMENT_SPECS:
+            raise ValueError(f"Unknown instrument_spec: '{v}'. Available: {sorted(INSTRUMENT_SPECS)}")
+        return v
 
 
 class BOEApprovedGeometry(BaseModel):

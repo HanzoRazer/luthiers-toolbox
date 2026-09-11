@@ -291,6 +291,13 @@ def generate_dxf(dual_spec: DualSpiralSpec, output_path: str) -> str:
     """
     from ...cam.dxf_writer import DxfWriter, LayerDef
 
+    # The body reference written below is the Carlos Jumbo outline; refuse to
+    # label it as any other body type.
+    if dual_spec.body_type != "carlos_jumbo":
+        raise ValueError(
+            f"Unknown body_type: '{dual_spec.body_type}'. Available: ['carlos_jumbo']"
+        )
+
     layers = [
         LayerDef("SPIRAL_OUTER_WALL", color=1),
         LayerDef("SPIRAL_INNER_WALL", color=2),

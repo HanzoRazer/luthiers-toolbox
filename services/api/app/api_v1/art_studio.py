@@ -50,7 +50,7 @@ class InlayGenerateRequest(BaseModel):
     width_mm: float = Field(150.0, description="Pattern width")
     height_mm: float = Field(30.0, description="Pattern height")
     complexity: int = Field(3, ge=1, le=5, description="Complexity level 1-5")
-    style: str = Field("traditional", description="Style: traditional, modern, art_deco")
+    style: str = Field(..., description="Style: traditional, modern, art_deco")
 
 
 class PreviewRequest(BaseModel):

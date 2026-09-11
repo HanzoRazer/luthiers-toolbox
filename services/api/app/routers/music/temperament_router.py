@@ -20,7 +20,7 @@ Moved from /api/smart-guitar/temperaments (Wave 6)
 Wave 15: Option C API Restructuring
 """
 
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -40,6 +40,28 @@ from ...calculators.alternative_temperaments import (
 )
 
 router = APIRouter(tags=["Music", "Temperaments"])
+
+# Default scale lengths by instrument (GET /resolve)
+_INSTRUMENT_DEFAULTS = {
+    "guitar": {"scale_mm": 648.0, "frets": 22, "strings": 6},
+    "bass": {"scale_mm": 863.6, "frets": 20, "strings": 4},
+    "mandolin": {"scale_mm": 330.0, "frets": 20, "strings": 8},
+    "ukulele": {"scale_mm": 330.0, "frets": 12, "strings": 4},
+    "banjo": {"scale_mm": 660.4, "frets": 22, "strings": 5},
+}
+
+# Model-specific overrides (GET /resolve)
+_MODEL_OVERRIDES = {
+    "archtop": {"scale_mm": 635.0, "frets": 20},
+    "stratocaster": {"scale_mm": 648.0, "frets": 22},
+    "les_paul": {"scale_mm": 628.65, "frets": 22},
+    "om": {"scale_mm": 645.16, "frets": 20},
+    "smart": {"scale_mm": 648.0, "frets": 22},
+}
+
+# Closed sets: an unknown instrument_type / model_id is a 422, never a default
+InstrumentTypeName = Literal[tuple(_INSTRUMENT_DEFAULTS)]  # type: ignore[valid-type]
+ModelOverrideName = Literal[tuple(_MODEL_OVERRIDES)]  # type: ignore[valid-type]
 
 # =============================================================================
 # MODELS
@@ -254,8 +276,10 @@ def get_equal_temperament_positions(
 
 @router.get("/resolve")
 def resolve_temperament(
-    instrument_type: str = Query(default="guitar", description="guitar, bass, mandolin, ukulele"),
-    model_id: Optional[str] = Query(default=None, description="Optional model override"),
+    instrument_type: InstrumentTypeName = Query(..., description="guitar, bass, mandolin, ukulele, banjo"),
+    model_id: Optional[ModelOverrideName] = Query(
+        default=None, description="Optional model override; omit for no model override"
+    ),
     scale_length_mm: Optional[float] = Query(default=None, ge=200.0, le=1200.0),
     temperament: str = Query(default="equal", description="equal, just_major, pythagorean, meantone")
 ):
@@ -263,34 +287,16 @@ def resolve_temperament(
     Resolve temperament for a specific instrument type.
     
     Use this for model-specific overrides when needed.
-    Falls back to standard values if model_id not recognized.
+    An unknown instrument_type or model_id is a 422 (no fallback).
     """
-    # Default scale lengths by instrument
-    defaults = {
-        "guitar": {"scale_mm": 648.0, "frets": 22, "strings": 6},
-        "bass": {"scale_mm": 863.6, "frets": 20, "strings": 4},
-        "mandolin": {"scale_mm": 330.0, "frets": 20, "strings": 8},
-        "ukulele": {"scale_mm": 330.0, "frets": 12, "strings": 4},
-        "banjo": {"scale_mm": 660.4, "frets": 22, "strings": 5},
-    }
-    
-    inst_defaults = defaults.get(instrument_type, defaults["guitar"])
+    inst_defaults = _INSTRUMENT_DEFAULTS[instrument_type]
     final_scale = scale_length_mm or inst_defaults["scale_mm"]
-    
-    # Model-specific overrides
-    model_overrides = {
-        "archtop": {"scale_mm": 635.0, "frets": 20},
-        "stratocaster": {"scale_mm": 648.0, "frets": 22},
-        "les_paul": {"scale_mm": 628.65, "frets": 22},
-        "om": {"scale_mm": 645.16, "frets": 20},
-        "smart": {"scale_mm": 648.0, "frets": 22},
-    }
-    
-    if model_id and model_id in model_overrides:
-        overrides = model_overrides[model_id]
+
+    if model_id is not None:
+        overrides = _MODEL_OVERRIDES[model_id]
         if not scale_length_mm:
             final_scale = overrides["scale_mm"]
-    
+
     return {
         "ok": True,
         "resolved": {

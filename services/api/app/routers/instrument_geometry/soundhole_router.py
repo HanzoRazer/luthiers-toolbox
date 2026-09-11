@@ -20,7 +20,7 @@ from __future__ import annotations
 import logging
 import os
 import tempfile
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
@@ -159,13 +159,16 @@ def calculate_soundhole(req: SoundholeRequest) -> SoundholeResponse:
             center_y_mm=req.spiral_params.center_y_mm,
         )
 
-    spec: SoundholeSpec = compute_soundhole_spec(
-        body_style=req.body_style,
-        body_length_mm=req.body_length_mm,
-        custom_diameter_mm=req.custom_diameter_mm,
-        soundhole_type=sh_type,
-        spiral_params=spiral_params,
-    )
+    try:
+        spec: SoundholeSpec = compute_soundhole_spec(
+            body_style=req.body_style,
+            body_length_mm=req.body_length_mm,
+            custom_diameter_mm=req.custom_diameter_mm,
+            soundhole_type=sh_type,
+            spiral_params=spiral_params,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     return SoundholeResponse(**spec.to_dict())
 
 
@@ -266,7 +269,8 @@ class SpiralSpecRequest(BaseModel):
 class DualSpiralRequest(BaseModel):
     upper: SpiralSpecRequest
     lower: SpiralSpecRequest
-    body_type: str = Field(default="carlos_jumbo", max_length=64)
+    # The only body reference the spiral geometry/DXF carries is Carlos Jumbo
+    body_type: Literal["carlos_jumbo"] = Field(...)
     notes: str = Field(default="", max_length=256)
 
     class Config:

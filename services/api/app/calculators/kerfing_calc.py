@@ -157,13 +157,17 @@ def compute_kerfing_schedule(
     Returns:
         KerfingSpec with top/back kerfing dimensions and total depth
     """
-    # Normalize inputs
+    # Normalize inputs; an unknown body style is an error, never a default
     style_key = body_style.lower().replace("-", "_").replace(" ", "_")
+    if style_key not in BODY_STYLE_KERFING:
+        raise ValueError(
+            f"Unknown body_style: '{body_style}'. Available: {list(BODY_STYLE_KERFING)}"
+        )
     kerf_key = kerfing_type.lower().replace("-", "_").replace(" ", "_")
 
     # Get default kerfing type for body style if not specified
     if kerf_key not in KERFING_TYPES:
-        kerf_key = BODY_STYLE_KERFING.get(style_key, "standard_lining")
+        kerf_key = BODY_STYLE_KERFING[style_key]
 
     # Compute kerfing dimensions for top and back
     # Typically the same, but back can sometimes use stiffer kerfing

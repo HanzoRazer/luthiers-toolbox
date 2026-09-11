@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import List, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.calculators.kerfing_calc import (
@@ -210,11 +210,14 @@ def get_kerfing_schedule(payload: KerfingRequest) -> KerfingResponse:
     - carbon_fiber: height=6.35mm, rigid (no kerfs)
     - solid_lining: height=9.53mm, rigid (no kerfs)
     """
-    spec = compute_kerfing_schedule(
-        side_depth_mm=payload.side_depth_mm,
-        body_style=payload.body_style,
-        kerfing_type=payload.kerfing_type or "standard_lining",
-    )
+    try:
+        spec = compute_kerfing_schedule(
+            side_depth_mm=payload.side_depth_mm,
+            body_style=payload.body_style,
+            kerfing_type=payload.kerfing_type or "standard_lining",
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
 
     return KerfingResponse(
         kerfing_type=spec.kerfing_type,

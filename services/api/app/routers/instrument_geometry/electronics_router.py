@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import List
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.calculators.electronics_layout_calc import (
@@ -27,6 +27,7 @@ from app.calculators.electronics_layout_calc import (
     list_switch_types,
     list_jack_types,
     list_body_styles as list_electronics_body_styles,
+    resolve_body_style,
 )
 
 router = APIRouter(tags=["instrument-geometry", "electronics"])
@@ -42,7 +43,7 @@ class PickupCavityRequest(BaseModel):
     )
     position: str = Field(default="bridge", description="Position (neck, middle, bridge)")
     body_thickness_mm: float = Field(default=45.0, gt=0, description="Body thickness at pickup location in mm")
-    body_style: str = Field(default="default", description="Body style for position reference")
+    body_style: str = Field(..., description="Body style for position reference")
 
 
 class CavityResponse(BaseModel):
@@ -70,7 +71,7 @@ class ControlLayoutRequest(BaseModel):
     pot_count: int = Field(default=4, ge=1, le=6, description="Number of potentiometers (1-6)")
     switch_type: str = Field(default="3way_toggle", description="Switch type (3way_toggle, 5way_blade, rotary)")
     jack_type: str = Field(default="side", description="Jack type (side, top, endpin)")
-    body_style: str = Field(default="les_paul", description="Body style")
+    body_style: str = Field(..., description="Body style")
     body_thickness_mm: float = Field(default=45.0, gt=0, description="Body thickness in mm")
 
 
@@ -91,7 +92,7 @@ class ElectronicsLayoutRequest(BaseModel):
     pot_count: int = Field(default=4, ge=1, le=6)
     switch_type: str = Field(default="3way_toggle")
     jack_type: str = Field(default="side")
-    body_style: str = Field(default="les_paul")
+    body_style: str = Field(...)
     body_thickness_mm: float = Field(default=45.0, gt=0)
 
 
@@ -123,26 +124,33 @@ def calculate_electronics_layout(req: ElectronicsLayoutRequest) -> ElectronicsLa
     """Calculate complete electronics layout."""
     all_cavities: List[CavitySpec] = []
 
-    # Compute pickup cavities
-    pickup_cavities: List[CavitySpec] = []
-    for pickup_req in req.pickups:
-        cavity = compute_pickup_cavity(
-            pickup_type=pickup_req.pickup_type,
-            position=pickup_req.position,
-            body_thickness_mm=req.body_thickness_mm,
-            body_style=req.body_style,
-        )
-        pickup_cavities.append(cavity)
-        all_cavities.append(cavity)
+    try:
+        # Every explicit body_style must resolve (the layout uses req.body_style)
+        for pickup_req in req.pickups:
+            resolve_body_style(pickup_req.body_style)
 
-    # Compute control layout
-    control_cavities = compute_control_layout(
-        pot_count=req.pot_count,
-        switch_type=req.switch_type,
-        jack_type=req.jack_type,
-        body_style=req.body_style,
-        body_thickness_mm=req.body_thickness_mm,
-    )
+        # Compute pickup cavities
+        pickup_cavities: List[CavitySpec] = []
+        for pickup_req in req.pickups:
+            cavity = compute_pickup_cavity(
+                pickup_type=pickup_req.pickup_type,
+                position=pickup_req.position,
+                body_thickness_mm=req.body_thickness_mm,
+                body_style=req.body_style,
+            )
+            pickup_cavities.append(cavity)
+            all_cavities.append(cavity)
+
+        # Compute control layout
+        control_cavities = compute_control_layout(
+            pot_count=req.pot_count,
+            switch_type=req.switch_type,
+            jack_type=req.jack_type,
+            body_style=req.body_style,
+            body_thickness_mm=req.body_thickness_mm,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     all_cavities.extend(control_cavities)
 
     # Check overall clearance
@@ -167,12 +175,15 @@ def calculate_electronics_layout(req: ElectronicsLayoutRequest) -> ElectronicsLa
 )
 def calculate_pickup_cavity(req: PickupCavityRequest) -> PickupCavityResponse:
     """Calculate single pickup cavity."""
-    cavity = compute_pickup_cavity(
-        pickup_type=req.pickup_type,
-        position=req.position,
-        body_thickness_mm=req.body_thickness_mm,
-        body_style=req.body_style,
-    )
+    try:
+        cavity = compute_pickup_cavity(
+            pickup_type=req.pickup_type,
+            position=req.position,
+            body_thickness_mm=req.body_thickness_mm,
+            body_style=req.body_style,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     return PickupCavityResponse(
         cavity=CavityResponse(**cavity.to_dict()),
         pickup_type=req.pickup_type,
@@ -187,13 +198,16 @@ def calculate_pickup_cavity(req: PickupCavityRequest) -> PickupCavityResponse:
 )
 def calculate_control_layout(req: ControlLayoutRequest) -> ControlLayoutResponse:
     """Calculate control layout."""
-    cavities = compute_control_layout(
-        pot_count=req.pot_count,
-        switch_type=req.switch_type,
-        jack_type=req.jack_type,
-        body_style=req.body_style,
-        body_thickness_mm=req.body_thickness_mm,
-    )
+    try:
+        cavities = compute_control_layout(
+            pot_count=req.pot_count,
+            switch_type=req.switch_type,
+            jack_type=req.jack_type,
+            body_style=req.body_style,
+            body_thickness_mm=req.body_thickness_mm,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
 
     overall_gate = check_cavity_clearance(cavities, req.body_thickness_mm)
     shielding_area = compute_shielding_area(cavities)

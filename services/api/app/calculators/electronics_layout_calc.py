@@ -248,6 +248,16 @@ def _compute_cavity_gate(
 
 # ─── Core Functions ──────────────────────────────────────────────────────────
 
+def resolve_body_style(body_style: str) -> str:
+    """Normalize a body style key; unknown -> ValueError (no 'default' layout substituted)."""
+    key = body_style.lower().strip().replace("-", "_").replace(" ", "_")
+    if key not in PICKUP_POSITIONS_MM or key not in CONTROL_CAVITY_SPECS:
+        raise ValueError(
+            f"Unknown body_style: '{body_style}'. Available: {list(CONTROL_CAVITY_SPECS)}"
+        )
+    return key
+
+
 def compute_pickup_cavity(
     pickup_type: str,
     position: str = "bridge",
@@ -269,13 +279,13 @@ def compute_pickup_cavity(
     # Normalize inputs
     pickup_type = pickup_type.lower().strip().replace("-", "_").replace(" ", "_")
     position = position.lower().strip()
-    body_style = body_style.lower().strip().replace("-", "_").replace(" ", "_")
+    body_style = resolve_body_style(body_style)
 
     # Get cavity dimensions
     specs = PICKUP_CAVITY_SPECS.get(pickup_type, PICKUP_CAVITY_SPECS["humbucker"])
 
     # Get position from bridge
-    positions = PICKUP_POSITIONS_MM.get(body_style, PICKUP_POSITIONS_MM["default"])
+    positions = PICKUP_POSITIONS_MM[body_style]
     position_y_mm = positions.get(position, positions.get("bridge", 25.0))
 
     # Pickups are centered on body
@@ -323,12 +333,12 @@ def compute_control_layout(
     # Normalize inputs
     switch_type = switch_type.lower().strip().replace("-", "_").replace(" ", "_")
     jack_type = jack_type.lower().strip()
-    body_style = body_style.lower().strip().replace("-", "_").replace(" ", "_")
+    body_style = resolve_body_style(body_style)
 
     cavities: List[CavitySpec] = []
 
     # ─── Control Cavity ──────────────────────────────────────────────────────
-    control_specs = CONTROL_CAVITY_SPECS.get(body_style, CONTROL_CAVITY_SPECS["default"])
+    control_specs = CONTROL_CAVITY_SPECS[body_style]
 
     # Adjust cavity size based on pot count
     # Pots need MIN_POT_SPACING_MM center-to-center

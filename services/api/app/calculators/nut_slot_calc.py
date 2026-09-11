@@ -256,5 +256,9 @@ def list_string_sets() -> List[str]:
 
 
 def get_string_set(name: str) -> List[Dict[str, Any]]:
-    """Get a predefined string set by name."""
-    return STANDARD_STRING_SETS.get(name, STANDARD_STRING_SETS["light_acoustic_012"])
+    """Get a predefined string set by name (unknown name -> ValueError, no default set)."""
+    if name not in STANDARD_STRING_SETS:
+        raise ValueError(
+            f"Unknown preset_name: '{name}'. Available: {list(STANDARD_STRING_SETS)}"
+        )
+    return STANDARD_STRING_SETS[name]

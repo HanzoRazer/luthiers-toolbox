@@ -22,7 +22,9 @@ Returns R2010 DXF with 12 routing layers:
 - BOLT_HOLES: 4x neck bolts
 """
 
-from fastapi import APIRouter
+from typing import Literal
+
+from fastapi import APIRouter, Query
 from fastapi.responses import Response
 import ezdxf
 import json
@@ -49,6 +51,10 @@ SPEC_PATH = (
     / "smart_guitar_v1.json"
 )
 
+# Spec versions this route can resolve: `version` selects the spec file it reads.
+# An unknown version is a 422 instead of being ignored.
+_SPEC_BY_VERSION = {"v1": SPEC_PATH}
+
 
 @router.get(
     "/dxf",
@@ -62,7 +68,7 @@ SPEC_PATH = (
     },
 )
 def generate_smart_guitar_dxf(
-    version: str = "v3",
+    version: Literal["v1"] = Query(..., description="Smart Guitar spec version (v1 = smart_guitar_v1.json)"),
     include_cavities: bool = True,
     include_body_outline: bool = True,
 ):
@@ -78,7 +84,7 @@ def generate_smart_guitar_dxf(
     - ANTENNA_RECESS / CONTROL_PLATE / OUTPUT_JACK / USB_PORT
     - BOLT_HOLES: 4x neck bolts
     """
-    spec = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
+    spec = json.loads(_SPEC_BY_VERSION[version].read_text(encoding="utf-8"))
 
     # Create DXF document via governed dxf_compat layer
     doc = create_document("R2010")

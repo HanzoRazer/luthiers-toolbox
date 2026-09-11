@@ -19,7 +19,7 @@ from __future__ import annotations
 import io
 import math
 from typing import List, Optional, Literal
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -254,7 +254,7 @@ def get_bracing_presets() -> List[BracingPreset]:
 
 class BackBraceRequest(BaseModel):
     """Request for back brace pattern generation."""
-    body_style: str = Field(default="martin_om")
+    body_style: str = Field(...)
     stations_mm: Optional[List[float]] = None
     width_mm: float = Field(default=6.5)
     h_center_mm: float = Field(default=10.0)
@@ -272,6 +272,12 @@ def generate_back_pattern(req: BackBraceRequest):
     Returns per-brace geometry including camber, scallop points for CNC,
     length (body-width-aware), mass, and center seam protection analysis.
     """
+    available = list_body_styles()
+    if req.body_style not in available:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Unknown body_style: '{req.body_style}'. Available: {available}",
+        )
     pattern = generate_back_bracing(
         body_style=req.body_style,
         stations_mm=req.stations_mm,

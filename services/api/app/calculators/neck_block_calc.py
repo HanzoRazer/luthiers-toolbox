@@ -103,6 +103,7 @@ _TAIL_BLOCK_WIDTH_MM: Dict[str, float] = {
 
 
 def _normalize_body_style(body_style: str) -> str:
+    """Normalize a body style key; unknown -> ValueError (no dreadnought default)."""
     key = body_style.strip().lower().replace("-", "_")
     if key in _BODY_STYLE_DEFAULTS:
         return key
@@ -112,7 +113,11 @@ def _normalize_body_style(body_style: str) -> str:
         "orchestra": "om_000",
         "000": "om_000",
     }
-    return aliases.get(key, "dreadnought")
+    if key in aliases:
+        return aliases[key]
+    raise ValueError(
+        f"Unknown body_style: '{body_style}'. Available: {sorted(_BODY_STYLE_DEFAULTS)}"
+    )
 
 
 def _neck_gate(height_mm: float, width_mm: float) -> str:
@@ -170,7 +175,7 @@ def compute_tail_block(
 ) -> BlockSpec:
     """Size tail block from side depth at tail and body style."""
     style = _normalize_body_style(body_style)
-    width_mm = _TAIL_BLOCK_WIDTH_MM.get(style, _TAIL_BLOCK_WIDTH_MM["dreadnought"])
+    width_mm = _TAIL_BLOCK_WIDTH_MM[style]
     height_mm = side_depth_at_tail_mm
     gate = _tail_gate(height_mm, width_mm)
     notes: List[str] = [
@@ -199,7 +204,7 @@ def compute_both_blocks(
 ) -> Dict[str, BlockSpec]:
     """Neck + tail blocks for POST /api/instrument/blocks."""
     style = _normalize_body_style(body_style)
-    defaults = _BODY_STYLE_DEFAULTS.get(style, _BODY_STYLE_DEFAULTS["dreadnought"])
+    defaults = _BODY_STYLE_DEFAULTS[style]
     heel = float(neck_heel_width_mm if neck_heel_width_mm is not None else defaults["heel_width_mm"])
     sd_neck = float(side_depth_at_neck_mm if side_depth_at_neck_mm is not None else defaults["side_depth_neck_mm"])
     sd_tail = float(side_depth_at_tail_mm if side_depth_at_tail_mm is not None else defaults["side_depth_tail_mm"])
