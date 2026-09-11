@@ -1,0 +1,905 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "P1_R4A_FAIL_CLOSED_RESOLUTION",
+  "title": "fix(instrument-geometry): fail-closed resolution of instrument, model, style, variant and preset ids (ORDER-P1-R4A)",
+  "intent": "INV-037 Phase 1 program R4a (owner IMPLEMENTATION GO 2026-09-11). One resolution contract for the 42 Appendix A parameters: an explicit unknown id returns a structured 4xx (Literal/Enum -> 422, unknown path id -> 404, dynamic set -> 422 'Unknown <field>: ...'), never 200-with-geometry and never 500; an omitted id takes a default only if CONTRACTED (Appendix B: 0 contracted -> 34 fields REQUIRED). Absorbs XFER-037-01 (+generalised), XFER-037-04 fail-open half, RC-19, RC-21, CIC-13, CIC-14, CLAIM 037-19/24/28.",
+  "change_type": "fix",
+  "behavior_change": "User-visible: requests naming an unknown instrument/model/style/variant/preset/headstock/profile/bridge id now get a 4xx error instead of plausible default geometry or G-code; 10 such requests that crashed (HTTP 500) now get 4xx. The 34 Appendix B fields (and neck G-code preset, nut-slot preset_name when no string_set, build-sequence preset) must now be sent: omission is 422. The fret-slot preview errors for every model except benedetto_17 and refuses unknown request fields; acoustic 'oo'/'parlor' and electric gibson_explorer/harmony_h44/telecaster/sg/jazz_bass error instead of borrowed or rectangular outlines; acoustic dreadnought/jumbo/classical/j45/gibson_l_00 previews no longer report another model's reference depths (depth is null); electric explorer and gibson_sg, which have an outline but no metadata, report their own outline extent instead of the generic 350 x 470 default (and detailed=false returns that extent, not the default rectangle). All other known ids produce unchanged output (golden-tested).",
+  "risk_level": "medium",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/p1-r4a-fail-closed-resolution.json",
+      "scripts/governance/check_all.py",
+      "scripts/governance/check_fail_open_id_substitution.py",
+      "scripts/governance/fail_open_id_substitution_baseline.json",
+      "services/api/app/api_v1/art_studio.py",
+      "services/api/app/api_v1/instrument.py",
+      "services/api/app/art_studio/bracing_router.py",
+      "services/api/app/calculators/electronics_layout_calc.py",
+      "services/api/app/calculators/headstock_break_angle_calc.py",
+      "services/api/app/calculators/kerfing_calc.py",
+      "services/api/app/calculators/neck_block_calc.py",
+      "services/api/app/calculators/nut_slot_calc.py",
+      "services/api/app/calculators/side_bending_calc.py",
+      "services/api/app/calculators/soundhole_facade.py",
+      "services/api/app/cam/flying_v/pocket_generator.py",
+      "services/api/app/cam/headstock/router.py",
+      "services/api/app/cam/routers/fret_slots_router.py",
+      "services/api/app/export/body_export_bridge.py",
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/app/generators/electric_body_generator.py",
+      "services/api/app/instrument_geometry/body/outlines.py",
+      "services/api/app/instrument_geometry/bridge/floyd_rose_tremolo.py",
+      "services/api/app/instrument_geometry/models/loader.py",
+      "services/api/app/instrument_geometry/soundhole/spiral_geometry.py",
+      "services/api/app/routers/bridge_presets_router.py",
+      "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "services/api/app/routers/cam/guitar/body_gcode_router.py",
+      "services/api/app/routers/cam/guitar/flying_v_cam_router.py",
+      "services/api/app/routers/headstock/dxf_export.py",
+      "services/api/app/routers/instrument_geometry/body_construction_router.py",
+      "services/api/app/routers/instrument_geometry/bridge_router.py",
+      "services/api/app/routers/instrument_geometry/build_sequence_router.py",
+      "services/api/app/routers/instrument_geometry/construction_router.py",
+      "services/api/app/routers/instrument_geometry/electronics_router.py",
+      "services/api/app/routers/instrument_geometry/nut_fret_router.py",
+      "services/api/app/routers/instrument_geometry/soundhole_router.py",
+      "services/api/app/routers/instrument_router.py",
+      "services/api/app/routers/instruments/guitar/electric_body_router.py",
+      "services/api/app/routers/instruments/guitar/smart_guitar_dxf_router.py",
+      "services/api/app/routers/music/temperament_router.py",
+      "services/api/app/routers/neck/gcode_router.py",
+      "services/api/app/routers/neck/headstock_transition_export.py",
+      "services/api/app/routers/neck/schemas.py",
+      "services/api/tests/cam/test_fan_fret_preview_normalization.py",
+      "services/api/tests/cam/test_fret_slots_preview_normalization.py",
+      "services/api/tests/golden/r4a_known_id_outputs.json",
+      "services/api/tests/test_acoustic_body_generator_smoke.py",
+      "services/api/tests/test_aperture_geometry_endpoint.py",
+      "services/api/tests/test_cam_fret_slots_preview_smoke.py",
+      "services/api/tests/test_electronics_layout_calc.py",
+      "services/api/tests/test_fail_open_id_ratchet.py",
+      "services/api/tests/test_headstock_break_angle.py",
+      "services/api/tests/test_neck_endpoint_smoke.py",
+      "services/api/tests/test_neck_gcode_smoke.py",
+      "services/api/tests/test_nut_slot_calc.py",
+      "services/api/tests/test_r4a_fail_closed_resolution.py",
+      "services/api/tests/test_side_bending_calc.py",
+      "services/api/tests/test_smart_guitar_dxf_endpoint.py",
+      "services/api/tests/test_temperament_endpoint_smoke.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/p1-r4a-fail-closed-resolution.json",
+      "scripts/governance/check_all.py",
+      "scripts/governance/check_fail_open_id_substitution.py",
+      "scripts/governance/fail_open_id_substitution_baseline.json",
+      "services/api/app/api_v1/art_studio.py",
+      "services/api/app/api_v1/instrument.py",
+      "services/api/app/art_studio/bracing_router.py",
+      "services/api/app/calculators/electronics_layout_calc.py",
+      "services/api/app/calculators/headstock_break_angle_calc.py",
+      "services/api/app/calculators/kerfing_calc.py",
+      "services/api/app/calculators/neck_block_calc.py",
+      "services/api/app/calculators/nut_slot_calc.py",
+      "services/api/app/calculators/side_bending_calc.py",
+      "services/api/app/calculators/soundhole_facade.py",
+      "services/api/app/cam/flying_v/pocket_generator.py",
+      "services/api/app/cam/headstock/router.py",
+      "services/api/app/cam/routers/fret_slots_router.py",
+      "services/api/app/export/body_export_bridge.py",
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/app/generators/electric_body_generator.py",
+      "services/api/app/instrument_geometry/body/outlines.py",
+      "services/api/app/instrument_geometry/bridge/floyd_rose_tremolo.py",
+      "services/api/app/instrument_geometry/models/loader.py",
+      "services/api/app/instrument_geometry/soundhole/spiral_geometry.py",
+      "services/api/app/routers/bridge_presets_router.py",
+      "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "services/api/app/routers/cam/guitar/body_gcode_router.py",
+      "services/api/app/routers/cam/guitar/flying_v_cam_router.py",
+      "services/api/app/routers/headstock/dxf_export.py",
+      "services/api/app/routers/instrument_geometry/body_construction_router.py",
+      "services/api/app/routers/instrument_geometry/bridge_router.py",
+      "services/api/app/routers/instrument_geometry/build_sequence_router.py",
+      "services/api/app/routers/instrument_geometry/construction_router.py",
+      "services/api/app/routers/instrument_geometry/electronics_router.py",
+      "services/api/app/routers/instrument_geometry/nut_fret_router.py",
+      "services/api/app/routers/instrument_geometry/soundhole_router.py",
+      "services/api/app/routers/instrument_router.py",
+      "services/api/app/routers/instruments/guitar/electric_body_router.py",
+      "services/api/app/routers/instruments/guitar/smart_guitar_dxf_router.py",
+      "services/api/app/routers/music/temperament_router.py",
+      "services/api/app/routers/neck/gcode_router.py",
+      "services/api/app/routers/neck/headstock_transition_export.py",
+      "services/api/app/routers/neck/schemas.py",
+      "services/api/tests/cam/test_fan_fret_preview_normalization.py",
+      "services/api/tests/cam/test_fret_slots_preview_normalization.py",
+      "services/api/tests/golden/r4a_known_id_outputs.json",
+      "services/api/tests/test_acoustic_body_generator_smoke.py",
+      "services/api/tests/test_aperture_geometry_endpoint.py",
+      "services/api/tests/test_cam_fret_slots_preview_smoke.py",
+      "services/api/tests/test_electronics_layout_calc.py",
+      "services/api/tests/test_fail_open_id_ratchet.py",
+      "services/api/tests/test_headstock_break_angle.py",
+      "services/api/tests/test_neck_endpoint_smoke.py",
+      "services/api/tests/test_neck_gcode_smoke.py",
+      "services/api/tests/test_nut_slot_calc.py",
+      "services/api/tests/test_r4a_fail_closed_resolution.py",
+      "services/api/tests/test_side_bending_calc.py",
+      "services/api/tests/test_smart_guitar_dxf_endpoint.py",
+      "services/api/tests/test_temperament_endpoint_smoke.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "Resolvers raise or reject instead of substituting: model loader listing restricted to loadable ids; fret-slot 648/42/56 fallback removed; body outlines fail closed; acoustic outline/reference borrowing removed; closed sets turned into Literal/Enum request fields; path ids 404; calculator lookups raise ValueError mapped to 422; schema defaults removed for the Appendix B REQUIRED fields; a governance ratchet (vendored census scanner) fails on any new id-substitution site. Tests: Appendix A/B contract tests, loader consistency, golden known-id outputs, and the fallback-asserting tests inverted.",
+    "why_not_redundant": "No existing check or test pins fail-closed id resolution; the census showed 32 fail-open and 10 crashing parameters on origin/main. The new ratchet is the only guard against re-introducing id substitution. No other manifest covers these files."
+  },
+  "verification": {
+    "commands_run": [
+      "cfo_runtime.py census (INV-037 Stage 2) at origin/main 0679dbf6 and at HEAD c727fe2b (code): Appendix A 42/42 FAIL_OPEN_SUBSTITUTED 22 + FAIL_OPEN_ID_IGNORED 10 + FAIL_CLOSED_CRASH 10 -> FAIL_CLOSED_HTTP 42; census universe FAIL_CLOSED_CRASH 10 -> 0; FAIL_CLOSED_HTTP 22 -> 67",
+      "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py -q -o addopts= -> 204 passed",
+      "pytest over 102 test files touching the changed routes/modules, at 0679dbf6 and HEAD, compared by test id (junit): 0 failing before, 0 failing after; 2 ids retired (oo/parlor moved to the inverted test), 209 ids added",
+      "named suites before -> after: test_neck_gcode_smoke 11 -> 12 passed; test_fret_slots_preview_normalization 32 -> 32; test_fan_fret_preview_normalization 25 -> 26; test_cam_fret_slots_preview_smoke 7 -> 7; test_fret_slots_from_ecosphere 35 -> 35 (all passed)",
+      "golden: benedetto_17 fret positions, Floyd Rose 42/37/32, neck G-code NECK_PRESETS x HeadstockStyle, acoustic body/soundhole/binding G-code for 6 styles with their own outline: hashes identical to 0679dbf6",
+      "py -3.11 scripts/governance/check_all.py --tier precommit / --tier ci -> passed; warnings identical to origin/main (one line shift in check_semantic_leakage, floyd_rose_tremolo.py 410 -> 414)",
+      "protected paths: every branch file checked against docs/governance/governance_manifest.json -> no match",
+      "python -m app.ci.check_complexity / check_file_sizes / check_bare_except / fence_checker_v2 / check_all_fences -> exit 0 at HEAD and base",
+      "py -3.11 scripts/ci/check_cbsp21_gate.py --changed-files <all branch files>",
+      "py -3.11 scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD"
+    ]
+  },
+  "files": [
+    {
+      "path": ".cbsp21/patches/p1-r4a-fail-closed-resolution.json",
+      "intent": "Per-PR CBSP21 patch manifest for ORDER-P1-R4A.",
+      "scan_targets": [
+        ".cbsp21/patches/p1-r4a-fail-closed-resolution.json"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests / governance manifest",
+      "verification": [
+        "pytest at HEAD: passed (0 failing test ids before or after)"
+      ]
+    },
+    {
+      "path": "scripts/governance/check_all.py",
+      "intent": "Register the ratchet as a blocking CI-tier check.",
+      "scan_targets": [
+        "scripts/governance/check_all.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none at runtime - adds a blocking CI-tier governance check that fails on a new fail-open id-substitution site",
+      "verification": [
+        "py -3.11 scripts/governance/check_all.py --tier ci -> ratchet PASS at HEAD",
+        "tests/test_fail_open_id_ratchet.py -> 3 passed"
+      ]
+    },
+    {
+      "path": "scripts/governance/check_fail_open_id_substitution.py",
+      "intent": "New governance ratchet (scope item 9): vendored INV-037 cfo_static.py scanner, id-substitution sites only.",
+      "scan_targets": [
+        "scripts/governance/check_fail_open_id_substitution.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none at runtime - adds a blocking CI-tier governance check that fails on a new fail-open id-substitution site",
+      "verification": [
+        "py -3.11 scripts/governance/check_all.py --tier ci -> ratchet PASS at HEAD",
+        "tests/test_fail_open_id_ratchet.py -> 3 passed"
+      ]
+    },
+    {
+      "path": "scripts/governance/fail_open_id_substitution_baseline.json",
+      "intent": "Ratchet baseline: sites remaining after this order (115; 29 removed vs origin/main).",
+      "scan_targets": [
+        "scripts/governance/fail_open_id_substitution_baseline.json"
+      ],
+      "risk": "low",
+      "behavior_change": "none at runtime - adds a blocking CI-tier governance check that fails on a new fail-open id-substitution site",
+      "verification": [
+        "py -3.11 scripts/governance/check_all.py --tier ci -> ratchet PASS at HEAD",
+        "tests/test_fail_open_id_ratchet.py -> 3 passed"
+      ]
+    },
+    {
+      "path": "services/api/app/api_v1/art_studio.py",
+      "intent": "Inlay style REQUIRED (Appendix B #29).",
+      "scan_targets": [
+        "services/api/app/api_v1/art_studio.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/api_v1/instrument.py",
+      "intent": "profile_shape Literal, REQUIRED; body-geometry body_style REQUIRED.",
+      "scan_targets": [
+        "services/api/app/api_v1/instrument.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/art_studio/bracing_router.py",
+      "intent": "Unknown back-brace body_style -> 422 (was 500); REQUIRED.",
+      "scan_targets": [
+        "services/api/app/art_studio/bracing_router.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/calculators/electronics_layout_calc.py",
+      "intent": "resolve_body_style(): unknown body_style raises (no 'default' entry substitution).",
+      "scan_targets": [
+        "services/api/app/calculators/electronics_layout_calc.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/calculators/headstock_break_angle_calc.py",
+      "intent": "headstock_type Literal[angled, flat], REQUIRED.",
+      "scan_targets": [
+        "services/api/app/calculators/headstock_break_angle_calc.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/calculators/kerfing_calc.py",
+      "intent": "Unknown body_style raises.",
+      "scan_targets": [
+        "services/api/app/calculators/kerfing_calc.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/calculators/neck_block_calc.py",
+      "intent": "Unknown body_style raises (no dreadnought default).",
+      "scan_targets": [
+        "services/api/app/calculators/neck_block_calc.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/calculators/nut_slot_calc.py",
+      "intent": "get_string_set raises for an unknown name (no light_acoustic_012 default).",
+      "scan_targets": [
+        "services/api/app/calculators/nut_slot_calc.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/calculators/side_bending_calc.py",
+      "intent": "Unknown instrument_type raises (was ignored / steel-string default).",
+      "scan_targets": [
+        "services/api/app/calculators/side_bending_calc.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/calculators/soundhole_facade.py",
+      "intent": "Unknown body_style raises (no 95 mm / 0.50 default).",
+      "scan_targets": [
+        "services/api/app/calculators/soundhole_facade.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/cam/flying_v/pocket_generator.py",
+      "intent": "Unknown variant raises ValueError (was an uncaught KeyError -> 500).",
+      "scan_targets": [
+        "services/api/app/cam/flying_v/pocket_generator.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/cam/headstock/router.py",
+      "intent": "Inlay generate style REQUIRED (Appendix B #8).",
+      "scan_targets": [
+        "services/api/app/cam/headstock/router.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/cam/routers/fret_slots_router.py",
+      "intent": "Remove the 648/42/56 unknown-model substitution (422 instead); extra='forbid'; fret_count REQUIRED.",
+      "scan_targets": [
+        "services/api/app/cam/routers/fret_slots_router.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/export/body_export_bridge.py",
+      "intent": "ibg_context.instrument_spec must name an IBG instrument spec (422).",
+      "scan_targets": [
+        "services/api/app/export/body_export_bridge.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/generators/acoustic_body_generator.py",
+      "intent": "Remove OUTLINE_FALLBACKS and borrowed STYLE_TO_REFERENCE entries (CIC-13/14); no default depths.",
+      "scan_targets": [
+        "services/api/app/generators/acoustic_body_generator.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/generators/electric_body_generator.py",
+      "intent": "Propagate outline errors; styles listing reports has_detailed_outline truthfully.",
+      "scan_targets": [
+        "services/api/app/generators/electric_body_generator.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/instrument_geometry/body/outlines.py",
+      "intent": "Unknown key -> KeyError, known key without outline -> ValueError (no 350x470 / metadata / placeholder rectangles); dims measured from the key's own outline.",
+      "scan_targets": [
+        "services/api/app/instrument_geometry/body/outlines.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/instrument_geometry/bridge/floyd_rose_tremolo.py",
+      "intent": "Unknown body_depth_variant raises instead of taking the standard depth.",
+      "scan_targets": [
+        "services/api/app/instrument_geometry/bridge/floyd_rose_tremolo.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/instrument_geometry/models/loader.py",
+      "intent": "list_available_model_ids() advertises only ids load_model_spec() loads (restrict listing; no *_spec.json loading).",
+      "scan_targets": [
+        "services/api/app/instrument_geometry/models/loader.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/instrument_geometry/soundhole/spiral_geometry.py",
+      "intent": "generate_dxf refuses a body_type other than the Carlos Jumbo reference it writes.",
+      "scan_targets": [
+        "services/api/app/instrument_geometry/soundhole/spiral_geometry.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/routers/bridge_presets_router.py",
+      "intent": "Floyd Rose body_depth_variant Literal, REQUIRED; unknown electric bridge id -> 404 (was 500).",
+      "scan_targets": [
+        "services/api/app/routers/bridge_presets_router.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "intent": "Map no-outline error to 422; preview style REQUIRED.",
+      "scan_targets": [
+        "services/api/app/routers/cam/guitar/acoustic_cam_router.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/routers/cam/guitar/body_gcode_router.py",
+      "intent": "Neck G-code model_id must be a registry model (404); preset Literal; Flying V variant REQUIRED.",
+      "scan_targets": [
+        "services/api/app/routers/cam/guitar/body_gcode_router.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/routers/cam/guitar/flying_v_cam_router.py",
+      "intent": "variant REQUIRED; unknown variant -> 422.",
+      "scan_targets": [
+        "services/api/app/routers/cam/guitar/flying_v_cam_router.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/routers/headstock/dxf_export.py",
+      "intent": "pitch.style Literal[angled, flat], REQUIRED when pitch is sent.",
+      "scan_targets": [
+        "services/api/app/routers/headstock/dxf_export.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/routers/instrument_geometry/body_construction_router.py",
+      "intent": "Side-bending/thickness/blocks ValueError -> 422; instrument_type and body_style REQUIRED.",
+      "scan_targets": [
+        "services/api/app/routers/instrument_geometry/body_construction_router.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/routers/instrument_geometry/bridge_router.py",
+      "intent": "Unknown bridge body_style -> 422 (was 500).",
+      "scan_targets": [
+        "services/api/app/routers/instrument_geometry/bridge_router.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/routers/instrument_geometry/build_sequence_router.py",
+      "intent": "Unknown preset -> 422 (was dreadnought / 500); preset REQUIRED.",
+      "scan_targets": [
+        "services/api/app/routers/instrument_geometry/build_sequence_router.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/routers/instrument_geometry/construction_router.py",
+      "intent": "Kerfing ValueError -> 422.",
+      "scan_targets": [
+        "services/api/app/routers/instrument_geometry/construction_router.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/routers/instrument_geometry/electronics_router.py",
+      "intent": "Unknown body_style -> 422; body_style and pickups[].body_style REQUIRED.",
+      "scan_targets": [
+        "services/api/app/routers/instrument_geometry/electronics_router.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/routers/instrument_geometry/nut_fret_router.py",
+      "intent": "preset_name Literal; string_set or preset_name REQUIRED.",
+      "scan_targets": [
+        "services/api/app/routers/instrument_geometry/nut_fret_router.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/routers/instrument_geometry/soundhole_router.py",
+      "intent": "Soundhole unknown body_style -> 422; spiral body_type Literal[carlos_jumbo], REQUIRED.",
+      "scan_targets": [
+        "services/api/app/routers/instrument_geometry/soundhole_router.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/routers/instrument_router.py",
+      "intent": "Soundhole unknown body_style -> 422.",
+      "scan_targets": [
+        "services/api/app/routers/instrument_router.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/routers/instruments/guitar/electric_body_router.py",
+      "intent": "Unknown style -> 404, style without outline -> 422; style REQUIRED.",
+      "scan_targets": [
+        "services/api/app/routers/instruments/guitar/electric_body_router.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/routers/instruments/guitar/smart_guitar_dxf_router.py",
+      "intent": "version selects the spec it reads: Literal[v1], REQUIRED.",
+      "scan_targets": [
+        "services/api/app/routers/instruments/guitar/smart_guitar_dxf_router.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/routers/music/temperament_router.py",
+      "intent": "instrument_type / model_id Literals (no guitar / no-override fallback); instrument_type REQUIRED.",
+      "scan_targets": [
+        "services/api/app/routers/music/temperament_router.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/routers/neck/gcode_router.py",
+      "intent": "Remove paddle / c / NeckDimensions() fallbacks.",
+      "scan_targets": [
+        "services/api/app/routers/neck/gcode_router.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/routers/neck/headstock_transition_export.py",
+      "intent": "headstock_type Literal[angled, flat], REQUIRED.",
+      "scan_targets": [
+        "services/api/app/routers/neck/headstock_transition_export.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/app/routers/neck/schemas.py",
+      "intent": "Neck G-code preset/headstock_style/profile become Literal/Enum; preset and headstock_style REQUIRED; strat/tele variant REQUIRED.",
+      "scan_targets": [
+        "services/api/app/routers/neck/schemas.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "unknown or omitted selection now returns a structured 4xx instead of a substituted default; known ids unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_r4a_fail_closed_resolution.py and the order's named suites",
+        "cfo_runtime.py census re-run at HEAD: Appendix A FAIL_OPEN_* = 0, CRASH = 0"
+      ]
+    },
+    {
+      "path": "services/api/tests/cam/test_fan_fret_preview_normalization.py",
+      "intent": "Never-loadable ids rewritten to benedetto_17; unknown-model gate test inverted to 422.",
+      "scan_targets": [
+        "services/api/tests/cam/test_fan_fret_preview_normalization.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests / governance manifest",
+      "verification": [
+        "pytest at HEAD: passed (0 failing test ids before or after)"
+      ]
+    },
+    {
+      "path": "services/api/tests/cam/test_fret_slots_preview_normalization.py",
+      "intent": "Never-loadable ids rewritten to benedetto_17; unknown-model warning tests inverted to 422 or retargeted to a BIT_TOO_LARGE warning.",
+      "scan_targets": [
+        "services/api/tests/cam/test_fret_slots_preview_normalization.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests / governance manifest",
+      "verification": [
+        "pytest at HEAD: passed (0 failing test ids before or after)"
+      ]
+    },
+    {
+      "path": "services/api/tests/golden/r4a_known_id_outputs.json",
+      "intent": "New: golden hashes captured at origin/main 0679dbf6 (neck G-code, acoustic G-code, benedetto_17 fret positions).",
+      "scan_targets": [
+        "services/api/tests/golden/r4a_known_id_outputs.json"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests / governance manifest",
+      "verification": [
+        "pytest at HEAD: passed (0 failing test ids before or after)"
+      ]
+    },
+    {
+      "path": "services/api/tests/test_acoustic_body_generator_smoke.py",
+      "intent": "Inverted: oo/parlor borrowed-outline tests now assert the error.",
+      "scan_targets": [
+        "services/api/tests/test_acoustic_body_generator_smoke.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests / governance manifest",
+      "verification": [
+        "pytest at HEAD: passed (0 failing test ids before or after)"
+      ]
+    },
+    {
+      "path": "services/api/tests/test_aperture_geometry_endpoint.py",
+      "intent": "Send body_type=carlos_jumbo, now REQUIRED (Appendix B #21); assertions unchanged.",
+      "scan_targets": [
+        "services/api/tests/test_aperture_geometry_endpoint.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests / governance manifest",
+      "verification": [
+        "pytest at HEAD: passed (0 failing test ids before or after)"
+      ]
+    },
+    {
+      "path": "services/api/tests/test_cam_fret_slots_preview_smoke.py",
+      "intent": "Never-loadable ids rewritten to benedetto_17; default fret_count test inverted to 422.",
+      "scan_targets": [
+        "services/api/tests/test_cam_fret_slots_preview_smoke.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests / governance manifest",
+      "verification": [
+        "pytest at HEAD: passed (0 failing test ids before or after)"
+      ]
+    },
+    {
+      "path": "services/api/tests/test_electronics_layout_calc.py",
+      "intent": "Send body_style / pickups[].body_style, now REQUIRED (Appendix B #24, #26); assertions unchanged.",
+      "scan_targets": [
+        "services/api/tests/test_electronics_layout_calc.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests / governance manifest",
+      "verification": [
+        "pytest at HEAD: passed (0 failing test ids before or after)"
+      ]
+    },
+    {
+      "path": "services/api/tests/test_fail_open_id_ratchet.py",
+      "intent": "New: the ratchet flags a new id-substitution site and passes at HEAD.",
+      "scan_targets": [
+        "services/api/tests/test_fail_open_id_ratchet.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests / governance manifest",
+      "verification": [
+        "pytest at HEAD: passed (0 failing test ids before or after)"
+      ]
+    },
+    {
+      "path": "services/api/tests/test_headstock_break_angle.py",
+      "intent": "Send headstock_type=angled, now REQUIRED (Appendix B #34); assertions unchanged.",
+      "scan_targets": [
+        "services/api/tests/test_headstock_break_angle.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests / governance manifest",
+      "verification": [
+        "pytest at HEAD: passed (0 failing test ids before or after)"
+      ]
+    },
+    {
+      "path": "services/api/tests/test_neck_endpoint_smoke.py",
+      "intent": "Inverted: strat {} -> 422 missing variant (Appendix B #13); other tests send variant=modern.",
+      "scan_targets": [
+        "services/api/tests/test_neck_endpoint_smoke.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests / governance manifest",
+      "verification": [
+        "pytest at HEAD: passed (0 failing test ids before or after)"
+      ]
+    },
+    {
+      "path": "services/api/tests/test_neck_gcode_smoke.py",
+      "intent": "Inverted: # Fallback assertions (paddle, c) and the empty-request default now assert 422; known-preset tests send explicit selections.",
+      "scan_targets": [
+        "services/api/tests/test_neck_gcode_smoke.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests / governance manifest",
+      "verification": [
+        "pytest at HEAD: passed (0 failing test ids before or after)"
+      ]
+    },
+    {
+      "path": "services/api/tests/test_nut_slot_calc.py",
+      "intent": "Send preset_name=light_acoustic_012 explicitly (no default string set is substituted).",
+      "scan_targets": [
+        "services/api/tests/test_nut_slot_calc.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests / governance manifest",
+      "verification": [
+        "pytest at HEAD: passed (0 failing test ids before or after)"
+      ]
+    },
+    {
+      "path": "services/api/tests/test_r4a_fail_closed_resolution.py",
+      "intent": "New: Appendix A (42) unknown -> structured 4xx; Appendix B (34) omission -> 422; out-of-scope defaults unchanged; omitted-field rulings; loader consistency; golden known-id outputs.",
+      "scan_targets": [
+        "services/api/tests/test_r4a_fail_closed_resolution.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests / governance manifest",
+      "verification": [
+        "pytest at HEAD: passed (0 failing test ids before or after)"
+      ]
+    },
+    {
+      "path": "services/api/tests/test_side_bending_calc.py",
+      "intent": "Inverted: unknown instrument_type raises instead of receiving steel-string targets.",
+      "scan_targets": [
+        "services/api/tests/test_side_bending_calc.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests / governance manifest",
+      "verification": [
+        "pytest at HEAD: passed (0 failing test ids before or after)"
+      ]
+    },
+    {
+      "path": "services/api/tests/test_smart_guitar_dxf_endpoint.py",
+      "intent": "Explicit version=v1; the version-ignored (v4 -> 200) test inverted to 422.",
+      "scan_targets": [
+        "services/api/tests/test_smart_guitar_dxf_endpoint.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests / governance manifest",
+      "verification": [
+        "pytest at HEAD: passed (0 failing test ids before or after)"
+      ]
+    },
+    {
+      "path": "services/api/tests/test_temperament_endpoint_smoke.py",
+      "intent": "Inverted: omitted instrument_type -> 422 (Appendix B #15); other tests send instrument_type=guitar.",
+      "scan_targets": [
+        "services/api/tests/test_temperament_endpoint_smoke.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests / governance manifest",
+      "verification": [
+        "pytest at HEAD: passed (0 failing test ids before or after)"
+      ]
+    }
+  ]
+}
