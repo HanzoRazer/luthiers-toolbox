@@ -17,6 +17,8 @@ _RE_FLOAT = re.compile(r"([-+]?\d+(?:\.\d+)?)")
 _RE_M3 = re.compile(r"\bM3\b")
 _RE_M4 = re.compile(r"\bM4\b")
 _RE_M5 = re.compile(r"\bM5\b")
+# G-word token: "G" + number, not preceded by a letter (so "G1X5" still parses)
+_RE_G_WORD = re.compile(r"(?<![A-Z])G(\d+(?:\.\d+)?)")
 
 
 def _to_float(s: str) -> Optional[float]:
@@ -216,14 +218,19 @@ class MotionScanResult:
     feed_missing_violations: List[str] = field(default_factory=list)
 
 
+def _g_codes(ln: str) -> List[float]:
+    """G-word numbers on a comment-stripped, upper-cased line (G01 -> 1.0, G17 -> 17.0)."""
+    return [float(v) for v in _RE_G_WORD.findall(ln)]
+
+
 def _is_rapid(ln: str) -> bool:
-    """Check if line is a G0/G00 rapid move."""
-    return "G0" in ln or "G00" in ln
+    """Check if line is a G0/G00 rapid move (token match, not G01/G02/G04)."""
+    return 0.0 in _g_codes(ln)
 
 
 def _is_linear(ln: str) -> bool:
-    """Check if line is a G1/G01 linear move."""
-    return "G1" in ln or "G01" in ln
+    """Check if line is a G1/G01 linear move (token match, not G10/G17/G18/G19)."""
+    return 1.0 in _g_codes(ln)
 
 
 def _scan_motion_lines(
