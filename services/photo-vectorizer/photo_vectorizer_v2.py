@@ -905,6 +905,39 @@ class ShapeValidator:
         )
 
 
+def _rank_frame(shape: ExtractedShape,
+                spec_body: Tuple[float, float]) -> Tuple[ExtractedShape, Tuple[float, float], Dict[str, Any]]:
+    """Measurement frame for comparing an extracted shape with a spec body, whatever the image orientation.
+
+    INTERIM geometric measurement method (INV-037 R6 K6, design R6-D1): the shape's longer
+    bbox extent is compared with the spec's larger dimension and its shorter extent with the
+    smaller one. The image is never rotated and the output geometry is untouched; only the
+    comparison uses this frame, so the verdict and suggested factor are the same for the image
+    turned by any quarter turn. This is not instrument dimensional authority (R3's declared
+    along-neck axis supersedes it), and its result is never written into a spec.
+
+    Returns (shape measured in the long-extent-vertical frame, spec body as (larger, smaller),
+    measurement record).
+    """
+    long_px, short_px = max(shape.height_px, shape.width_px), min(shape.height_px, shape.width_px)
+    spec_long, spec_short = max(spec_body), min(spec_body)
+    framed = ExtractedShape(
+        contour=shape.contour, area_px=shape.area_px, height_px=long_px, width_px=short_px,
+        aspect_ratio=long_px / short_px if short_px > 0 else 1.0,
+        solidity=shape.solidity, bbox=shape.bbox, confidence=shape.confidence,
+    )
+    record = {
+        "method": "INTERIM extent-rank frame (INV-037 R6-D1); not instrument dimensional authority",
+        "extent_long_px": long_px,
+        "extent_short_px": short_px,
+        "long_extent_image_axis": "y" if shape.height_px >= shape.width_px else "x",
+        "spec_long_mm": spec_long,
+        "spec_short_mm": spec_short,
+        "spec_long_is": "length" if spec_body[0] >= spec_body[1] else "width",
+    }
+    return framed, (spec_long, spec_short), record
+
+
 def _pdf_page_size_mm(path: Path, page_number: int = 0) -> Optional[Tuple[float, float]]:
     """Page size (width, height) in mm from the PDF's own page box (PDF points,
     1/72 in). Document evidence for the blueprint path; None when unreadable."""
@@ -4964,41 +4997,12 @@ class PhotoVectorizerV2:
             )
             logger.info("AI path: no spec_name, proceeding unscaled")
 
-        # Auto-rotate if image orientation doesn't match spec orientation
-        # (only when spec is available)
-        extract_source = source
-        if spec is not None:
-            try:
-                from PIL import Image as PILImage
-                with PILImage.open(source) as img:
-                    img_w, img_h = img.size
-                    img_aspect = img_w / img_h  # >1 = landscape, <1 = portrait
-                    spec_height, spec_width = spec["body"]  # (length_mm, width_mm)
-                    spec_aspect = spec_width / spec_height  # >1 = landscape, <1 = portrait
-
-                    # If orientations differ (one landscape, one portrait), rotate 90°
-                    img_is_landscape = img_aspect > 1.0
-                    spec_is_landscape = spec_aspect > 1.0
-
-                    if img_is_landscape != spec_is_landscape:
-                        logger.info(f"AI path: auto-rotating image (img_aspect={img_aspect:.2f}, spec_aspect={spec_aspect:.2f})")
-                        rotated = img.rotate(-90, expand=True)
-                        # Save to temp file
-                        import tempfile
-                        fd, temp_path = tempfile.mkstemp(suffix=source.suffix)
-                        os.close(fd)
-                        rotated.save(temp_path)
-                        extract_source = Path(temp_path)
-                        result.warnings.append(
-                            f"Auto-rotated: image was {'landscape' if img_is_landscape else 'portrait'}, "
-                            f"spec expects {'landscape' if spec_is_landscape else 'portrait'}"
-                        )
-            except Exception as e:
-                logger.warning(f"AI path: auto-rotate check failed: {e}")
+        # INV-037 R6 (K6): orientation comes from the image, never from the spec's aspect.
+        # The image is not rotated; the spec is compared in an orientation-free frame below.
 
         # Extract using AIToCADExtractor (always runs)
         extractor = AIToCADExtractor(debug=debug_images)
-        shape = extractor.extract_shape(str(extract_source))
+        shape = extractor.extract_shape(str(source))
 
         if shape is None:
             result.warnings.append("AI extraction failed: no shape found")
@@ -5007,8 +5011,9 @@ class PhotoVectorizerV2:
         # Validate shape (only when spec available)
         validation = None
         if spec is not None:
+            framed, spec_frame, measurement = _rank_frame(shape, spec["body"])
             validator = ShapeValidator()
-            validation = validator.validate(shape, spec["body"])
+            validation = validator.validate(framed, spec_frame)
             if not validation.passed:
                 result.warnings.extend(validation.warnings)
                 # Continue anyway — let user see what we found
@@ -5023,7 +5028,7 @@ class PhotoVectorizerV2:
         )
         if spec is not None:
             target_height, target_width = spec["body"][0], spec["body"][1]
-            factor, fit_warnings = shape.suggest_scale_to(target_height, target_width)
+            factor, fit_warnings = framed.suggest_scale_to(*spec_frame)
             result.findings.append(GuardFinding(
                 guard="G13_ai_spec_scale",
                 verdict="WARN",
@@ -5032,7 +5037,8 @@ class PhotoVectorizerV2:
                 measured={"height_px": shape.height_px, "width_px": shape.width_px,
                           "aspect_error_pct": validation.aspect_error_pct if validation else None,
                           "aspect_validation_passed": validation.passed if validation else None,
-                          "fit_notes": fit_warnings},
+                          "fit_notes": fit_warnings,
+                          "measurement": measurement},
                 suggested_transformation=_suggest_scale(
                     factor,
                     reference=f"spec '{spec_name}' body {target_height} x {target_width} mm "
