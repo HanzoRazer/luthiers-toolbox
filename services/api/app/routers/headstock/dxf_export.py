@@ -19,7 +19,7 @@ from __future__ import annotations
 import io
 import math
 import re
-from typing import Optional
+from typing import Literal, Optional
 
 import ezdxf
 from ezdxf import units
@@ -117,7 +117,7 @@ class TrussRod(BaseModel):
 
 class PitchSpec(BaseModel):
     """Headstock pitch angle for DXF annotation and fixturing note."""
-    style:         str   = "angled"  # "angled" | "flat"
+    style:         Literal["angled", "flat"] = Field(...)
     angle_deg:     float = 14.0
     fixture_note:  str   = ""        # printed on ANNOTATION layer
 

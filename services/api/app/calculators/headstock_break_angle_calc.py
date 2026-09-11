@@ -157,7 +157,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Literal, Optional, Tuple
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -833,8 +833,8 @@ TOO_STEEP_DEG = 15.0
 class HeadstockBreakAngleInput(BaseModel):
     """Input parameters for nut break angle calculation (simple API)."""
 
-    headstock_type: str = Field(
-        default="angled",
+    headstock_type: Literal["angled", "flat"] = Field(
+        ...,
         description="Headstock type: 'angled' (Gibson/PRS) or 'flat' (Fender).",
     )
 

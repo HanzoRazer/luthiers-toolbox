@@ -6,6 +6,12 @@ Extracted from neck_router.py for reuse across sub-routers.
 from pydantic import BaseModel, Field
 from typing import List, Optional, Literal
 
+from ...generators.neck_headstock_enums import HeadstockStyle, NeckProfile
+from ...generators.neck_headstock_presets import NECK_PRESETS
+
+# Closed set of neck presets (keys of NECK_PRESETS): an unknown preset is a 422.
+NeckPresetName = Literal[tuple(NECK_PRESETS)]  # type: ignore[valid-type]
+
 
 class Point2D(BaseModel):
     """2D point for geometry output."""
@@ -66,7 +72,7 @@ class NeckGeometryOut(BaseModel):
 class StratNeckParameters(BaseModel):
     """Stratocaster neck generation parameters."""
     variant: Literal["vintage", "modern", "24fret"] = Field(
-        "modern", description="Preset variant: 'vintage' (pre-CBS), 'modern' (American Standard), or '24fret' (extended range)"
+        ..., description="Preset variant: 'vintage' (pre-CBS), 'modern' (American Standard), or '24fret' (extended range)"
     )
     scale_length: Optional[float] = Field(None, description="Scale length override (in)")
     nut_width: Optional[float] = Field(None, description="Nut width override (in)")
@@ -78,7 +84,7 @@ class StratNeckParameters(BaseModel):
 class TeleNeckParameters(BaseModel):
     """Telecaster neck generation parameters."""
     variant: Literal["vintage", "modern"] = Field(
-        "modern", description="Preset variant: vintage (50s) or modern (American)"
+        ..., description="Preset variant: vintage (50s) or modern (American)"
     )
     scale_length: Optional[float] = Field(None, description="Scale length override (in)")
     nut_width: Optional[float] = Field(None, description="Nut width override (in)")
@@ -98,14 +104,14 @@ class PRSNeckParameters(BaseModel):
 
 class NeckGcodeRequest(BaseModel):
     """Request for neck G-code generation."""
-    preset: Optional[str] = Field(
-        None, description="Preset name (gibson_standard, fender_vintage, fender_modern, prs)"
+    preset: NeckPresetName = Field(
+        ..., description="Neck preset: gibson_50s, gibson_60s, fender_vintage, fender_modern, prs, classical, strat_24fret, martin_om, benedetto_archtop"
     )
-    headstock_style: str = Field(
-        "paddle", description="Headstock style: gibson_open, gibson_solid, fender_strat, fender_tele, prs, classical, martin, benedetto, paddle"
+    headstock_style: HeadstockStyle = Field(
+        ..., description="Headstock style: gibson_open, gibson_solid, fender_strat, fender_tele, prs, classical, martin, benedetto, paddle"
     )
-    profile: str = Field(
-        "c", description="Neck profile: c, d, v, u, asymmetric, compound"
+    profile: NeckProfile = Field(
+        NeckProfile.C_SHAPE, description="Neck profile: c, d, v, u, asymmetric, compound"
     )
     scale_length: Optional[float] = Field(None, description="Scale length override (in)")
     nut_width: Optional[float] = Field(None, description="Nut width override (in)")

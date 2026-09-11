@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import io
 import math
-from typing import Optional
+from typing import Literal, Optional
 
 import ezdxf
 from ezdxf import units
@@ -61,7 +61,7 @@ LAYER_ANNOT   = "HS_ANNOTATION"
 # ─── Request model ────────────────────────────────────────────────────────────
 
 class TransitionRequest(BaseModel):
-    headstock_type:     str   = Field("angled", description="angled | flat")
+    headstock_type:     Literal["angled", "flat"] = Field(..., description="angled | flat")
     pitch_angle_deg:    float = Field(14.0,  ge=0, le=17)
     hs_thickness_mm:    float = Field(14.0,  gt=0)
     neck_depth_mm:      float = Field(21.0,  gt=0)

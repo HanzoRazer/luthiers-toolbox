@@ -36,11 +36,8 @@ def generate_neck_gcode(req: NeckGcodeRequest):
     Returns G-code with operation stats.
     """
     try:
-        # Resolve dimensions from preset or defaults
-        if req.preset and req.preset in NECK_PRESETS:
-            dims = NECK_PRESETS[req.preset]
-        else:
-            dims = NeckDimensions()
+        # Resolve dimensions from the (required, validated) preset
+        dims = NECK_PRESETS[req.preset]
 
         # Apply overrides
         if req.scale_length is not None:
@@ -58,17 +55,9 @@ def generate_neck_gcode(req: NeckGcodeRequest):
                 headstock_length_in=dims.headstock_length_in,
             )
 
-        # Parse headstock style
-        try:
-            headstock_style = HeadstockStyle(req.headstock_style)
-        except ValueError:
-            headstock_style = HeadstockStyle.PADDLE
-
-        # Parse profile
-        try:
-            profile = NeckProfile(req.profile)
-        except ValueError:
-            profile = NeckProfile.C_SHAPE
+        # Headstock style and profile are validated enums (unknown -> 422)
+        headstock_style = HeadstockStyle(req.headstock_style)
+        profile = NeckProfile(req.profile)
 
         # Generate G-code
         generator = NeckGCodeGenerator(

@@ -42,7 +42,7 @@ class HeadstockPromptRequest(BaseModel):
     """Request for custom headstock inlay prompt generation."""
 
     style: str = Field(
-        "les_paul",
+        ...,
         description="Headstock style (les_paul, stratocaster, prs, etc.)"
     )
     headstock_wood: str = Field(
