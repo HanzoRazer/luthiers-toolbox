@@ -79,7 +79,13 @@ class PreprocessingResult:
 
 @dataclass
 class DimensionValidation:
-    """Result of dimension validation against spec."""
+    """Result of dimension validation against spec.
+
+    With a spec, ``actual_width`` / ``actual_height`` are the drawing extents bound to
+    the width / height ranges by rank (see ``_bind_ranges_to_extents``), so the result
+    does not depend on how the drawing is turned. ``drawing_extent_x`` / ``_y`` are the
+    raw axis-aligned extents as drawn. Without a spec, actual_width/height are x/y.
+    """
     valid: bool
     instrument_type: str = ""
     expected_width_range: Tuple[float, float] = (0, 0)
@@ -89,6 +95,9 @@ class DimensionValidation:
     width_deviation_pct: float = 0.0
     height_deviation_pct: float = 0.0
     message: str = ""
+    drawing_extent_x: float = 0.0
+    drawing_extent_y: float = 0.0
+    width_range_on_drawing_axis: str = ""  # "x" | "y" (which drawing axis the width range was bound to)
 
 
 # =============================================================================
@@ -347,6 +356,31 @@ def densify_dxf(dxf_bytes: bytes,
 # DIMENSION VALIDATION
 # =============================================================================
 
+def _bind_ranges_to_extents(extent_x: float, extent_y: float,
+                            width_range: Tuple[float, float],
+                            height_range: Tuple[float, float]) -> str:
+    """Drawing axis ("x" or "y") that the spec's width range is measured on.
+
+    INTERIM geometric measurement method (INV-037 R6 K2, design R6-D1): the ranges are
+    not tied to the drawing's x/y axes. A binding under which both extents fall inside
+    their ranges wins; otherwise (neither or both) the range with the larger midpoint
+    takes the larger extent. The verdict is therefore the same for the drawing turned
+    by any quarter turn or mirrored; an arbitrary-angle drawing is still measured on its
+    axis-aligned extents. This is not instrument dimensional authority: R3's declared
+    along-neck axis supersedes it, and its result is never written into a spec.
+    """
+    def fits(w: float, h: float) -> bool:
+        return width_range[0] <= w <= width_range[1] and height_range[0] <= h <= height_range[1]
+
+    fit_x, fit_y = fits(extent_x, extent_y), fits(extent_y, extent_x)
+    if fit_x != fit_y:
+        return "x" if fit_x else "y"
+    if extent_x == extent_y:
+        return "x"
+    width_takes_larger = sum(width_range) >= sum(height_range)
+    return "x" if (extent_x > extent_y) == width_takes_larger else "y"
+
+
 def validate_dimensions(dxf_bytes: bytes,
                         instrument_type: Optional[str] = None) -> DimensionValidation:
     """
@@ -394,8 +428,10 @@ def validate_dimensions(dxf_bytes: bytes,
             result.message = "No geometry found in DXF"
             return result
 
-        result.actual_width = max(all_x) - min(all_x)
-        result.actual_height = max(all_y) - min(all_y)
+        result.drawing_extent_x = max(all_x) - min(all_x)
+        result.drawing_extent_y = max(all_y) - min(all_y)
+        result.actual_width = result.drawing_extent_x
+        result.actual_height = result.drawing_extent_y
 
         # Validate against spec if provided
         if instrument_type and instrument_type.lower() in INSTRUMENT_SPECS:
@@ -403,6 +439,13 @@ def validate_dimensions(dxf_bytes: bytes,
             result.instrument_type = spec["display_name"]
             result.expected_width_range = spec["expected_width_mm"]
             result.expected_height_range = spec["expected_height_mm"]
+
+            # Bind the ranges to the drawing's extents independently of its orientation
+            axis = _bind_ranges_to_extents(result.drawing_extent_x, result.drawing_extent_y,
+                                           spec["expected_width_mm"], spec["expected_height_mm"])
+            result.width_range_on_drawing_axis = axis
+            if axis == "y":
+                result.actual_width, result.actual_height = result.drawing_extent_y, result.drawing_extent_x
 
             # Check width
             w_min, w_max = spec["expected_width_mm"]
@@ -418,14 +461,16 @@ def validate_dimensions(dxf_bytes: bytes,
                 result.valid = False
                 result.height_deviation_pct = ((result.actual_height - h_mid) / h_mid) * 100
 
+            binding = f"width range measured on drawing {axis}-axis"
             if result.valid:
-                result.message = f"Dimensions within spec for {spec['display_name']}"
+                result.message = f"Dimensions within spec for {spec['display_name']} ({binding})"
             else:
                 result.message = (
                     f"Dimensions outside spec for {spec['display_name']}: "
                     f"actual {result.actual_width:.1f}×{result.actual_height:.1f}mm, "
                     f"expected {w_min}-{w_max}×{h_min}-{h_max}mm "
-                    f"(width {result.width_deviation_pct:+.1f}%, height {result.height_deviation_pct:+.1f}%)"
+                    f"(width {result.width_deviation_pct:+.1f}%, height {result.height_deviation_pct:+.1f}%; "
+                    f"{binding})"
                 )
         else:
             result.message = f"Dimensions: {result.actual_width:.1f}×{result.actual_height:.1f}mm (no spec to validate against)"
@@ -510,8 +555,11 @@ def preprocess_dxf(dxf_bytes: bytes,
                 "width_deviation_pct": dim_result.width_deviation_pct,
                 "height_deviation_pct": dim_result.height_deviation_pct,
                 "message": dim_result.message,
+                "drawing_extent_x_mm": dim_result.drawing_extent_x,
+                "drawing_extent_y_mm": dim_result.drawing_extent_y,
+                "width_range_on_drawing_axis": dim_result.width_range_on_drawing_axis,
             }
-            result.original_bounds_mm = (dim_result.actual_width, dim_result.actual_height)
+            result.original_bounds_mm = (dim_result.drawing_extent_x, dim_result.drawing_extent_y)
 
             if not dim_result.valid:
                 result.warnings.append(dim_result.message)
