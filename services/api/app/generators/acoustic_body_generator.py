@@ -285,7 +285,8 @@ class AcousticBodyGenerator:
         if points:
             # Soundhole is typically 1/3 from neck end
             soundhole_y = bbox["min_y"] + (bbox["max_y"] - bbox["min_y"]) * 0.30
-            soundhole_center = (centroid[0], soundhole_y)
+            # x on the outline centreline (bbox centre), not the vertex mean
+            soundhole_center = ((bbox["min_x"] + bbox["max_x"]) / 2, soundhole_y)
         else:
             soundhole_center = None
 
