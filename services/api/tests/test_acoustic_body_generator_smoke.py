@@ -93,11 +93,11 @@ def test_generate_outline_om():
 
 
 def test_generate_outline_oo_uses_fallback():
+    """INVERTED (ORDER-P1-R4A, CIC-13): 'oo' has no outline of its own; it is refused
+    instead of being served om_000's outline scaled to 94.3%."""
     from app.generators.acoustic_body_generator import AcousticBodyGenerator
-    result = AcousticBodyGenerator.from_style("oo").generate_outline()
-    assert result.style == "oo"
-    # OO may use fallback outline — either way should have points
-    assert result.point_count >= 0
+    with pytest.raises(ValueError, match="No outline for acoustic style: 'oo'"):
+        AcousticBodyGenerator.from_style("oo").generate_outline()
 
 
 def test_generate_outline_scaled():
@@ -246,9 +246,10 @@ def test_get_om_outline():
 
 
 def test_get_oo_outline():
+    """INVERTED (ORDER-P1-R4A, CIC-13): no borrowed outline for 'oo'."""
     from app.generators.acoustic_body_generator import get_oo_outline
-    result = get_oo_outline()
-    assert result.style == "oo"
+    with pytest.raises(ValueError, match="No outline for acoustic style: 'oo'"):
+        get_oo_outline()
 
 
 # =============================================================================
@@ -256,7 +257,7 @@ def test_get_oo_outline():
 # =============================================================================
 
 @pytest.mark.parametrize("style", [
-    "dreadnought", "jumbo", "om", "oo", "parlor", "classical", "j45", "gibson_l_00",
+    "dreadnought", "jumbo", "om", "classical", "j45", "gibson_l_00",
 ])
 def test_all_styles_generate_outline(style):
     from app.generators.acoustic_body_generator import AcousticBodyGenerator
@@ -264,3 +265,12 @@ def test_all_styles_generate_outline(style):
     result = gen.generate_outline()
     assert result.style is not None
     assert isinstance(result.points, list)
+
+
+@pytest.mark.parametrize("style", ["oo", "parlor"])
+def test_styles_without_own_outline_are_refused(style):
+    """INVERTED (ORDER-P1-R4A, CIC-13): 'oo' and 'parlor' were in the list above and generated
+    another style's scaled outline; they now raise."""
+    from app.generators.acoustic_body_generator import AcousticBodyGenerator
+    with pytest.raises(ValueError, match="No outline for acoustic style"):
+        AcousticBodyGenerator.from_style(style).generate_outline()

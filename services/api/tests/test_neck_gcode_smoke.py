@@ -19,10 +19,24 @@ class TestNeckGcodeEndpoints:
     """Smoke tests for neck G-code API."""
 
     def test_generate_gcode_default(self):
-        """POST /gcode/generate returns G-code with default parameters."""
+        """INVERTED (ORDER-P1-R4A): an empty request no longer gets a default neck.
+
+        preset and headstock_style are REQUIRED selections (no contracted default).
+        """
         response = client.post(
             "/api/neck/gcode/generate",
             json={}
+        )
+        assert response.status_code == 422
+        missing = [e["loc"] for e in response.json()["detail"] if e["type"] == "missing"]
+        assert ["body", "preset"] in missing
+        assert ["body", "headstock_style"] in missing
+
+    def test_generate_gcode_explicit_selection(self):
+        """POST /gcode/generate returns G-code for an explicit preset + headstock style."""
+        response = client.post(
+            "/api/neck/gcode/generate",
+            json={"preset": "gibson_50s", "headstock_style": "paddle"}
         )
         assert response.status_code == 200
         data = response.json()
@@ -36,7 +50,7 @@ class TestNeckGcodeEndpoints:
         response = client.post(
             "/api/neck/gcode/generate",
             json={
-                "preset": "gibson_standard",
+                "preset": "gibson_50s",  # was "gibson_standard", which never existed (fell back to defaults)
                 "headstock_style": "gibson_open",
                 "profile": "c",
                 "job_name": "Gibson_Les_Paul_Neck",
@@ -53,6 +67,7 @@ class TestNeckGcodeEndpoints:
         response = client.post(
             "/api/neck/gcode/generate",
             json={
+                "preset": "fender_modern",
                 "scale_length": 25.5,
                 "nut_width": 1.6875,
                 "headstock_style": "fender_strat",
@@ -68,7 +83,7 @@ class TestNeckGcodeEndpoints:
         """POST /gcode/generate returns operation list."""
         response = client.post(
             "/api/neck/gcode/generate",
-            json={"headstock_style": "fender_strat"}
+            json={"preset": "fender_modern", "headstock_style": "fender_strat"}
         )
         assert response.status_code == 200
         data = response.json()
@@ -82,6 +97,7 @@ class TestNeckGcodeEndpoints:
         response = client.post(
             "/api/neck/gcode/download",
             json={
+                "preset": "gibson_50s",
                 "headstock_style": "gibson_open",
                 "job_name": "Test_Neck"
             }
@@ -132,30 +148,32 @@ class TestNeckGcodeEndpoints:
         assert "rpm" in tool
 
     def test_invalid_headstock_style_fallback(self):
-        """POST /gcode/generate with invalid style falls back to paddle."""
+        """INVERTED (ORDER-P1-R4A): an invalid style is a 422, no longer a silent 'paddle' fallback."""
         response = client.post(
             "/api/neck/gcode/generate",
-            json={"headstock_style": "nonexistent_style"}
+            json={"preset": "gibson_50s", "headstock_style": "nonexistent_style"}
         )
-        assert response.status_code == 200
-        data = response.json()
-        assert data["headstock_style"] == "paddle"  # Fallback
+        assert response.status_code == 422
+        detail = response.json()["detail"]
+        assert detail[0]["loc"] == ["body", "headstock_style"]
+        assert detail[0]["input"] == "nonexistent_style"
 
     def test_invalid_profile_fallback(self):
-        """POST /gcode/generate with invalid profile falls back to C."""
+        """INVERTED (ORDER-P1-R4A): an invalid profile is a 422, no longer a silent 'c' fallback."""
         response = client.post(
             "/api/neck/gcode/generate",
-            json={"profile": "nonexistent_profile"}
+            json={"preset": "gibson_50s", "headstock_style": "paddle", "profile": "nonexistent_profile"}
         )
-        assert response.status_code == 200
-        data = response.json()
-        assert data["profile"] == "c"  # Fallback
+        assert response.status_code == 422
+        detail = response.json()["detail"]
+        assert detail[0]["loc"] == ["body", "profile"]
+        assert detail[0]["input"] == "nonexistent_profile"
 
     def test_gcode_contains_operations(self):
         """Generated G-code contains expected operation comments."""
         response = client.post(
             "/api/neck/gcode/generate",
-            json={"headstock_style": "gibson_open"}
+            json={"preset": "gibson_50s", "headstock_style": "gibson_open"}
         )
         assert response.status_code == 200
         gcode = response.json()["gcode"]

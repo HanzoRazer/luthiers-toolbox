@@ -6,6 +6,9 @@ rating thresholds, risk flags, manufacturer reference geometries,
 and string tree recommendations.
 """
 
+# ORDER-P1-R4A: headstock_type has no contracted default (Appendix B #34); the tests that relied on
+# the implicit 'angled' now pass it explicitly.
+
 import math
 import pytest
 
@@ -29,7 +32,7 @@ class TestAngledHeadstockMath:
 
     def test_default_14_deg(self):
         """Default 14° headstock, 100mm to tuner, 6mm post → ~8° effective."""
-        result = calculate_headstock_break_angle(HeadstockBreakAngleInput())
+        result = calculate_headstock_break_angle(HeadstockBreakAngleInput(headstock_type="angled"))
         # drop = 100*sin(14°) - 6 ≈ 24.19 - 6 = 18.19
         # run  = 100*cos(14°) ≈ 97.03
         # angle = arctan(18.19/97.03) ≈ 10.6°
@@ -39,6 +42,7 @@ class TestAngledHeadstockMath:
     def test_gibson_17_deg(self):
         """Gibson 17° headstock produces steeper nut angle."""
         result = calculate_headstock_break_angle(HeadstockBreakAngleInput(
+            headstock_type="angled",
             headstock_angle_deg=17.0,
             nut_to_tuner_mm=110.0,
             tuner_post_height_mm=6.0,
@@ -51,6 +55,7 @@ class TestAngledHeadstockMath:
     def test_prs_10_deg(self):
         """PRS 10° headstock → moderate angle."""
         result = calculate_headstock_break_angle(HeadstockBreakAngleInput(
+            headstock_type="angled",
             headstock_angle_deg=10.0,
             nut_to_tuner_mm=90.0,
             tuner_post_height_mm=6.0,
@@ -73,9 +78,11 @@ class TestAngledHeadstockMath:
     def test_tall_tuner_posts_reduce_angle(self):
         """Taller tuner posts reduce effective break angle."""
         short = calculate_headstock_break_angle(HeadstockBreakAngleInput(
+            headstock_type="angled",
             tuner_post_height_mm=4.0,
         ))
         tall = calculate_headstock_break_angle(HeadstockBreakAngleInput(
+            headstock_type="angled",
             tuner_post_height_mm=10.0,
         ))
         assert short.break_angle_deg > tall.break_angle_deg
@@ -131,6 +138,7 @@ class TestRatingClassification:
     def test_optimal_rating(self):
         """Default Gibson geometry lands in optimal range."""
         result = calculate_headstock_break_angle(HeadstockBreakAngleInput(
+            headstock_type="angled",
             headstock_angle_deg=14.0,
             nut_to_tuner_mm=100.0,
             tuner_post_height_mm=6.0,
@@ -171,6 +179,7 @@ class TestRiskFlags:
     def test_string_above_nut_flag(self):
         """Tuner post taller than headstock drop → critical flag."""
         result = calculate_headstock_break_angle(HeadstockBreakAngleInput(
+            headstock_type="angled",
             headstock_angle_deg=3.0,
             nut_to_tuner_mm=50.0,
             tuner_post_height_mm=20.0,  # Way too tall
@@ -193,6 +202,7 @@ class TestRiskFlags:
     def test_optimal_no_warning_flags(self):
         """Good geometry → no warning/critical flags."""
         result = calculate_headstock_break_angle(HeadstockBreakAngleInput(
+            headstock_type="angled",
             headstock_angle_deg=14.0,
             nut_to_tuner_mm=100.0,
             tuner_post_height_mm=6.0,
@@ -219,6 +229,7 @@ class TestManufacturerReferences:
     ])
     def test_angled_manufacturer(self, name, angle, distance, post_h, expected_min, expected_max):
         result = calculate_headstock_break_angle(HeadstockBreakAngleInput(
+            headstock_type="angled",
             headstock_angle_deg=angle,
             nut_to_tuner_mm=distance,
             tuner_post_height_mm=post_h,
@@ -253,6 +264,7 @@ class TestRecommendations:
 
     def test_shallow_angled_gets_recommendation(self):
         result = calculate_headstock_break_angle(HeadstockBreakAngleInput(
+            headstock_type="angled",
             headstock_angle_deg=3.0,
             nut_to_tuner_mm=100.0,
             tuner_post_height_mm=1.0,

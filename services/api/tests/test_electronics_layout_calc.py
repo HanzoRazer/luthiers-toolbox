@@ -232,9 +232,9 @@ class TestElectronicsLayoutEndpoint:
         response = client.post(
             "/api/instrument/electronics-layout",
             json={
-                "pickups": [
-                    {"pickup_type": "humbucker", "position": "bridge"},
-                    {"pickup_type": "humbucker", "position": "neck"},
+                "pickups": [  # pickups[].body_style is REQUIRED (ORDER-P1-R4A, Appendix B #24)
+                    {"pickup_type": "humbucker", "position": "bridge", "body_style": "les_paul"},
+                    {"pickup_type": "humbucker", "position": "neck", "body_style": "les_paul"},
                 ],
                 "pot_count": 4,
                 "switch_type": "3way_toggle",
@@ -249,10 +249,10 @@ class TestElectronicsLayoutEndpoint:
         response = client.post(
             "/api/instrument/electronics-layout",
             json={
-                "pickups": [
-                    {"pickup_type": "single_coil", "position": "bridge"},
-                    {"pickup_type": "single_coil", "position": "middle"},
-                    {"pickup_type": "single_coil", "position": "neck"},
+                "pickups": [  # pickups[].body_style is REQUIRED (ORDER-P1-R4A, Appendix B #24)
+                    {"pickup_type": "single_coil", "position": "bridge", "body_style": "stratocaster"},
+                    {"pickup_type": "single_coil", "position": "middle", "body_style": "stratocaster"},
+                    {"pickup_type": "single_coil", "position": "neck", "body_style": "stratocaster"},
                 ],
                 "pot_count": 3,
                 "switch_type": "5way_blade",
@@ -275,7 +275,8 @@ class TestPickupCavityEndpoint:
         """Endpoint should exist and return 200."""
         response = client.post(
             "/api/instrument/electronics-layout/pickup-cavity",
-            json={"pickup_type": "humbucker", "position": "bridge"},
+            # body_style is REQUIRED (ORDER-P1-R4A, Appendix B #26); "default" was the old implicit value
+            json={"pickup_type": "humbucker", "position": "bridge", "body_style": "default"},
         )
         assert response.status_code == 200
 
@@ -287,6 +288,7 @@ class TestPickupCavityEndpoint:
                 "pickup_type": "p90",
                 "position": "neck",
                 "body_thickness_mm": 50.0,
+                "body_style": "default",  # REQUIRED (ORDER-P1-R4A, Appendix B #26)
             },
         )
         data = response.json()

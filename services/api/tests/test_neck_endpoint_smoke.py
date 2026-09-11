@@ -265,8 +265,11 @@ def test_presets_includes_les_paul_standard(client):
 # =============================================================================
 
 def test_strat_generate_returns_200(client):
-    """POST /api/neck/generate/stratocaster returns 200."""
+    """INVERTED (ORDER-P1-R4A, Appendix B #13): variant has no contracted default; {} is a 422."""
     response = client.post("/api/neck/generate/stratocaster", json={})
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "variant"]
+    response = client.post("/api/neck/generate/stratocaster", json={"variant": "modern"})
     assert response.status_code == 200
 
 
@@ -285,7 +288,7 @@ def test_strat_generate_with_variant(client):
 
 def test_strat_generate_has_geometry(client):
     """Stratocaster returns geometry."""
-    response = client.post("/api/neck/generate/stratocaster", json={})
+    response = client.post("/api/neck/generate/stratocaster", json={"variant": "modern"})
     data = response.json()
 
     assert "profile_points" in data
@@ -296,7 +299,7 @@ def test_strat_generate_has_geometry(client):
 
 def test_strat_generate_6_inline_tuners(client):
     """Stratocaster has 6 inline tuners."""
-    response = client.post("/api/neck/generate/stratocaster", json={})
+    response = client.post("/api/neck/generate/stratocaster", json={"variant": "modern"})
     data = response.json()
 
     assert len(data["tuner_holes"]) == 6
@@ -305,6 +308,7 @@ def test_strat_generate_6_inline_tuners(client):
 def test_strat_generate_fender_scale(client):
     """Stratocaster has 25.5\" scale."""
     response = client.post("/api/neck/generate/stratocaster", json={
+        "variant": "modern",
         "units": "in"
     })
     data = response.json()
@@ -316,6 +320,7 @@ def test_strat_generate_fender_scale(client):
 def test_strat_generate_custom_frets(client):
     """Stratocaster accepts custom fret count."""
     response = client.post("/api/neck/generate/stratocaster", json={
+        "variant": "modern",
         "num_frets": 24
     })
     data = response.json()
@@ -326,6 +331,7 @@ def test_strat_generate_custom_frets(client):
 def test_strat_generate_mm_units(client):
     """Stratocaster can output in millimeters."""
     response = client.post("/api/neck/generate/stratocaster", json={
+        "variant": "modern",
         "units": "mm"
     })
     data = response.json()

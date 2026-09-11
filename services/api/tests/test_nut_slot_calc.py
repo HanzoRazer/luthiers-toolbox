@@ -140,13 +140,15 @@ class TestNutSlotsEndpoint:
             json={
                 "fret_type": "jumbo",
                 "nut_width_mm": 44.0,
+                # ORDER-P1-R4A: no default string set is substituted any more; name the set explicitly
+                "preset_name": "light_acoustic_012",
             },
         )
         assert response.status_code == 200
         data = response.json()
         assert "slots" in data
         assert "fret_type" in data
-        assert len(data["slots"]) == 6  # Default light acoustic has 6 strings
+        assert len(data["slots"]) == 6  # light acoustic has 6 strings
         # Check slot structure
         slot = data["slots"][0]
         assert "slot_depth_mm" in slot

@@ -118,13 +118,13 @@ class TestCheckSideThickness:
         assert "light" in spec.note.lower() or "soft" in spec.note.lower()
 
     def test_unknown_instrument_uses_defaults(self):
-        spec = check_side_thickness(
-            instrument_type="mandolin",
-            species="sapele",
-        )
-        assert "unknown" in spec.note.lower()
-        assert spec.min_mm == 2.0
-        assert spec.max_mm == 2.5
+        """INVERTED (ORDER-P1-R4A): an unknown instrument type is an error, no longer
+        silently given the steel-string 2.0-2.5 mm targets."""
+        with pytest.raises(ValueError, match="Unknown instrument_type: 'mandolin'"):
+            check_side_thickness(
+                instrument_type="mandolin",
+                species="sapele",
+            )
 
 
 class TestHelperFunctions:

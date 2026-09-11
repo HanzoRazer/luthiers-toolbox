@@ -8,6 +8,10 @@ Reference: CAM_PREVIEW_CONTRACT_STANDARD.md
 Canonical pattern: nut_slot_cam.py
 """
 
+# ORDER-P1-R4A: the preview no longer substitutes 648.0 / 42.0 / 56.0 for an id that does not load.
+# Ids that never loaded (test_model, strat_25_5, multiscale_test) are rewritten to benedetto_17, the only
+# loadable model; tests that relied on the fallback warning are inverted to assert the 422.
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -23,7 +27,7 @@ class TestGovernedPreviewFields:
     def test_response_has_operation_field(self):
         """operation field identifies the preview type."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
         })
         assert resp.status_code == 200
@@ -34,7 +38,7 @@ class TestGovernedPreviewFields:
     def test_response_has_status_field(self):
         """status field is always 'preview' for governed preview."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
         })
         data = resp.json()
@@ -44,7 +48,7 @@ class TestGovernedPreviewFields:
     def test_response_has_gate_field(self):
         """gate field indicates preview safety (green/yellow/red)."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
         })
         data = resp.json()
@@ -54,7 +58,7 @@ class TestGovernedPreviewFields:
     def test_response_has_units_field(self):
         """units field is always 'mm'."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
         })
         data = resp.json()
@@ -64,7 +68,7 @@ class TestGovernedPreviewFields:
     def test_response_has_coordinate_system(self):
         """coordinate_system provides spatial reference metadata."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
         })
         data = resp.json()
@@ -80,7 +84,7 @@ class TestGovernedPreviewFields:
     def test_response_has_canonical_toolpath(self):
         """canonical_toolpath wraps the preview geometry."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
         })
         data = resp.json()
@@ -93,7 +97,7 @@ class TestGovernedPreviewFields:
     def test_response_has_warnings_list(self):
         """warnings is a list of warning message strings."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
         })
         data = resp.json()
@@ -103,7 +107,7 @@ class TestGovernedPreviewFields:
     def test_response_has_errors_list(self):
         """errors is a list of error message strings."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
         })
         data = resp.json()
@@ -113,7 +117,7 @@ class TestGovernedPreviewFields:
     def test_response_has_issues_list(self):
         """issues contains structured CamIssue objects."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
         })
         data = resp.json()
@@ -123,7 +127,7 @@ class TestGovernedPreviewFields:
     def test_response_has_metadata(self):
         """metadata provides generator provenance."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
         })
         data = resp.json()
@@ -141,17 +145,17 @@ class TestLegacyFieldsPreserved:
     def test_legacy_model_id_preserved(self):
         """model_id field preserved."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "strat_25_5",
+            "model_id": "benedetto_17",
             "fret_count": 22,
         })
         data = resp.json()
         assert "model_id" in data
-        assert data["model_id"] == "strat_25_5"
+        assert data["model_id"] == "benedetto_17"
 
     def test_legacy_fret_count_preserved(self):
         """fret_count field preserved."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 24,
         })
         data = resp.json()
@@ -161,7 +165,7 @@ class TestLegacyFieldsPreserved:
     def test_legacy_slots_preserved(self):
         """slots array preserved with expected structure."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
         })
         data = resp.json()
@@ -177,7 +181,7 @@ class TestLegacyFieldsPreserved:
     def test_legacy_messages_preserved(self):
         """messages array preserved with RmosMessageOut structure."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
         })
         data = resp.json()
@@ -187,7 +191,7 @@ class TestLegacyFieldsPreserved:
     def test_legacy_statistics_preserved(self):
         """statistics dict preserved."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
         })
         data = resp.json()
@@ -201,7 +205,7 @@ class TestGateDerivation:
     def test_gate_green_when_no_errors_or_warnings(self):
         """Gate is green when no issues present."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "strat_25_5",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "slot_width_mm": 0.58,
             "bit_diameter_mm": 0.58,
@@ -214,20 +218,19 @@ class TestGateDerivation:
             assert data["gate"] == "green"
 
     def test_gate_yellow_when_warning_present(self):
-        """Gate is yellow when warning is present."""
+        """INVERTED (ORDER-P1-R4A): an unknown model is no longer a MODEL_NOT_FOUND warning
+        on a 200 preview built from 648 mm defaults; it is a 422 naming the loadable ids."""
         resp = client.post("/api/cam/fret_slots/preview", json={
             "model_id": "nonexistent_model_xyz",
             "fret_count": 22,
         })
-        data = resp.json()
-        has_warnings = any(m["severity"] == "warning" for m in data["messages"])
-        if has_warnings:
-            assert data["gate"] in ["yellow", "red"]
+        assert resp.status_code == 422
+        assert resp.json()["detail"].startswith("Unknown model_id: 'nonexistent_model_xyz'. Available: [")
 
     def test_gate_yellow_when_bit_too_large(self):
         """Gate is yellow when bit diameter exceeds slot width."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "slot_width_mm": 0.5,
             "bit_diameter_mm": 2.0,  # Much larger than slot
@@ -242,11 +245,14 @@ class TestGateDerivation:
 
     def test_warnings_list_matches_messages(self):
         """warnings list contains messages with severity='warning'."""
+        # warning source: BIT_TOO_LARGE (the unknown-model warning no longer exists, ORDER-P1-R4A)
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "nonexistent_model_for_warning",
+            "model_id": "benedetto_17",
             "fret_count": 22,
+            "bit_diameter_mm": 2.0,
         })
         data = resp.json()
+        assert data["warnings"]
         warning_messages = [m["message"] for m in data["messages"] if m["severity"] == "warning"]
         assert data["warnings"] == warning_messages
 
@@ -257,7 +263,7 @@ class TestStatisticsNormalization:
     def test_statistics_has_operation_count(self):
         """operation_count is present in normalized statistics."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
         })
         data = resp.json()
@@ -266,7 +272,7 @@ class TestStatisticsNormalization:
     def test_statistics_has_move_count(self):
         """move_count is present in normalized statistics."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
         })
         data = resp.json()
@@ -275,7 +281,7 @@ class TestStatisticsNormalization:
     def test_statistics_has_warning_count(self):
         """warning_count is present in normalized statistics."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
         })
         data = resp.json()
@@ -284,7 +290,7 @@ class TestStatisticsNormalization:
     def test_statistics_has_error_count(self):
         """error_count is present in normalized statistics."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
         })
         data = resp.json()
@@ -293,7 +299,7 @@ class TestStatisticsNormalization:
     def test_statistics_preserves_legacy_fields(self):
         """Legacy statistics fields like slot_count are preserved."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
         })
         data = resp.json()
@@ -305,21 +311,26 @@ class TestIssuesStructure:
 
     def test_issues_have_code_field(self):
         """Each issue has a code field."""
+        # issue source: BIT_TOO_LARGE (the unknown-model warning no longer exists, ORDER-P1-R4A)
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "nonexistent_model_for_issue",
+            "model_id": "benedetto_17",
             "fret_count": 22,
+            "bit_diameter_mm": 2.0,
         })
         data = resp.json()
+        assert data["issues"]
         for issue in data["issues"]:
             assert "code" in issue
 
     def test_issues_have_severity_field(self):
         """Each issue has severity in green/yellow/red."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "nonexistent_model_for_issue",
+            "model_id": "benedetto_17",
             "fret_count": 22,
+            "bit_diameter_mm": 2.0,
         })
         data = resp.json()
+        assert data["issues"]
         for issue in data["issues"]:
             assert "severity" in issue
             assert issue["severity"] in ["green", "yellow", "red"]
@@ -327,10 +338,12 @@ class TestIssuesStructure:
     def test_issues_have_message_field(self):
         """Each issue has a message field."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "nonexistent_model_for_issue",
+            "model_id": "benedetto_17",
             "fret_count": 22,
+            "bit_diameter_mm": 2.0,
         })
         data = resp.json()
+        assert data["issues"]
         for issue in data["issues"]:
             assert "message" in issue
 
@@ -341,7 +354,7 @@ class TestCoordinateSystemDocumentation:
     def test_coordinate_origin_is_nut_edge(self):
         """Origin is at nut edge per fret_slots_cam.py behavior."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
         })
         data = resp.json()
@@ -350,7 +363,7 @@ class TestCoordinateSystemDocumentation:
     def test_z_zero_is_top_of_fretboard(self):
         """Z-zero is at top of fretboard (cutting goes negative)."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
         })
         data = resp.json()
@@ -359,7 +372,7 @@ class TestCoordinateSystemDocumentation:
     def test_coordinate_units_are_mm(self):
         """Coordinate system uses millimeters."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
         })
         data = resp.json()
@@ -372,7 +385,7 @@ class TestFanFretMode:
     def test_fan_fret_mode_has_governed_fields(self):
         """Fan-fret preview includes governed preview fields."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "mode": "fan_fret",
             "bass_scale_mm": 686.0,
@@ -387,7 +400,7 @@ class TestFanFretMode:
     def test_fan_fret_canonical_toolpath_has_mode(self):
         """canonical_toolpath includes mode field."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "mode": "fan_fret",
         })

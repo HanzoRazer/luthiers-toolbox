@@ -23,6 +23,7 @@ class TestSpiralGeometryApertureAugmentation:
         response = client.post(
             "/api/instrument/soundhole/spiral/geometry",
             json={
+                "body_type": "carlos_jumbo",  # REQUIRED since ORDER-P1-R4A (Appendix B #21)
                 "upper": {
                     "center_x_mm": -88.0,
                     "center_y_mm": -62.0,
@@ -55,6 +56,7 @@ class TestSpiralGeometryApertureAugmentation:
         response = client.post(
             "/api/instrument/soundhole/spiral/geometry",
             json={
+                "body_type": "carlos_jumbo",  # REQUIRED since ORDER-P1-R4A (Appendix B #21)
                 "upper": {
                     "center_x_mm": -88.0,
                     "center_y_mm": -62.0,
@@ -87,6 +89,7 @@ class TestSpiralGeometryApertureAugmentation:
         response = client.post(
             "/api/instrument/soundhole/spiral/geometry",
             json={
+                "body_type": "carlos_jumbo",  # REQUIRED since ORDER-P1-R4A (Appendix B #21)
                 "upper": {
                     "center_x_mm": -88.0,
                     "center_y_mm": -62.0,
@@ -119,6 +122,7 @@ class TestSpiralGeometryApertureAugmentation:
         response = client.post(
             "/api/instrument/soundhole/spiral/geometry",
             json={
+                "body_type": "carlos_jumbo",  # REQUIRED since ORDER-P1-R4A (Appendix B #21)
                 "upper": {
                     "center_x_mm": -88.0,
                     "center_y_mm": -62.0,
@@ -164,6 +168,7 @@ class TestSpiralGeometryApertureAugmentation:
         response = client.post(
             "/api/instrument/soundhole/spiral/geometry",
             json={
+                "body_type": "carlos_jumbo",  # REQUIRED since ORDER-P1-R4A (Appendix B #21)
                 "upper": {
                     "center_x_mm": -88.0,
                     "center_y_mm": -62.0,
@@ -203,6 +208,7 @@ class TestSpiralGeometryApertureAugmentation:
         response = client.post(
             "/api/instrument/soundhole/spiral/geometry",
             json={
+                "body_type": "carlos_jumbo",  # REQUIRED since ORDER-P1-R4A (Appendix B #21)
                 "upper": {
                     "center_x_mm": -88.0,
                     "center_y_mm": -62.0,
@@ -239,6 +245,7 @@ class TestLegacyFieldsPreserved:
         response = client.post(
             "/api/instrument/soundhole/spiral/geometry",
             json={
+                "body_type": "carlos_jumbo",  # REQUIRED since ORDER-P1-R4A (Appendix B #21)
                 "upper": {
                     "center_x_mm": -88.0,
                     "center_y_mm": -62.0,
@@ -278,6 +285,7 @@ class TestLegacyFieldsPreserved:
         response = client.post(
             "/api/instrument/soundhole/spiral/geometry",
             json={
+                "body_type": "carlos_jumbo",  # REQUIRED since ORDER-P1-R4A (Appendix B #21)
                 "upper": {
                     "center_x_mm": -88.0,
                     "center_y_mm": -62.0,

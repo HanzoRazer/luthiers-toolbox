@@ -8,6 +8,10 @@ Reference: CAM_PREVIEW_CONTRACT_STANDARD.md
 Canonical pattern: nut_slot_cam.py, fret_slots_cam (5C)
 """
 
+# ORDER-P1-R4A: the preview no longer substitutes 648.0 / 42.0 / 56.0 for an id that does not load.
+# Ids that never loaded (test_model, strat_25_5, multiscale_test) are rewritten to benedetto_17, the only
+# loadable model; tests that relied on the fallback warning are inverted to assert the 422.
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -23,7 +27,7 @@ class TestFanFretGovernedPreviewFields:
     def test_fan_fret_has_operation_field(self):
         """operation field is 'fan_fret_preview' for fan fret mode."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "mode": "fan_fret",
             "bass_scale_mm": 686.0,
@@ -37,7 +41,7 @@ class TestFanFretGovernedPreviewFields:
     def test_fan_fret_has_status_field(self):
         """status field is always 'preview'."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "mode": "fan_fret",
             "bass_scale_mm": 686.0,
@@ -49,7 +53,7 @@ class TestFanFretGovernedPreviewFields:
     def test_fan_fret_has_gate_field(self):
         """gate field indicates preview safety."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "mode": "fan_fret",
             "bass_scale_mm": 686.0,
@@ -62,7 +66,7 @@ class TestFanFretGovernedPreviewFields:
     def test_fan_fret_has_coordinate_system_with_notes(self):
         """coordinate_system includes fan-fret specific notes."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "mode": "fan_fret",
             "bass_scale_mm": 686.0,
@@ -79,7 +83,7 @@ class TestFanFretGovernedPreviewFields:
     def test_fan_fret_has_canonical_toolpath_with_scales(self):
         """canonical_toolpath includes fan fret scale lengths."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "mode": "fan_fret",
             "bass_scale_mm": 686.0,
@@ -96,7 +100,7 @@ class TestFanFretGovernedPreviewFields:
     def test_fan_fret_has_metadata_with_mode(self):
         """metadata includes mode field."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "mode": "fan_fret",
             "bass_scale_mm": 686.0,
@@ -116,19 +120,19 @@ class TestFanFretLegacyFieldsPreserved:
     def test_fan_fret_legacy_model_id(self):
         """model_id field preserved."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "multiscale_test",
+            "model_id": "benedetto_17",
             "fret_count": 24,
             "mode": "fan_fret",
             "bass_scale_mm": 686.0,
             "treble_scale_mm": 648.0,
         })
         data = resp.json()
-        assert data["model_id"] == "multiscale_test"
+        assert data["model_id"] == "benedetto_17"
 
     def test_fan_fret_legacy_fret_count(self):
         """fret_count field preserved."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 24,
             "mode": "fan_fret",
             "bass_scale_mm": 686.0,
@@ -140,7 +144,7 @@ class TestFanFretLegacyFieldsPreserved:
     def test_fan_fret_legacy_slots_array(self):
         """slots array preserved with angle data."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "mode": "fan_fret",
             "bass_scale_mm": 686.0,
@@ -158,7 +162,7 @@ class TestFanFretLegacyFieldsPreserved:
     def test_fan_fret_legacy_messages_array(self):
         """messages array preserved."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "mode": "fan_fret",
             "bass_scale_mm": 686.0,
@@ -171,7 +175,7 @@ class TestFanFretLegacyFieldsPreserved:
     def test_fan_fret_legacy_statistics(self):
         """statistics dict preserved with fan-specific fields."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "mode": "fan_fret",
             "bass_scale_mm": 686.0,
@@ -190,7 +194,7 @@ class TestFanFretGeneratorWiring:
     def test_fan_fret_generates_angled_slots(self):
         """Fan fret slots have non-zero angles (except perpendicular)."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "mode": "fan_fret",
             "bass_scale_mm": 686.0,
@@ -207,7 +211,7 @@ class TestFanFretGeneratorWiring:
     def test_fan_fret_statistics_include_scale_lengths(self):
         """Fan fret statistics include bass and treble scale lengths."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "mode": "fan_fret",
             "bass_scale_mm": 686.0,
@@ -222,7 +226,7 @@ class TestFanFretGeneratorWiring:
     def test_fan_fret_missing_params_returns_error(self):
         """Fan fret without scale lengths returns error gate."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "mode": "fan_fret",
         })
@@ -237,7 +241,7 @@ class TestStandardModeUnchanged:
     def test_standard_mode_operation_unchanged(self):
         """Standard mode still returns fret_slot_preview operation."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "mode": "standard",
         })
@@ -247,7 +251,7 @@ class TestStandardModeUnchanged:
     def test_standard_mode_coordinate_system_no_notes(self):
         """Standard mode coordinate system has no fan-specific notes."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "mode": "standard",
         })
@@ -258,7 +262,7 @@ class TestStandardModeUnchanged:
     def test_standard_mode_metadata_mode(self):
         """Standard mode metadata includes mode='standard'."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "mode": "standard",
         })
@@ -269,7 +273,7 @@ class TestStandardModeUnchanged:
     def test_default_mode_is_standard(self):
         """When mode is omitted, defaults to standard."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
         })
         data = resp.json()
@@ -283,7 +287,7 @@ class TestFanFretGateInheritance:
     def test_fan_fret_gate_green_on_success(self):
         """Fan fret with valid params returns green gate."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "strat_25_5",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "mode": "fan_fret",
             "bass_scale_mm": 686.0,
@@ -299,6 +303,23 @@ class TestFanFretGateInheritance:
 
     def test_fan_fret_gate_yellow_on_warning(self):
         """Fan fret with warning returns yellow gate."""
+        # warning source: BIT_TOO_LARGE (the unknown-model warning no longer exists, ORDER-P1-R4A)
+        resp = client.post("/api/cam/fret_slots/preview", json={
+            "model_id": "benedetto_17",
+            "fret_count": 22,
+            "mode": "fan_fret",
+            "bass_scale_mm": 686.0,
+            "treble_scale_mm": 648.0,
+            "bit_diameter_mm": 2.0,
+        })
+        data = resp.json()
+        has_warnings = any(m["severity"] == "warning" for m in data["messages"])
+        has_errors = any(m["severity"] == "error" for m in data["messages"])
+        assert has_warnings and not has_errors
+        assert data["gate"] == "yellow"
+
+    def test_fan_fret_unknown_model_is_422(self):
+        """INVERTED (ORDER-P1-R4A): an unknown model is a 422, not a yellow-gated preview on defaults."""
         resp = client.post("/api/cam/fret_slots/preview", json={
             "model_id": "nonexistent_model_xyz",
             "fret_count": 22,
@@ -306,16 +327,13 @@ class TestFanFretGateInheritance:
             "bass_scale_mm": 686.0,
             "treble_scale_mm": 648.0,
         })
-        data = resp.json()
-        has_warnings = any(m["severity"] == "warning" for m in data["messages"])
-        has_errors = any(m["severity"] == "error" for m in data["messages"])
-        if has_warnings and not has_errors:
-            assert data["gate"] == "yellow"
+        assert resp.status_code == 422
+        assert "nonexistent_model_xyz" in resp.json()["detail"]
 
     def test_fan_fret_gate_red_on_error(self):
         """Fan fret with error returns red gate."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "mode": "fan_fret",
             # Missing bass_scale_mm and treble_scale_mm
@@ -330,7 +348,7 @@ class TestFanFretStatisticsNormalization:
     def test_fan_fret_statistics_has_operation_count(self):
         """operation_count present in fan fret statistics."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "mode": "fan_fret",
             "bass_scale_mm": 686.0,
@@ -342,7 +360,7 @@ class TestFanFretStatisticsNormalization:
     def test_fan_fret_statistics_has_move_count(self):
         """move_count present in fan fret statistics."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "mode": "fan_fret",
             "bass_scale_mm": 686.0,
@@ -354,7 +372,7 @@ class TestFanFretStatisticsNormalization:
     def test_fan_fret_statistics_has_max_angle(self):
         """max_angle_deg present in fan fret statistics."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "test_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "mode": "fan_fret",
             "bass_scale_mm": 686.0,
@@ -372,13 +390,15 @@ class TestFanFretIssuesStructure:
     def test_fan_fret_issues_have_correct_structure(self):
         """Issues have code, severity, message fields."""
         resp = client.post("/api/cam/fret_slots/preview", json={
-            "model_id": "nonexistent_model",
+            "model_id": "benedetto_17",
             "fret_count": 22,
             "mode": "fan_fret",
             "bass_scale_mm": 686.0,
             "treble_scale_mm": 648.0,
+            "bit_diameter_mm": 2.0,
         })
         data = resp.json()
+        assert data["issues"]
         for issue in data["issues"]:
             assert "code" in issue
             assert "severity" in issue

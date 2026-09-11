@@ -294,14 +294,17 @@ def test_equal_temperament_accepts_params(client):
 # =============================================================================
 
 def test_resolve_returns_200(client):
-    """GET /api/music/temperament/resolve returns 200."""
+    """INVERTED (ORDER-P1-R4A, Appendix B #15): instrument_type has no contracted default;
+    an omitted instrument_type is a 422 (it used to resolve silently as guitar)."""
     response = client.get("/api/music/temperament/resolve")
+    assert response.status_code == 422
+    response = client.get("/api/music/temperament/resolve?instrument_type=guitar")
     assert response.status_code == 200
 
 
 def test_resolve_has_resolved(client):
     """Resolve response has resolved dict."""
-    response = client.get("/api/music/temperament/resolve")
+    response = client.get("/api/music/temperament/resolve?instrument_type=guitar")
     data = response.json()
 
     assert "resolved" in data
@@ -318,7 +321,7 @@ def test_resolve_accepts_instrument_type(client):
 
 def test_resolve_accepts_model_id(client):
     """Resolve accepts model_id parameter."""
-    response = client.get("/api/music/temperament/resolve?model_id=les_paul")
+    response = client.get("/api/music/temperament/resolve?instrument_type=guitar&model_id=les_paul")
     assert response.status_code == 200
 
 
