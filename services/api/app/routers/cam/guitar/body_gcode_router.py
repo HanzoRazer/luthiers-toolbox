@@ -143,6 +143,11 @@ def _generate_timestamp() -> str:
     return datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
 
 
+def _without_program_end(program: str) -> str:
+    """Drop a composed program's own M30/M2 line so the assembled body ends once."""
+    return "\n".join(ln for ln in program.splitlines() if ln.split("(")[0].strip().upper() not in ("M2", "M02", "M30"))
+
+
 # =============================================================================
 # STRATOCASTER BODY ENDPOINT
 # =============================================================================
@@ -318,17 +323,17 @@ def generate_flying_v_body_gcode(
 
         if operations in ("all", "control_cavity"):
             gcode_parts.append("(=== CONTROL CAVITY ===)")
-            gcode_parts.append(generate_control_cavity_toolpath(spec))
+            gcode_parts.append(_without_program_end(generate_control_cavity_toolpath(spec)))
             gcode_parts.append("")
 
         if operations in ("all", "neck_pocket"):
             gcode_parts.append("(=== NECK POCKET ===)")
-            gcode_parts.append(generate_neck_pocket_toolpath(spec))
+            gcode_parts.append(_without_program_end(generate_neck_pocket_toolpath(spec)))
             gcode_parts.append("")
 
         if operations in ("all", "pickup"):
             gcode_parts.append("(=== PICKUP CAVITIES ===)")
-            gcode_parts.append(generate_pickup_cavity_toolpath(spec, pickup="both"))
+            gcode_parts.append(_without_program_end(generate_pickup_cavity_toolpath(spec, pickup="both")))
             gcode_parts.append("")
 
         gcode_parts.append("M30 (program end)")
