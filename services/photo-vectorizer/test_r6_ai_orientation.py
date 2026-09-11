@@ -74,14 +74,15 @@ def test_quarter_turns_give_the_same_verdict_and_measured_length(vectorizer, tmp
     ref = findings[0]
     # Tolerance = the extractor's own approxPolyDP epsilon (0.2 % of arc length, ~6 px here),
     # whose vertex choice depends on the contour start point; the pre-R6 spread was ~20 % aspect.
-    for f in findings:
+    for f in findings:  # pre-existing fields first: this is the pre-R6 reproduction
         assert f.verdict == ref.verdict
         assert f.measured["aspect_validation_passed"] is ref.measured["aspect_validation_passed"]
         assert f.measured["aspect_error_pct"] == pytest.approx(ref.measured["aspect_error_pct"], abs=1.0)
-        assert f.measured["measurement"]["extent_long_px"] == pytest.approx(
-            ref.measured["measurement"]["extent_long_px"], rel=1e-2)
         assert f.suggested_transformation["factor"] == pytest.approx(
             ref.suggested_transformation["factor"], rel=1e-2)
+    for f in findings:
+        assert f.measured["measurement"]["extent_long_px"] == pytest.approx(
+            ref.measured["measurement"]["extent_long_px"], rel=1e-2)
     assert [f.measured["measurement"]["long_extent_image_axis"] for f in findings] == ["y", "x", "y", "x"]
     if spec_name == "benedetto_17":
         assert ref.measured["aspect_validation_passed"] is True
