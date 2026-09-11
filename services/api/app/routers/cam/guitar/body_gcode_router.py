@@ -44,9 +44,7 @@ from app.core.safety import safety_critical
 
 router = APIRouter(tags=["CAM", "G-code", "GEN-4"])
 
-# Closed set of neck presets (keys of NECK_PRESETS): an unknown preset is a 422.
-NeckPresetName = Literal[tuple(NECK_PRESETS)]  # type: ignore[valid-type]
-
+NeckPresetName = Literal[tuple(NECK_PRESETS)]  # type: ignore[valid-type]  # unknown preset -> 422
 
 # =============================================================================
 # SCHEMAS
@@ -361,9 +359,7 @@ def generate_flying_v_body_gcode(
 def generate_neck_gcode(
     model_id: str,
     project_id: str = Query(..., description="Project UUID"),
-    preset: Optional[NeckPresetName] = Query(
-        None, description="Neck preset: gibson_50s, fender_vintage, etc. Omit to use the project's own neck dimensions."
-    ),
+    preset: Optional[NeckPresetName] = Query(None, description="Neck preset; omit for the project's own dims"),
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ) -> StreamingResponse:
@@ -373,14 +369,12 @@ def generate_neck_gcode(
     Uses NeckDimensions.from_project() to get dimensions,
     then generates neck carving G-code.
 
-    model_id must name a model in the instrument registry (unknown -> 404).
-    Neck dimensions come from the preset when given, else from project.spec.
+    model_id must be in the instrument registry (else 404); dims come from the preset, else project.spec.
 
     Returns .nc file as streaming download.
     """
     if _get_registry_model(model_id) is None:
         raise HTTPException(status_code=404, detail=f"Model '{model_id}' not found")
-
     project = _get_project_or_404(project_id, principal, db)
     design_state = _parse_design_state_or_422(project)
 
