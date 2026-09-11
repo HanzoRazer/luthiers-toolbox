@@ -1,0 +1,152 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "INV037_P1_R6U_GEOMETRY_ORIENTATION",
+  "title": "fix(cam,blueprint-cam,photo-vectorizer): geometry operations independent of winding and orientation (INV-037 P1-R6-U)",
+  "intent": "ORDER-P1-R6, unlocked part (R6-U) only, under the owner's tightened geometry contract (2026-09-11). Absorbs XFER-037-02 (CLAIM 037-23), K2 and K6. (1) Acoustic profile/binding offset: determine the outline winding, normalise it to one canonical winding, let the operation OUTSIDE | INSIDE choose the side, and verify the containment relationship; a failed check is an OffsetContainmentError, never a silent pass. (2) K2: dxf_preprocessor range values unchanged; only their binding to the drawing axes changes. (3) K6: the photo AI path no longer rotates the image by the spec's width/length rule and compares the spec in an orientation-free frame. The K2/K6 bindings are marked in code as an INTERIM geometric measurement method, not instrument dimensional authority, and write nothing into any spec. Stacked on R5-U (ddf8ef85): this manifest covers only the R6-U commits (ddf8ef85..HEAD). R6-L (layer_builder K1, vectorizer_phase3 K3) is not touched.",
+  "change_type": "fix",
+  "behavior_change": "User-visible, machine output: acoustic body perimeter G-code (POST /api/cam/guitar/acoustic/{style}/body/gcode) and binding-channel G-code (/binding/gcode) change for the 7 counter-clockwise styles (dreadnought, jumbo, om_000, oo, parlor, classical, gibson_l_00): the outside profile now runs outside the outline instead of inside it (parts are no longer cut undersize) and the binding channel now runs inside the part instead of outside it; the toolpath direction for those styles is now clockwise (the canonical winding, as j45 already was), start vertex unchanged. j45 G-code is byte-identical. Perimeter (6.35 mm tool) / binding (2 mm tool) cut extents, before -> after, and containment witness (cut points inside the outline): dreadnought outline 403.98x510.22: perimeter 398.561x504.801 (62/62 inside) -> 410.327x516.512 (0/72 inside); binding 405.979x512.202 (0/48 inside) -> 402.273x508.513 (48/48 inside). jumbo 474.19x385.11: perimeter 467.922x378.857 (295/295) -> 480.458x391.363 (0/287); binding 476.164x387.080 (0/228) -> 472.216x383.140 (228/228). om_000 397.57x499.60: perimeter 392.151x494.183 (52/52) -> 403.906x505.918 (0/52); binding 399.566x501.590 (0/40) -> 395.863x497.894 (40/40). oo 374.909x471.123: perimeter 369.489x465.706 (52/52) -> 381.244x477.441 (0/52); binding 376.904x473.113 (0/40) -> 373.201x469.417 (40/40). parlor 338.67x450.00: perimeter 332.516x444.010 (73/73) -> 344.895x456.032 (0/73); binding 340.630x451.887 (0/52) -> 336.732x448.113 (52/52). classical 371.0x490.0: perimeter 365.580x485.510 (327/327) -> 377.350x495.451 (0/327); binding 373.000x491.717 (0/260) -> 369.293x488.586 (260/260). gibson_l_00 376.3x500.0: perimeter 370.146x494.010 (73/73) -> 382.525x506.007 (0/73); binding 378.260x501.887 (0/52) -> 374.362x498.113 (52/52). j45 (clockwise, already right side) 398.47x504.82: perimeter 404.814x511.170 (0/166) and binding 396.472x502.820 (120/120) byte-identical (sha256[:16] f9ac193b4f4667dd / ef4d0110d4eecab2 before and after). An offset that fails containment (e.g. a binding tool too large for the part), an unknown offset_direction, or a non-positive / non-finite tool diameter now raises instead of emitting G-code (HTTP 500 via the acoustic router, which does not map the error). DXF preprocessor (POST /api/cam/blueprint/preprocess/validate and /full): the dimension verdict is the same for a drawing turned by any quarter turn or mirrored (stratocaster neck-sideways now passes; flying_v/Zagorski neck-up now passes); with a spec, actual_width/actual_height are the extents bound to the width/height ranges; new fields drawing_extent_x_mm, drawing_extent_y_mm, width_range_on_drawing_axis; the message names the binding; original_bounds_mm stays the raw x/y extents; upright drawings that fitted keep their verdict and numbers. Photo AI path (POST /api/vectorizer/extract, source_type ai or auto-detected AI): the image is never rotated to match the spec, so output geometry keeps the image's orientation (the 'Auto-rotated' warning is gone); the G13 finding's verdict and suggested factor are the same for every quarter turn and carry measured.measurement with the interim method label. Not changed: outline vertex data, tool diameters, feeds, stepdowns, any threshold or range value.",
+  "risk_level": "medium",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/inv037-p1-r6u-geometry-orientation.json",
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/tests/test_r6_acoustic_offset_containment.py",
+      "services/api/app/routers/blueprint_cam/dxf_preprocessor.py",
+      "services/api/tests/test_r6_dxf_preprocessor_orientation.py",
+      "services/photo-vectorizer/photo_vectorizer_v2.py",
+      "services/photo-vectorizer/test_r6_ai_orientation.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/inv037-p1-r6u-geometry-orientation.json",
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/tests/test_r6_acoustic_offset_containment.py",
+      "services/api/app/routers/blueprint_cam/dxf_preprocessor.py",
+      "services/api/tests/test_r6_dxf_preprocessor_orientation.py",
+      "services/photo-vectorizer/photo_vectorizer_v2.py",
+      "services/photo-vectorizer/test_r6_ai_orientation.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "acoustic_body_generator.py: new OffsetSide, OffsetContainmentError, offset_closed_profile, verify_offset_containment; _offset_path delegates to them; generate_perimeter_gcode / generate_binding_channel_gcode pass the operation instead of a signed offset. The per-vertex construction (averaged unit edge normal) is the pre-R6 code, unchanged, applied after normalising to the clockwise winding. dxf_preprocessor.py: _bind_ranges_to_extents + raw extent fields in DimensionValidation and the preprocess dict. photo_vectorizer_v2.py: the spec-aspect auto-rotate block in _extract_ai_path removed; _rank_frame added; ShapeValidator and suggest_scale_to called on the rank frame; the G13 finding records the measurement. Three new test files.",
+    "why_not_redundant": "R5-U (ddf8ef85) separated validators from transformers but left the winding-derived offset side, the x/y range binding and the spec-aspect rotation untouched; no existing manifest covers these files for this change."
+  },
+  "verification": {
+    "commands_run": [
+      "py -3.11 -m pytest tests/test_r6_acoustic_offset_containment.py tests/test_r6_dxf_preprocessor_orientation.py <acoustic/binding/body-gcode/dxf_preprocessor/photo route suites> -q -o addopts=\"\" (services/api), at ddf8ef85 and at HEAD",
+      "py -3.11 -m pytest test_r6_ai_orientation.py test_r5_validator_transformer.py test_photo_vectorizer_v2.py test_ai_render_extractor.py -q -o addopts=\"\" (services/photo-vectorizer), at ddf8ef85 and at HEAD",
+      "census_winding.py (per-style winding, perimeter/binding extents, sha, containment) before/after",
+      "census_orientation.py (Stage 2 G8 neck_up/neck_side rows + G13 AI path at 0/90/180/270) at ddf8ef85 and HEAD",
+      "py -3.11 scripts/ci/check_cbsp21_gate.py --changed-files <the files above>",
+      "py -3.11 scripts/ci/check_cbsp21_patch_input.py --base ddf8ef85 --head HEAD (and --base origin/main)",
+      "py -3.11 scripts/governance/check_all.py --tier precommit / --tier ci; py -3.11 scripts/check_protected_paths.py"
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/app/generators/acoustic_body_generator.py",
+      "intent": "Winding-independent, verified closed-profile offset for the acoustic perimeter and binding channel (XFER-037-02).",
+      "scan_targets": [
+        "services/api/app/generators/acoustic_body_generator.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "G-code for the 7 counter-clockwise styles moves to the correct side; j45 identical; failed containment raises",
+      "verification": [
+        "test_r6_acoustic_offset_containment.py",
+        "census_winding.py before/after",
+        "test_acoustic_body_generator_smoke.py"
+      ]
+    },
+    {
+      "path": "services/api/tests/test_r6_acoustic_offset_containment.py",
+      "intent": "CW/CCW property, containment both sides, failing-containment cases, binding inside the part, j45 identity; two order criteria that need the corner-join fix are xfail(strict) pending an owner decision.",
+      "scan_targets": [
+        "services/api/tests/test_r6_acoustic_offset_containment.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests",
+      "verification": [
+        "pytest"
+      ]
+    },
+    {
+      "path": "services/api/app/routers/blueprint_cam/dxf_preprocessor.py",
+      "intent": "K2: dimension ranges bound to the drawing extents by fit/rank instead of x/y axes (interim, not authority).",
+      "scan_targets": [
+        "services/api/app/routers/blueprint_cam/dxf_preprocessor.py"
+      ],
+      "risk": "low",
+      "behavior_change": "verdict invariant under quarter turns and mirroring; new raw-extent fields; range values unchanged",
+      "verification": [
+        "test_r6_dxf_preprocessor_orientation.py",
+        "test_dxf_preprocessor.py",
+        "census_orientation.py K2"
+      ]
+    },
+    {
+      "path": "services/api/tests/test_r6_dxf_preprocessor_orientation.py",
+      "intent": "Rotation 0/90/180/270 (+ mirror) gives the same verdict and measured extents; census G8 rows agree.",
+      "scan_targets": [
+        "services/api/tests/test_r6_dxf_preprocessor_orientation.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests",
+      "verification": [
+        "pytest"
+      ]
+    },
+    {
+      "path": "services/photo-vectorizer/photo_vectorizer_v2.py",
+      "intent": "K6: AI path never rotates the image by the spec aspect; spec compared in an extent-rank frame (interim, not authority).",
+      "scan_targets": [
+        "services/photo-vectorizer/photo_vectorizer_v2.py"
+      ],
+      "risk": "low",
+      "behavior_change": "AI output keeps the image orientation; G13 verdict/factor invariant under quarter turns; measurement recorded",
+      "verification": [
+        "test_r6_ai_orientation.py",
+        "test_r5_validator_transformer.py",
+        "census_orientation.py K6"
+      ]
+    },
+    {
+      "path": "services/photo-vectorizer/test_r6_ai_orientation.py",
+      "intent": "Rotation 0/90/180/270 gives the same G13 verdict and measured length; the spec never rotates output.",
+      "scan_targets": [
+        "services/photo-vectorizer/test_r6_ai_orientation.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests",
+      "verification": [
+        "pytest"
+      ]
+    },
+    {
+      "path": ".cbsp21/patches/inv037-p1-r6u-geometry-orientation.json",
+      "intent": "Per-PR CBSP21 patch manifest for INV-037 P1-R6-U (covers ddf8ef85..HEAD only).",
+      "scan_targets": [
+        ".cbsp21/patches/inv037-p1-r6u-geometry-orientation.json"
+      ],
+      "risk": "low",
+      "behavior_change": "none - governance manifest only"
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-09-11-INV037-R6U",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 1,
+      "low": 0
+    },
+    "findings": [
+      "Intentional machine-output change for 7 acoustic styles (wrong-side offset corrected); before/after extents recorded in behavior_change."
+    ],
+    "acknowledged": true,
+    "acknowledgement_notes": "Owner GO for R6-U (2026-09-11). Reported, not fixed: averaged-normal corner join under-offsets convex corners (order acceptance 'extents >= outline + tool diameter' misses by 0.003 x 0.058 mm on dreadnought; fixing it changes j45's right-side G-code, which the ruling keeps identical); tab passes skip the vertex after each tab; same-class offset defects in other modules (cam/fhole/toolpath.py, polygon_offset_n17 fallback, headstock dxf_export, art_studio inlay transforms). Governance: scripts/check_protected_paths.py flags services/api/app/routers/blueprint_cam/dxf_preprocessor.py as BLUEPRINT_READER_MVP (LOCKED) because it prefix-matches 'services/api/app/routers/blueprint' after stripping the trailing slash (it also matches routers/blueprint_async_router.py); the order classifies dxf_preprocessor as R6-U (unlocked) and the file is not under routers/blueprint/. Committed without GOVERNANCE_APPROVED_CHANGE as its own commit; lead decision.",
+    "authority_model_changed": false,
+    "rmos_changed": false,
+    "production_routes_changed": false
+  }
+}
