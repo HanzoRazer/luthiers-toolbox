@@ -17,6 +17,8 @@ _RE_FLOAT = re.compile(r"([-+]?\d+(?:\.\d+)?)")
 _RE_M3 = re.compile(r"\bM3\b")
 _RE_M4 = re.compile(r"\bM4\b")
 _RE_M5 = re.compile(r"\bM5\b")
+# G-word token: "G" + number, not preceded by a letter (so "G1X5" still parses)
+_RE_G_WORD = re.compile(r"(?<![A-Z])G(\d+(?:\.\d+)?)")
 
 
 def _to_float(s: str) -> Optional[float]:
@@ -207,7 +209,7 @@ def _check_spindle(
 
 @dataclass
 class MotionScanResult:
-    """Results from scanning motion lines (G0/G1)."""
+    """Results from scanning motion lines (G0 rapids; G1/G2/G3 cutting moves)."""
     bounds: Bounds = field(default_factory=Bounds)
     g0_count: int = 0
     g1_count: int = 0
@@ -216,14 +218,50 @@ class MotionScanResult:
     feed_missing_violations: List[str] = field(default_factory=list)
 
 
+RAPID = "rapid"
+LINEAR = "linear"
+ARC_CW = "arc_cw"
+ARC_CCW = "arc_ccw"
+PLANE_SELECTION = "plane_selection"
+NON_MOTION_COMMAND = "non_motion_command"
+OTHER = "other"
+
+# Semantic G-word classes (by token value, so G1 == G01 and G17 is never G1)
+_G_WORD_KINDS: Dict[float, str] = {
+    0.0: RAPID,
+    1.0: LINEAR,
+    2.0: ARC_CW,
+    3.0: ARC_CCW,
+    4.0: NON_MOTION_COMMAND,  # dwell
+    10.0: NON_MOTION_COMMAND,  # data setting (work offsets)
+    17.0: PLANE_SELECTION,
+    18.0: PLANE_SELECTION,
+    19.0: PLANE_SELECTION,
+}
+_CUTTING_LABELS: Dict[str, str] = {LINEAR: "G1", ARC_CW: "G2", ARC_CCW: "G3"}
+
+
+def _g_codes(ln: str) -> List[float]:
+    """G-word numbers on a comment-stripped, upper-cased line (G01 -> 1.0, G17 -> 17.0)."""
+    return [float(v) for v in _RE_G_WORD.findall(ln)]
+
+
+def classify_g_words(ln: str) -> List[str]:
+    """Semantic class of each G-word on the line; spaced and compact syntax alike."""
+    return [_G_WORD_KINDS.get(v, OTHER) for v in _g_codes(ln)]
+
+
 def _is_rapid(ln: str) -> bool:
     """Check if line is a G0/G00 rapid move."""
-    return "G0" in ln or "G00" in ln
+    return RAPID in classify_g_words(ln)
 
 
-def _is_linear(ln: str) -> bool:
-    """Check if line is a G1/G01 linear move."""
-    return "G1" in ln or "G01" in ln
+def _cutting_kind(ln: str) -> Optional[str]:
+    """LINEAR / ARC_CW / ARC_CCW if the line is a cutting move (G1, G2, G3), else None."""
+    for kind in classify_g_words(ln):
+        if kind in _CUTTING_LABELS:
+            return kind
+    return None
 
 
 def _scan_motion_lines(
@@ -232,11 +270,11 @@ def _scan_motion_lines(
     require_feed_on_cut: bool,
 ) -> MotionScanResult:
     """
-    Scan all motion lines (G0/G1) to collect:
-    - Bounds (min/max X/Y/Z)
+    Scan all motion lines (G0 rapids; G1 linear and G2/G3 arc cutting moves) to collect:
+    - Bounds (min/max X/Y/Z); arcs contribute their end points (incl. helical Z)
     - Safe-Z violations
-    - Feed rate violations
-    - Motion counts
+    - Feed rate violations (every cutting move, arcs included)
+    - Motion counts (g1_count counts linear moves only)
     """
     result = MotionScanResult()
 
@@ -252,14 +290,14 @@ def _scan_motion_lines(
             current_f = f
 
         is_g0 = _is_rapid(ln)
-        is_g1 = _is_linear(ln)
+        cut_kind = _cutting_kind(ln)
 
-        if not (is_g0 or is_g1):
+        if not (is_g0 or cut_kind):
             continue
 
         if is_g0:
             result.g0_count += 1
-        if is_g1:
+        if cut_kind == LINEAR:
             result.g1_count += 1
 
         x = _extract_axis(ln, "X")
@@ -288,12 +326,12 @@ def _scan_motion_lines(
             )
 
         # feed checks on cutting moves
-        if is_g1 and require_feed_on_cut:
+        if cut_kind and require_feed_on_cut:
             f_inline = _extract_f(ln)
             f_effective = f_inline if f_inline is not None else current_f
             if f_effective is None or f_effective <= 0:
                 result.feed_missing_violations.append(
-                    f"Line {idx+1}: Cutting move (G1) missing feed rate F..."
+                    f"Line {idx+1}: Cutting move ({_CUTTING_LABELS[cut_kind]}) missing feed rate F..."
                 )
 
     return result
