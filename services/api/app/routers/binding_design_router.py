@@ -125,6 +125,13 @@ def resolve_body_outline(body_style: str) -> Tuple[str, List[Pt2D]]:
     return canonical_key, points
 
 
+def _as_closed(points: List[Pt2D]) -> List[Pt2D]:
+    """Body outlines are closed perimeters: append the first point if it is not repeated."""
+    if len(points) >= 2 and points[0] != points[-1]:
+        return points + [points[0]]
+    return points
+
+
 # =============================================================================
 # REQUEST / RESPONSE MODELS
 # =============================================================================
@@ -510,6 +517,7 @@ def estimate_strip_length(req: StripLengthRequest) -> StripLengthResponse:
     if req.body_style:
         try:
             canonical_style, outline_points = resolve_body_outline(req.body_style)
+            outline_points = _as_closed(outline_points)  # measure the closing edge too
             perimeter = polyline_length(outline_points)
         except HTTPException:
             raise
