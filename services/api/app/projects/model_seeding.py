@@ -15,9 +15,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Optional
 
 if TYPE_CHECKING:
-    from ..schemas.instrument_project import BodyConfig, InstrumentProjectData
+    from ..schemas.instrument_project import BodyConfig
 
-from ..schemas.instrument_project import CURRENT_SCHEMA_VERSION
+from ..schemas.instrument_project import CURRENT_SCHEMA_VERSION, InstrumentProjectData
 
 
 def create_design_state_from_model_id(model_id: str) -> "Optional[InstrumentProjectData]":
