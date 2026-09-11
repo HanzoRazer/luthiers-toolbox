@@ -900,30 +900,105 @@ def join_body_gaps(
     return new_entities, result
 
 
-# ─── Scale Correction ───────────────────────────────────────────────────────
+# ─── Scale Validation and Declared Scale Transformation ─────────────────────
+#
+# INV-037 R5 (ruling S2-G): a validator reports, a transformer transforms.
+# assess_scale_correction() is the validator: it never changes the entities.
+# apply_scale_correction() is the transformer: it runs only when a caller
+# declares it, returns NEW entities, and returns a provenance record.
+
+SCALE_PASS = "PASS"
+SCALE_WARN = "WARN"
+SCALE_BLOCK = "BLOCK"
+
+# |factor - 1| below this is reported as "no change" (display rounding, 3 dp)
+SCALE_UNCHANGED_TOL = 5e-4
 
 
-def apply_scale_correction(
-    entities: LayeredEntities,
-    spec_name: str,
-) -> Tuple[LayeredEntities, float]:
-    """
-    Apply scale correction to BODY_OUTLINE layer based on instrument spec.
+def _round_values(values: Optional[Tuple[Optional[float], ...]]) -> Optional[List[Optional[float]]]:
+    if values is None:
+        return None
+    return [None if v is None else round(float(v), 2) for v in values]
 
-    Computes scale factor from spec height vs extracted body bounding box height,
-    then applies uniformly to BODY_OUTLINE coordinates only.
 
-    Uniform scaling preserves aspect ratio — the shape came from a real instrument,
-    so both dimensions should scale together. If source aspect ratio differs from
-    spec by >10%, a warning is logged (source may be cropped or angled).
+@dataclass
+class ScaleFinding:
+    """Validator output. ``suggested_factor`` is a suggestion only; no validator applies it."""
+    validator: str
+    status: str
+    reason: str
+    measured_mm: Optional[Tuple[float, float]] = None  # (width, height) at the current scale
+    expected_mm: Optional[Tuple[Optional[float], float]] = None
+    suggested_factor: Optional[float] = None
+    reference: Optional[str] = None
+    subject: str = "extraction"
 
-    Args:
-        entities: LayeredEntities from build_layers()
-        spec_name: Instrument spec name (e.g., "benedetto_17", "dreadnought")
+    @property
+    def passed(self) -> bool:
+        return self.status == SCALE_PASS
 
-    Returns:
-        (corrected_entities, scale_factor)
-    """
+    def message(self) -> str:
+        text = f"[{self.validator}] {self.status}: {self.reason}"
+        if self.suggested_factor is not None and self.status != SCALE_PASS:
+            text += f" Suggested scale x{self.suggested_factor:.4f} (not applied)."
+        return text
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "validator": self.validator,
+            "status": self.status,
+            "reason": self.reason,
+            "measured_mm": _round_values(self.measured_mm),
+            "expected_mm": _round_values(self.expected_mm),
+            "suggested_factor": None if self.suggested_factor is None else round(self.suggested_factor, 4),
+            "reference": self.reference,
+            "subject": self.subject,
+        }
+
+
+@dataclass
+class ScaleTransformation:
+    """Provenance of an applied scale change: input, factor, source, reason/reference, output."""
+    operation: str
+    factor: float
+    source: str
+    reference: Optional[str]
+    reason: str
+    requested_by: str
+    input: Dict[str, Any] = field(default_factory=dict)
+    output: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "operation": self.operation,
+            "factor": round(self.factor, 6),
+            "source": self.source,
+            "reference": self.reference,
+            "reason": self.reason,
+            "requested_by": self.requested_by,
+            "input": dict(self.input),
+            "output": dict(self.output),
+        }
+
+
+def _body_points(entities: LayeredEntities) -> Optional[np.ndarray]:
+    """All BODY contour points as an (N, 2) array, or None."""
+    all_points = []
+    for entity in entities.body:
+        all_points.extend(entity.contour.reshape(-1, 2).tolist())
+    return np.array(all_points) if all_points else None
+
+
+def _body_extent_mm(entities: LayeredEntities) -> Optional[List[float]]:
+    pts = _body_points(entities)
+    if pts is None:
+        return None
+    w = (pts[:, 0].max() - pts[:, 0].min()) * entities.mm_per_px
+    h = (pts[:, 1].max() - pts[:, 1].min()) * entities.mm_per_px
+    return [round(float(w), 2), round(float(h), 2)]
+
+
+def _load_body_dimension_reference() -> Optional[Dict[str, Any]]:
     import json
     from pathlib import Path
 
@@ -932,36 +1007,52 @@ def apply_scale_correction(
     if not spec_path.exists():
         # Try alternate path
         spec_path = Path(__file__).parent.parent.parent.parent.parent / "photo-vectorizer" / "body_dimension_reference.json"
-
     if not spec_path.exists():
-        logger.warning(f"body_dimension_reference.json not found, skipping scale correction")
-        return entities, 1.0
-
+        return None
     with open(spec_path) as f:
-        specs = json.load(f)
+        return json.load(f)
+
+
+def assess_scale_correction(
+    entities: LayeredEntities,
+    spec_name: str,
+) -> ScaleFinding:
+    """
+    VALIDATOR: compare the BODY_OUTLINE height with the spec body length.
+
+    Computes the factor that would make the extracted body bounding-box height
+    equal the spec body_length_mm and reports it as a *suggested* factor. The
+    entities are not changed; apply_scale_correction() applies a factor only
+    when a caller declares it.
+
+    If the source aspect ratio differs from spec by >10%, the finding says so
+    (source may be cropped or angled).
+
+    Args:
+        entities: LayeredEntities from build_layers()
+        spec_name: Instrument spec name (e.g., "benedetto_17", "dreadnought")
+
+    Returns:
+        ScaleFinding (validator "spec_body_length")
+    """
+    specs = _load_body_dimension_reference()
+    if specs is None:
+        logger.warning("body_dimension_reference.json not found, scale not assessed")
+        return ScaleFinding("spec_body_length", SCALE_WARN, "body_dimension_reference.json not found")
 
     if spec_name not in specs:
-        logger.warning(f"Spec '{spec_name}' not found, skipping scale correction")
-        return entities, 1.0
+        logger.warning(f"Spec '{spec_name}' not found, scale not assessed")
+        return ScaleFinding("spec_body_length", SCALE_WARN, f"spec '{spec_name}' not found")
 
     spec = specs[spec_name]
     spec_height_mm = spec.get("body_length_mm", 500.0)
+    reference = f"body_dimension_reference.json['{spec_name}'].body_length_mm"
 
-    # Get BODY bounding box height
-    if not entities.body:
-        logger.warning("No BODY entities, skipping scale correction")
-        return entities, 1.0
+    all_points = _body_points(entities)
+    if all_points is None:
+        logger.warning("No BODY entities, scale not assessed")
+        return ScaleFinding("spec_body_length", SCALE_WARN, "no BODY entities", reference=reference)
 
-    # Compute combined bounding box of all BODY entities
-    all_points = []
-    for entity in entities.body:
-        pts = entity.contour.reshape(-1, 2)
-        all_points.extend(pts.tolist())
-
-    if not all_points:
-        return entities, 1.0
-
-    all_points = np.array(all_points)
     min_y, max_y = all_points[:, 1].min(), all_points[:, 1].max()
     raw_height_px = max_y - min_y
 
@@ -969,8 +1060,9 @@ def apply_scale_correction(
     raw_height_mm = raw_height_px * entities.mm_per_px
 
     if raw_height_mm < 1.0:
-        logger.warning(f"Raw height too small ({raw_height_mm:.1f}mm), skipping scale correction")
-        return entities, 1.0
+        logger.warning(f"Raw height too small ({raw_height_mm:.1f}mm), scale not assessed")
+        return ScaleFinding("spec_body_length", SCALE_WARN,
+                            f"body height too small to assess ({raw_height_mm:.1f}mm)", reference=reference)
 
     # Compute scale factor from height
     scale_factor = spec_height_mm / raw_height_mm
@@ -981,6 +1073,8 @@ def apply_scale_correction(
     raw_width_mm = raw_width_px * entities.mm_per_px
     spec_width_mm = spec.get("lower_bout_width_mm")  # Widest point
 
+    reason = (f"body height {raw_height_mm:.1f}mm vs spec {spec_name} "
+              f"body_length_mm {spec_height_mm:.1f}mm.")
     if spec_width_mm:
         spec_aspect = spec_width_mm / spec_height_mm
         raw_aspect = raw_width_mm / raw_height_mm
@@ -991,18 +1085,55 @@ def apply_scale_correction(
                 f"Aspect ratio drift {aspect_drift:.1%}: source W/H={raw_aspect:.3f}, "
                 f"spec W/H={spec_aspect:.3f}. Source may be cropped or angled."
             )
+            reason += f" Aspect ratio drift {aspect_drift:.1%}: source may be cropped or angled."
 
     logger.info(
-        f"Scale correction: spec={spec_name}, spec_height={spec_height_mm:.1f}mm, "
-        f"raw_height={raw_height_mm:.1f}mm, factor={scale_factor:.3f}"
+        f"Scale assessment: spec={spec_name}, spec_height={spec_height_mm:.1f}mm, "
+        f"raw_height={raw_height_mm:.1f}mm, suggested factor={scale_factor:.3f} (not applied)"
     )
+    status = SCALE_PASS if abs(scale_factor - 1.0) < SCALE_UNCHANGED_TOL else SCALE_WARN
+    return ScaleFinding(
+        "spec_body_length", status, reason,
+        measured_mm=(raw_width_mm, raw_height_mm),
+        expected_mm=(spec_width_mm, spec_height_mm),
+        suggested_factor=scale_factor,
+        reference=reference,
+    )
+
+
+def apply_scale_correction(
+    entities: LayeredEntities,
+    *,
+    factor: float,
+    source: str,
+    reason: str,
+    requested_by: str,
+    reference: Optional[str] = None,
+) -> Tuple[LayeredEntities, ScaleTransformation]:
+    """
+    TRANSFORMER: apply a declared uniform scale to the BODY_OUTLINE layer.
+
+    Runs only when a caller declares it (the suggestion of
+    assess_scale_correction(), or a user-given factor). Returns NEW entities;
+    the input entities are not modified and remain the transformation's input.
+
+    Uniform scaling preserves aspect ratio — the shape came from a real instrument,
+    so both dimensions should scale together.
+
+    Returns:
+        (transformed_entities, ScaleTransformation provenance record)
+    """
+    if factor is None or not np.isfinite(factor) or factor <= 0:
+        raise ValueError(f"apply_scale_correction: invalid factor {factor!r}")
+
+    logger.info(f"Scale transformation: factor={factor:.3f} source={source} requested_by={requested_by}")
 
     # Apply scale to BODY entities only
     corrected_body = []
     for entity in entities.body:
         pts = entity.contour.reshape(-1, 2).astype(float)
         # Scale coordinates
-        pts *= scale_factor
+        pts *= factor
         corrected_contour = pts.astype(np.int32).reshape(-1, 1, 2)
 
         # Recompute bbox
@@ -1030,4 +1161,16 @@ def apply_scale_correction(
         mm_per_px=entities.mm_per_px,  # Keep original - coords are already scaled
     )
 
-    return corrected, scale_factor
+    transformation = ScaleTransformation(
+        operation="uniform_scale_body_layer",
+        factor=float(factor),
+        source=source,
+        reference=reference,
+        reason=reason,
+        requested_by=requested_by,
+        input={"layer": Layer.BODY.value, "body_extent_mm": _body_extent_mm(entities),
+               "mm_per_px": entities.mm_per_px},
+        output={"layer": Layer.BODY.value, "body_extent_mm": _body_extent_mm(corrected),
+                "mm_per_px": corrected.mm_per_px},
+    )
+    return corrected, transformation

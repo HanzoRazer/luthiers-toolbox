@@ -409,64 +409,34 @@ Respond in JSON: {{"plausible": bool, "strategy": str, "reason": str}}
 
 ## Scale Validation — Immediate Requirement
 
-The scale error (2.5× too large) is the current blocking issue.
-Before the AGE is built, add this validation gate:
+> **Amended 2026-09-11 (INV-037 P1-R5-L, owner ruling S2-G; Blueprint Reader reactivated for
+> R5 only).** The earlier sketch in this section made the gate *auto-correcting*
+> (`return scale_factor * correction`). That design is superseded. It came from the
+> 2026-04 "2.5× too large" scale error; the runtime gate it produced silently rescaled
+> source-true bodies toward unsourced spec targets (INV-037 guards census: Benedetto ×0.9157,
+> Explorer ×0.950 / ×0.922, Flying V ×1.21 / ×1.20).
 
-```python
-def validate_scale_before_export(self, mm_per_px, scale_factor,
-                                  contours, spec_name=None):
-    """
-    Called BEFORE export_to_dxf().
-    Checks that the computed scale produces plausible instrument dimensions.
-    If not plausible, attempts correction.
-    """
-    effective_mm_per_px = mm_per_px * scale_factor
+**Governing rule:** a validator reports (PASS / WARN / BLOCK); a transformer transforms; no
+validation or safety operation may silently alter geometry.
 
-    # Find the largest contour (likely body)
-    if not contours:
-        return scale_factor, False
+**The gate** — `validate_scale_before_export()` in `vectorizer_phase3.py` — still runs before
+every export. It returns a `ScaleFinding` (`validator`, `status`, `reason`, `measured_mm`,
+`expected_mm`, `suggested_factor`, `reference`) and never changes the scale. Its thresholds
+and targets are unchanged (spec ratio 0.8–1.2 on range midpoints; generic 200–700 × 150–550 mm;
+suggestions 500 / max and 400 / max). A BLOCK makes `validation_passed` false.
 
-    largest = max(contours, key=lambda c: cv2.contourArea(c.contour))
-    x, y, w, h = cv2.boundingRect(largest.contour)
+The same contract covers the other former silent corrections, which now emit findings only:
+`ScaleDetector.assess()` (feature sizes, `feature_scale`), the no-API-key spec estimate
+(`_compute_scale_from_spec`, `spec_calibration`), `layer_builder.assess_scale_correction()`
+(`spec_body_length`), and the `target_height_mm` default (`target_height_assumption`).
 
-    body_w_mm = w * effective_mm_per_px
-    body_h_mm = h * effective_mm_per_px
-
-    logger.info(f"Scale validation: body={body_w_mm:.0f}×{body_h_mm:.0f}mm "
-                f"(mm_per_px={mm_per_px:.6f} scale={scale_factor:.3f})")
-
-    # Check against spec if available
-    if spec_name and spec_name in INSTRUMENT_SPECS:
-        spec = INSTRUMENT_SPECS[spec_name]
-        expected_w = spec.get('body_width_mm', 350)
-        expected_h = spec.get('body_height_mm', 450)
-        ratio_w = body_w_mm / expected_w
-        ratio_h = body_h_mm / expected_h
-
-        if 0.8 < ratio_w < 1.2 and 0.8 < ratio_h < 1.2:
-            logger.info("Scale validation PASSED")
-            return scale_factor, True
-        else:
-            correction = (expected_w / body_w_mm + expected_h / body_h_mm) / 2
-            logger.warning(f"Scale validation FAILED. "
-                          f"Correction factor: {correction:.3f}x")
-            return scale_factor * correction, False
-
-    # Generic plausibility check (no spec)
-    max_dim = max(body_w_mm, body_h_mm)
-    min_dim = min(body_w_mm, body_h_mm)
-    if 200 < max_dim < 700 and 150 < min_dim < 550:
-        return scale_factor, True
-
-    # Too large — apply correction
-    if max_dim > 700:
-        correction = 500 / max_dim
-        logger.warning(f"Body too large ({max_dim:.0f}mm), "
-                      f"applying {correction:.3f}x correction")
-        return scale_factor * correction, False
-
-    return scale_factor, False
-```
+**A scale change happens only through a declared transformation**: `ScaleTransformRequest`
+on `Phase3Vectorizer.extract()`, or `apply_suggested_scale` / `user_scale_factor` on
+`POST /api/blueprint/vectorize`. It produces a new artifact and returns a `ScaleTransformation`
+record: the input (a copy of the untransformed export), the factor, its source and
+reason / reference, who requested it, and the output. The gate runs again on the
+transformed output. `scale_source` states the real source (`dpi`, `analyzer_vision`, a user
+calibration, or `declared_transformation:<source>`).
 
 ---
 
@@ -497,6 +467,7 @@ def validate_scale_before_export(self, mm_per_px, scale_factor,
 1. DO NOT add new detection methods without adding a validation gate.
 
 2. DO NOT ship a DXF export without running scale validation first.
+   The gate reports; it does not rescale (amended 2026-09-11, see rule 6).
 
 3. The vectorizer AGE is a CANDIDATE design, not an approved requirement.
    The prior "requested in multiple sessions / must be built" wording rested
@@ -513,6 +484,12 @@ def validate_scale_before_export(self, mm_per_px, scale_factor,
 5. When a session produces a tactical fix that addresses a symptom,
    the approved architecture entry in CLAUDE.md takes precedence.
    Record what was fixed AND why it does not replace the architecture.
+
+6. DO NOT let a validator or safety check alter geometry (INV-037 R5, ruling S2-G,
+   2026-09-11). A validator returns findings (PASS / WARN / BLOCK) with at most a
+   suggested factor. A scale change must be a declared transformation whose record
+   keeps the input, the factor and its reason / reference, the output, and who
+   requested it. See "Scale Validation — Immediate Requirement".
 
 ---
 

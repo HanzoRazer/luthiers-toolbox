@@ -258,6 +258,88 @@ class ContourInfo:
         return min(self.width_mm, self.height_mm)
 
 
+# =============================================================================
+# Scale Findings and Declared Transformations (INV-037 R5, ruling S2-G)
+# =============================================================================
+# A validator reports (PASS / WARN / BLOCK) and never changes the scale.
+# A scale change happens only through a declared transformation, which
+# returns a new artifact together with its provenance.
+
+SCALE_PASS = "PASS"
+SCALE_WARN = "WARN"
+SCALE_BLOCK = "BLOCK"
+
+# |factor - 1| below this is reported as "no change" (display rounding, 3 dp)
+SCALE_UNCHANGED_TOL = 5e-4
+
+
+def _round_pair(pair: Optional[Tuple[float, float]]) -> Optional[List[float]]:
+    return None if pair is None else [round(float(v), 2) for v in pair]
+
+
+@dataclass
+class ScaleFinding:
+    """Validator output. ``suggested_factor`` is a suggestion only; no validator applies it."""
+    validator: str
+    status: str
+    reason: str
+    measured_mm: Optional[Tuple[float, float]] = None  # (width, length) at the export scale
+    expected_mm: Optional[Tuple[float, float]] = None
+    suggested_factor: Optional[float] = None  # multiplies the export scale
+    reference: Optional[str] = None
+    subject: str = "extraction"  # "extraction" or "transformed_output"
+
+    @property
+    def passed(self) -> bool:
+        return self.status == SCALE_PASS
+
+    def message(self) -> str:
+        label = self.validator if self.subject == "extraction" else f"{self.validator}@{self.subject}"
+        text = f"[{label}] {self.status}: {self.reason}"
+        if self.suggested_factor is not None and self.status != SCALE_PASS:
+            text += f" Suggested scale x{self.suggested_factor:.4f} (not applied)."
+        return text
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "validator": self.validator,
+            "status": self.status,
+            "reason": self.reason,
+            "measured_mm": _round_pair(self.measured_mm),
+            "expected_mm": _round_pair(self.expected_mm),
+            "suggested_factor": None if self.suggested_factor is None else round(self.suggested_factor, 4),
+            "reference": self.reference,
+            "subject": self.subject,
+        }
+
+
+@dataclass
+class ScaleTransformRequest:
+    """A declared scale transformation: a user factor, or the suggestion of a named validator."""
+    apply: str = "user"  # "user", or the ``validator`` id of the finding whose suggestion to apply
+    factor: Optional[float] = None  # required when apply == "user"
+    reason: str = ""
+    requested_by: str = "caller"
+
+
+@dataclass
+class ScaleTransformation:
+    """Provenance of an applied scale change: input, factor, source, reason/reference, output."""
+    operation: str
+    factor: float
+    source: str
+    reference: Optional[str]
+    reason: str
+    requested_by: str
+    input: Dict[str, Any] = field(default_factory=dict)
+    output: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict[str, Any]:
+        d = asdict(self)
+        d["factor"] = round(self.factor, 6)
+        return d
+
+
 @dataclass
 class ExtractionResult:
     """Result of a single extraction."""
@@ -288,6 +370,9 @@ class ExtractionResult:
     bg_method_used: str = "none"
     assembly_method: str = "direct"
     dark_background_inverted: bool = False
+    # INV-037 R5: validator findings and the declared transformation, if any
+    scale_findings: List[ScaleFinding] = field(default_factory=list)
+    scale_transformation: Optional[ScaleTransformation] = None
 
     def summary(self) -> Dict[str, Any]:
         base = {
@@ -312,6 +397,10 @@ class ExtractionResult:
             "assembly_method": self.assembly_method,
             "dark_background_inverted": self.dark_background_inverted,
             "debug_report": self.debug_report_path,
+            "scale_findings": [f.to_dict() for f in self.scale_findings],
+            "scale_transformation": (
+                self.scale_transformation.to_dict() if self.scale_transformation else None
+            ),
         }
         if self.calibration_result and hasattr(self.calibration_result, 'mm_per_px'):
             base["calibration"] = {
@@ -1075,10 +1164,29 @@ class PrimitiveDetector:
 class ScaleDetector:
     """
     Detects and calculates scale factor from reference features.
+
+    VALIDATOR (INV-037 R5): the pipeline calls assess(), which reports the
+    feature-derived factor as a suggestion. The factor is never applied here.
     """
 
     def __init__(self, mm_per_px: float):
         self.mm_per_px = mm_per_px
+
+    def assess(
+        self,
+        contours: List[ContourInfo],
+        instrument_type: InstrumentType = InstrumentType.ELECTRIC_GUITAR
+    ) -> ScaleFinding:
+        """Report the feature-size check as a finding; the contours are not changed."""
+        factor, source = self.detect_scale(contours, instrument_type)
+        if source == "none":
+            return ScaleFinding("feature_scale", SCALE_PASS, "no reference feature recognised")
+        reference = f"REFERENCE_FEATURES:{source.split(' ')[0]}"
+        if abs(factor - 1.0) < SCALE_UNCHANGED_TOL:
+            return ScaleFinding("feature_scale", SCALE_PASS, f"feature size matches: {source}",
+                                suggested_factor=factor, reference=reference)
+        return ScaleFinding("feature_scale", SCALE_WARN, f"feature size differs: {source}",
+                            suggested_factor=factor, reference=reference)
 
     def detect_scale(
         self,
@@ -1094,7 +1202,8 @@ class ScaleDetector:
         3. Bridge route (less common but reliable)
         4. Body outline ratio (fallback)
 
-        Returns (scale_factor, source_description)
+        Returns (scale_factor, source_description). The factor is a candidate
+        only; callers report it through assess() and do not apply it.
         """
 
         # Strategy 1: Neck pocket width
@@ -2338,24 +2447,24 @@ def validate_scale_before_export(
     scale_factor: float,
     classified: Dict[ContourCategory, List[ContourInfo]],
     spec_name: Optional[str] = None
-) -> Tuple[float, bool]:
+) -> ScaleFinding:
     """
-    Validate scale produces plausible instrument dimensions before export.
-    If not plausible, attempts correction.
+    Scale validation gate. Called BEFORE every export_to_dxf().
 
-    Called BEFORE export_to_dxf().
-    
+    VALIDATOR (INV-037 R5, ruling S2-G): reports whether the export scale gives
+    plausible instrument dimensions and, when it does not, a *suggested*
+    correction factor. It never changes the scale; a correction is applied only
+    through a declared transformation (see ScaleTransformRequest).
+
     Args:
         mm_per_px: Base pixels-to-mm conversion
         scale_factor: Current scale multiplier
-        contours: List of ContourInfo objects
+        classified: Dict of category -> ContourInfo list
         spec_name: Optional instrument spec name for validation
-        
-    Returns:
-        Tuple of (corrected_scale_factor, validation_passed)
-    """
-    effective_mm_per_px = mm_per_px * scale_factor
 
+    Returns:
+        ScaleFinding (validator "scale_gate"). suggested_factor multiplies scale_factor.
+    """
     # Find body outline from classified dict (authoritative source for export)
     body_list = classified.get(ContourCategory.BODY_OUTLINE, [])
     if not body_list:
@@ -2365,7 +2474,7 @@ def validate_scale_before_export(
             all_contours.extend(cat_list)
         if not all_contours:
             logger.warning("Scale validation: no contours to validate")
-            return scale_factor, False
+            return ScaleFinding("scale_gate", SCALE_WARN, "no contours to validate")
         largest = max(all_contours, key=lambda c: c.area_px)
     else:
         largest = body_list[0]
@@ -2378,60 +2487,74 @@ def validate_scale_before_export(
     logger.info(f"Scale validation: body={body_w_mm:.0f}x{body_h_mm:.0f}mm "
                 f"(ContourInfo: {largest.width_mm:.0f}x{largest.height_mm:.0f}mm, scale={scale_factor:.3f})")
 
+    # Use the larger dimension as length
+    body_length = max(body_w_mm, body_h_mm)
+    body_width = min(body_w_mm, body_h_mm)
+    measured = (body_width, body_length)
+
     # Check against spec if available
     if spec_name and spec_name in INSTRUMENT_SPECS:
         spec = INSTRUMENT_SPECS[spec_name]
         expected_w = (spec.body_width_range[0] + spec.body_width_range[1]) / 2
         expected_h = (spec.body_length_range[0] + spec.body_length_range[1]) / 2
-        
-        # Use the larger dimension as length
-        body_length = max(body_w_mm, body_h_mm)
-        body_width = min(body_w_mm, body_h_mm)
-        
+        reference = f"INSTRUMENT_SPECS['{spec_name}'] range midpoints"
+
         ratio_len = body_length / expected_h
         ratio_wid = body_width / expected_w
 
         if 0.8 < ratio_len < 1.2 and 0.8 < ratio_wid < 1.2:
             logger.info("Scale validation PASSED (within spec tolerance)")
-            return scale_factor, True
-        else:
-            # Geometric mean distributes error evenly across both axes
-            # for uniform scaling. Arithmetic mean was overcorrecting width
-            # and undercorrecting height when errors were asymmetric.
-            corr_len = expected_h / body_length
-            corr_wid = expected_w / body_width
-            correction = math.sqrt(corr_len * corr_wid)
-            logger.warning(f"Scale validation FAILED for {spec_name}. "
-                          f"Expected ~{expected_w:.0f}×{expected_h:.0f}mm, "
-                          f"got {body_width:.0f}×{body_length:.0f}mm. "
-                          f"Correction: {correction:.3f}x "
-                          f"(len={corr_len:.3f}, wid={corr_wid:.3f})")
-            return scale_factor * correction, False
+            return ScaleFinding("scale_gate", SCALE_PASS, f"within spec tolerance for {spec_name}",
+                                measured_mm=measured, expected_mm=(expected_w, expected_h),
+                                reference=reference)
+        # Geometric mean distributes error evenly across both axes
+        # for uniform scaling. Arithmetic mean was overcorrecting width
+        # and undercorrecting height when errors were asymmetric.
+        corr_len = expected_h / body_length
+        corr_wid = expected_w / body_width
+        correction = math.sqrt(corr_len * corr_wid)
+        logger.warning(f"Scale validation FAILED for {spec_name}. "
+                      f"Expected ~{expected_w:.0f}×{expected_h:.0f}mm, "
+                      f"got {body_width:.0f}×{body_length:.0f}mm. "
+                      f"Suggested correction: {correction:.3f}x "
+                      f"(len={corr_len:.3f}, wid={corr_wid:.3f}); not applied")
+        return ScaleFinding("scale_gate", SCALE_BLOCK,
+                            f"body {body_width:.0f}x{body_length:.0f}mm outside spec tolerance "
+                            f"for {spec_name} (expected ~{expected_w:.0f}x{expected_h:.0f}mm).",
+                            measured_mm=measured, expected_mm=(expected_w, expected_h),
+                            suggested_factor=correction, reference=reference)
 
     # Generic plausibility check (no spec)
-    max_dim = max(body_w_mm, body_h_mm)
-    min_dim = min(body_w_mm, body_h_mm)
-    
+    max_dim = body_length
+    min_dim = body_width
+    reference = "generic plausibility band"
+
     if 200 < max_dim < 700 and 150 < min_dim < 550:
         logger.info("Scale validation PASSED (generic plausibility)")
-        return scale_factor, True
+        return ScaleFinding("scale_gate", SCALE_PASS, "generic plausibility",
+                            measured_mm=measured, reference=reference)
 
-    # Too large — apply correction
+    # Too large — suggest a correction
     if max_dim > 700:
         correction = 500 / max_dim
         logger.warning(f"Body too large ({max_dim:.0f}mm), "
-                      f"applying {correction:.3f}x correction")
-        return scale_factor * correction, False
+                      f"suggested {correction:.3f}x correction; not applied")
+        return ScaleFinding("scale_gate", SCALE_BLOCK,
+                            f"body length {max_dim:.0f}mm above the generic band.",
+                            measured_mm=measured, suggested_factor=correction, reference=reference)
 
-    # Too small — apply correction
+    # Too small — suggest a correction
     if max_dim < 200:
         correction = 400 / max_dim
         logger.warning(f"Body too small ({max_dim:.0f}mm), "
-                      f"applying {correction:.3f}x correction")
-        return scale_factor * correction, False
+                      f"suggested {correction:.3f}x correction; not applied")
+        return ScaleFinding("scale_gate", SCALE_BLOCK,
+                            f"body length {max_dim:.0f}mm below the generic band.",
+                            measured_mm=measured, suggested_factor=correction, reference=reference)
 
     logger.info("Scale validation PASSED (within generic bounds)")
-    return scale_factor, True
+    return ScaleFinding("scale_gate", SCALE_PASS, "within generic bounds",
+                        measured_mm=measured, reference=reference)
 
 
 
@@ -3007,6 +3130,9 @@ class Phase3Vectorizer:
         the target instrument spec dimensions to calibrate scale by finding
         the largest contour and assuming it's the body.
 
+        The result is a candidate only (INV-037 R5): extract() reports it as a
+        "spec_calibration" finding and never sets self.mm_per_px from it.
+
         Args:
             image: Input image (grayscale or BGR)
             spec_name: Key into INSTRUMENT_SPECS
@@ -3079,6 +3205,78 @@ class Phase3Vectorizer:
             f"(bbox={w}x{h}px → {expected_length:.0f}x{computed_width:.0f}mm)"
         )
         return mm_per_px
+
+    def _spec_calibration_finding(
+        self,
+        spec_mm_per_px: float,
+        export_mm_per_px: float,
+        spec_name: str
+    ) -> ScaleFinding:
+        """Report the no-API-key spec estimate (_compute_scale_from_spec) as a finding."""
+        factor = spec_mm_per_px / export_mm_per_px
+        status = SCALE_PASS if abs(factor - 1.0) < SCALE_UNCHANGED_TOL else SCALE_WARN
+        return ScaleFinding(
+            "spec_calibration", status,
+            f"largest contour calibrated to the {spec_name} body length gives "
+            f"{spec_mm_per_px:.4f} mm/px; the export uses {export_mm_per_px:.4f} mm/px.",
+            suggested_factor=factor,
+            reference=f"INSTRUMENT_SPECS['{spec_name}'].body_length_range midpoint",
+        )
+
+    def _declare_scale_transform(
+        self,
+        request: ScaleTransformRequest,
+        findings: List[ScaleFinding],
+        classified: Dict[ContourCategory, List[ContourInfo]],
+        output_path: str,
+        image_height: int,
+        scale_factor: float,
+        spec_name: Optional[str],
+        dxf_version: str,
+        excluded_categories: Optional[List[ContourCategory]],
+    ) -> Tuple[Optional[ScaleTransformation], ScaleFinding]:
+        """
+        TRANSFORMER (INV-037 R5): apply a declared scale change.
+
+        Writes the untransformed export as the transformation's input and returns
+        the provenance record with the gate's finding on the transformed output.
+        A request without a valid factor is refused with a BLOCK finding.
+        """
+        if request.apply == "user":
+            factor, source, reference = request.factor, "user", None
+            reason = request.reason or "user-given factor"
+        else:
+            match = next((f for f in findings
+                          if f.validator == request.apply and f.suggested_factor is not None), None)
+            factor = match.suggested_factor if match else None
+            source, reference = f"finding:{request.apply}", (match.reference if match else None)
+            reason = request.reason or (match.reason if match else "")
+        if factor is None or not math.isfinite(factor) or factor <= 0:
+            return None, ScaleFinding(
+                "scale_transform", SCALE_BLOCK,
+                f"declared transformation '{request.apply}' not applied: no valid factor.")
+
+        input_path = str(Path(output_path).with_stem(Path(output_path).stem + "_untransformed"))
+        in_w, in_h, _ = export_to_dxf(
+            classified, input_path, image_height, self.mm_per_px,
+            simplify_tolerance=self.simplify_tolerance, dxf_version=dxf_version,
+            scale_factor=scale_factor, excluded_categories=excluded_categories,
+        )
+        new_factor = scale_factor * factor
+        output_gate = validate_scale_before_export(
+            self.mm_per_px, new_factor, classified, spec_name=spec_name)
+        output_gate.subject = "transformed_output"
+        transformation = ScaleTransformation(
+            operation="uniform_scale", factor=factor, source=source, reference=reference,
+            reason=reason, requested_by=request.requested_by,
+            input={"dxf": input_path, "scale_factor": scale_factor, "mm_per_px": self.mm_per_px,
+                   "body_mm": [round(in_w, 2), round(in_h, 2)]},
+            output={"dxf": output_path, "scale_factor": new_factor},
+        )
+        logger.info(f"Declared scale transformation x{factor:.4f} ({source}); "
+                    f"untransformed input kept at {input_path}")
+        return transformation, output_gate
+
 
     def _detect_instrument_type(
         self,
@@ -3290,7 +3488,9 @@ class Phase3Vectorizer:
         cam_ready: bool = False,
         dark_background: Optional[bool] = None,
         # Raw mode (March 2026 restoration)
-        raw_output: bool = False
+        raw_output: bool = False,
+        # INV-037 R5: the only way a validator's suggested scale is applied
+        scale_transform: Optional[ScaleTransformRequest] = None
     ) -> ExtractionResult:
         """
         Extract geometry from a blueprint.
@@ -3318,6 +3518,9 @@ class Phase3Vectorizer:
             generate_debug_report: Generate debug visualization report
             cam_ready: Export CAM-ready DXF (R12, LINE segments via dxf_compat)
             dark_background: Dark background handling (None=auto-detect, True=force invert, False=off)
+            scale_transform: Declared scale transformation (INV-037 R5). Without it no
+                validator's suggested factor is applied; with it the untransformed export
+                is kept as the input and the result carries a ScaleTransformation record.
 
         Returns:
             ExtractionResult with paths and statistics
@@ -3339,7 +3542,7 @@ class Phase3Vectorizer:
 
         # Phase 3: BlueprintAnalyzer scale pre-pass (before image load)
         # Read raw bytes for analyzer
-        scale_source = 'dpi_fallback'
+        base_scale_source = 'dpi'
         try:
             with open(source_path, 'rb') as f:
                 file_bytes = f.read()
@@ -3350,7 +3553,7 @@ class Phase3Vectorizer:
             )
             if analyzer_mm_per_px is not None:
                 self.mm_per_px = analyzer_mm_per_px
-                scale_source = 'analyzer_vision'
+                base_scale_source = 'analyzer_vision'
                 logger.info(f"Scale locked by BlueprintAnalyzer: {self.mm_per_px:.4f} mm/px")
             # else: mm_per_px remains at DPI-based default
         except Exception as e:
@@ -3360,14 +3563,12 @@ class Phase3Vectorizer:
         image = load_image(source_path, page_num, self.dpi, use_cache=True)
         height, width = image.shape[:2]
 
-        # Phase 5B: Spec-based scale fallback when analyzer unavailable
-        # If BlueprintAnalyzer failed (no API key) but spec_name is provided,
-        # use known instrument dimensions to calibrate scale from body contour
-        if scale_source == 'dpi_fallback' and spec_name:
+        # Phase 5B: Spec-based scale estimate when analyzer unavailable.
+        # INV-037 R5: a candidate only. It is reported as a "spec_calibration"
+        # finding below and never replaces self.mm_per_px.
+        spec_mm_per_px = None
+        if base_scale_source == 'dpi' and spec_name:
             spec_mm_per_px = self._compute_scale_from_spec(image, spec_name)
-            if spec_mm_per_px is not None:
-                self.mm_per_px = spec_mm_per_px
-                scale_source = 'spec_fallback'
 
         img_width_mm = width * self.mm_per_px
         img_height_mm = height * self.mm_per_px
@@ -3538,6 +3739,7 @@ class Phase3Vectorizer:
         scale_factor = 1.0
         scale_source = "none"
         calibration_result = None
+        scale_findings: List[ScaleFinding] = []
         if self.scale_calibrator and (user_dimension_mm or image_dpi):
             # Phase 3.7: Enhanced scale calibration
             calibration_result = self.scale_calibrator.calibrate(
@@ -3551,10 +3753,15 @@ class Phase3Vectorizer:
             scale_source = calibration_result.source.value
             logger.info(f"Enhanced calibration: {scale_factor:.3f}x ({scale_source}, confidence: {calibration_result.confidence:.2f})")
         elif self.enable_scale_detection:
-            scale_detector = ScaleDetector(self.mm_per_px)
-            scale_factor, scale_source = scale_detector.detect_scale(all_contours, instrument)
-            if scale_source != "none":
-                logger.info(f"Scale detected: {scale_factor:.3f}x ({scale_source})")
+            # Feature-size check: a validator; its factor is reported, not applied
+            feature_finding = ScaleDetector(self.mm_per_px).assess(all_contours, instrument)
+            scale_findings.append(feature_finding)
+            if feature_finding.suggested_factor is not None:
+                logger.info(f"Scale suggested (not applied): {feature_finding.suggested_factor:.3f}x "
+                            f"({feature_finding.reason})")
+        if spec_mm_per_px is not None:
+            scale_findings.append(self._spec_calibration_finding(
+                spec_mm_per_px, self.mm_per_px * scale_factor, spec_name))
 
         # OCR dimension extraction (Phase 3.6)
         ocr_dimensions = []
@@ -3566,15 +3773,15 @@ class Phase3Vectorizer:
             except Exception as e:
                 logger.warning(f"OCR extraction failed: {e}")
 
-        # Scale validation gate (CLAUDE.md architecture requirement)
-        scale_factor, scale_valid = validate_scale_before_export(
+        # Scale validation gate (CLAUDE.md rule 2): runs before every export and
+        # reports only. INV-037 R5: it no longer changes scale_factor.
+        export_gate = validate_scale_before_export(
             self.mm_per_px,
             scale_factor,
             classified,
             spec_name=spec_name
         )
-        if not scale_valid:
-            logger.info(f"Scale corrected to {scale_factor:.3f}x")
+        scale_findings.append(export_gate)
 
         # Export to DXF
         dxf_version_to_use = getattr(self, 'dxf_version', 'R12')
@@ -3585,6 +3792,21 @@ class Phase3Vectorizer:
                 ContourCategory.PAGE_BORDER,
                 ContourCategory.SMALL_FEATURE,
             ]
+
+        # Declared transformation (INV-037 R5): the only path that changes scale.
+        # The untransformed export is kept as the transformation's input.
+        scale_transformation = None
+        if scale_transform is not None:
+            scale_transformation, transform_finding = self._declare_scale_transform(
+                scale_transform, scale_findings, classified, output_path, height,
+                scale_factor, spec_name, dxf_version_to_use, simple_export_excluded,
+            )
+            scale_findings.append(transform_finding)
+            if scale_transformation is not None:
+                scale_factor = scale_transformation.output["scale_factor"]
+                scale_source = f"declared_transformation:{scale_transformation.source}"
+                export_gate = transform_finding
+
         body_w, body_h, exported_count = export_to_dxf(
             classified,
             output_path,
@@ -3690,6 +3912,18 @@ class Phase3Vectorizer:
             # Component sheets pass validation — no body to validate
             validation_passed = True
 
+        # INV-037 R5 (K4): with validate=True, validation_passed reflects the gate
+        # on the exported geometry; every non-PASS finding is reported in the
+        # warnings whatever validate says. A refused declared transformation fails.
+        transform_refused = scale_transform is not None and scale_transformation is None
+        if (validate and export_gate.status == SCALE_BLOCK) or transform_refused:
+            validation_passed = False
+        warnings = list(warnings) + [f.message() for f in scale_findings if not f.passed]
+        if scale_transformation is not None:
+            scale_transformation.output["body_mm"] = [round(body_w, 2), round(body_h, 2)]
+        if scale_source == "none":
+            scale_source = base_scale_source
+
         # Phase 3.7: Debug report generation
         debug_report_path = None
         if generate_debug_report and self.debug_visualizer:
@@ -3738,7 +3972,9 @@ class Phase3Vectorizer:
             perspective_corrected=perspective_corrected,
             bg_method_used=bg_method_used,
             assembly_method="contour_completion" if self.contour_completer and not classified.get(ContourCategory.BODY_OUTLINE) else "direct",
-            dark_background_inverted=image_inverted
+            dark_background_inverted=image_inverted,
+            scale_findings=scale_findings,
+            scale_transformation=scale_transformation,
         )
 
         logger.info(f"Complete: {body_w:.0f}x{body_h:.0f}mm {sheet_type} in {processing_time:.0f}ms")
@@ -3955,7 +4191,8 @@ def extract_guitar_blueprint(
     detect_primitives: bool = True,
     ml_model_path: Optional[str] = None,
     dxf_version: str = 'R12',
-    raw_output: bool = False
+    raw_output: bool = False,
+    scale_transform: Optional[ScaleTransformRequest] = None
 ) -> Dict[str, Any]:
     """
     Convenience function for extracting guitar blueprints.
@@ -3976,6 +4213,7 @@ def extract_guitar_blueprint(
         spec_name: Specific instrument spec (e.g., 'jazzmaster', 'les_paul')
         use_ml: Use ML classification if available
         detect_primitives: Detect geometric primitives
+        scale_transform: Declared scale transformation (INV-037 R5); None applies none
 
     Returns:
         Dict with paths and statistics
@@ -4028,7 +4266,8 @@ def extract_guitar_blueprint(
         detail_gap_close=detail_gap_close,
         use_ml=use_ml,
         detect_primitives=detect_primitives,
-        raw_output=raw_output
+        raw_output=raw_output,
+        scale_transform=scale_transform
     )
 
     return result.summary()

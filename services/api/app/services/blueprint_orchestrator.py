@@ -41,6 +41,7 @@ Author: Production Shop
 from __future__ import annotations
 
 import base64
+import importlib
 import logging
 import tempfile
 from dataclasses import dataclass, field
@@ -81,6 +82,10 @@ from .layer_builder import (
     evaluate_layered_acceptance,
     join_body_gaps,
     apply_scale_correction,
+    assess_scale_correction,
+    ScaleFinding,
+    SCALE_WARN,
+    SCALE_BLOCK,
 )
 from .layered_dxf_writer import (
     write_layered_dxf,
@@ -179,6 +184,114 @@ class BlueprintResult:
 SVG_MIN_CHARS = 50
 DXF_MIN_BYTES = 800
 
+# Image height assumed when the caller gives no target_height_mm. The value is
+# unchanged; INV-037 R5 (C6) makes its use a reported finding, not silent.
+DEFAULT_TARGET_HEIGHT_MM = 500.0
+
+# Modes whose coordinates are scaled by target_height_mm
+_TARGET_HEIGHT_MODES = frozenset({
+    CleanupMode.REFINED, CleanupMode.BASELINE, CleanupMode.RESTORED_BASELINE,
+    CleanupMode.ENHANCED, CleanupMode.LAYERED_DUAL_PASS,
+    CleanupMode.PHOTO_V2, CleanupMode.PHOTO_REFINED,
+})
+
+
+# ─── Scale findings (INV-037 R5, ruling S2-G) ────────────────────────────────
+# Validators report; a scale change happens only through a declared
+# transformation (apply_suggested_scale / user_scale_factor), with provenance.
+
+
+def _scale_request(
+    apply_suggested_scale: bool,
+    user_scale_factor: Optional[float],
+    scale_reason: Optional[str],
+) -> Optional[dict[str, Any]]:
+    """The declared transformation, if any. A user-given factor takes precedence."""
+    if user_scale_factor is not None:
+        return {"apply": "user", "factor": float(user_scale_factor),
+                "reason": scale_reason or "user-given factor",
+                "requested_by": "request:user_scale_factor"}
+    if apply_suggested_scale:
+        return {"apply": "suggested", "factor": None, "reason": scale_reason or "",
+                "requested_by": "request:apply_suggested_scale"}
+    return None
+
+
+def _refused_transform(reason: str) -> ScaleFinding:
+    return ScaleFinding("scale_transform", SCALE_BLOCK,
+                        f"declared scale transformation not applied: {reason}")
+
+
+def _target_height_finding(target_height_mm: float) -> ScaleFinding:
+    return ScaleFinding(
+        "target_height_assumption", SCALE_WARN,
+        f"scale assumed: the image height was taken as {target_height_mm:.1f}mm "
+        f"(target_height_mm default); the drawing gave no scale reference. "
+        f"Pass target_height_mm to state the true image height.",
+        reference="blueprint_orchestrator.DEFAULT_TARGET_HEIGHT_MM",
+    )
+
+
+def _layered_scale_step(
+    layered: LayeredEntities,
+    spec_name: Optional[str],
+    request: Optional[dict[str, Any]],
+) -> tuple[LayeredEntities, Any, list[ScaleFinding]]:
+    """
+    LAYERED_DUAL_PASS scale step: the spec check reports (validator); the
+    transformer runs only for a declared request. Returns the entities to
+    export, the transformation record (or None) and the findings.
+    """
+    findings: list[ScaleFinding] = []
+    if spec_name:
+        findings.append(assess_scale_correction(layered, spec_name))
+    if request is None:
+        return layered, None, findings
+
+    if request["apply"] == "user":
+        factor, source, reference = request["factor"], "user", None
+        reason = request["reason"]
+    else:
+        match = next((f for f in findings if f.suggested_factor is not None), None)
+        if match is None:
+            findings.append(_refused_transform("no suggested factor (spec_name missing or not assessable)"))
+            return layered, None, findings
+        factor, source, reference = match.suggested_factor, f"finding:{match.validator}", match.reference
+        reason = request["reason"] or match.reason
+
+    try:
+        transformed, transformation = apply_scale_correction(
+            layered, factor=factor, source=source, reason=reason,
+            requested_by=request["requested_by"], reference=reference,
+        )
+    except ValueError as e:
+        findings.append(_refused_transform(str(e)))
+        return layered, None, findings
+    if spec_name:
+        output_finding = assess_scale_correction(transformed, spec_name)
+        output_finding.subject = "transformed_output"
+        findings.append(output_finding)
+    return transformed, transformation, findings
+
+
+def _phase3_scale_request(phase3_class: Any, request: Optional[dict[str, Any]]) -> Any:
+    """Map a declared request onto the Phase 3 vectorizer (its scale gate's suggestion)."""
+    if request is None:
+        return None
+    phase3 = importlib.import_module(phase3_class.__module__)
+    return phase3.ScaleTransformRequest(
+        apply="user" if request["apply"] == "user" else "scale_gate",
+        factor=request["factor"],
+        reason=request["reason"],
+        requested_by=request["requested_by"],
+    )
+
+
+def _file_b64(path: Optional[str]) -> Optional[str]:
+    if path and Path(path).exists():
+        return base64.b64encode(Path(path).read_bytes()).decode("ascii")
+    return None
+
 
 # ─── Orchestrator ────────────────────────────────────────────────────────────
 
@@ -237,7 +350,7 @@ class BlueprintOrchestrator:
         file_bytes: bytes,
         filename: str,
         page_num: int = 0,
-        target_height_mm: float = 500.0,
+        target_height_mm: Optional[float] = None,
         min_contour_length_mm: float = 50.0,
         close_gaps_mm: float = 1.0,
         canny_low: int = 50,
@@ -250,6 +363,9 @@ class BlueprintOrchestrator:
         gap_close_size: int = 7,
         mask_text: bool = True,
         reinsert_text: bool = False,
+        apply_suggested_scale: bool = False,
+        user_scale_factor: Optional[float] = None,
+        scale_reason: Optional[str] = None,
     ) -> BlueprintResult:
         """
         Process a blueprint file through extraction and cleanup.
@@ -258,7 +374,8 @@ class BlueprintOrchestrator:
             file_bytes: Raw file content (image or PDF)
             filename: Original filename for extension detection
             page_num: PDF page number (0-indexed)
-            target_height_mm: Target height for scaling
+            target_height_mm: Target height for scaling. None uses
+                DEFAULT_TARGET_HEIGHT_MM and reports it as an assumed scale.
             min_contour_length_mm: Minimum contour length to keep
             close_gaps_mm: Maximum gap to close
             canny_low: Canny edge detection low threshold
@@ -271,12 +388,35 @@ class BlueprintOrchestrator:
                        (Sprint 3 text-masking preprocessing)
             reinsert_text: If True, extract text from image and add as TEXT
                           entities on a separate layer (Sprint 3 faithful rendering)
+            apply_suggested_scale: Declared transformation (INV-037 R5): apply the
+                          suggested factor of the scale validator (layered_dual_pass:
+                          spec body length; cam_ready_r2000: the scale gate)
+            user_scale_factor: Declared transformation with a user-given factor
+                          (takes precedence over apply_suggested_scale)
+            scale_reason: Reason recorded in the transformation's provenance
 
         Returns:
             BlueprintResult with canonical artifacts
         """
         stage_timings: dict[str, float] = {}
         warnings: list[str] = []
+
+        # Scale reporting (INV-037 R5): findings, never silent corrections
+        scale_findings: list[Any] = []
+        scale_transformation: Optional[dict[str, Any]] = None
+        scale_request = _scale_request(apply_suggested_scale, user_scale_factor, scale_reason)
+        scale_source = "unknown"
+        if mode in _TARGET_HEIGHT_MODES:
+            scale_source = "target_height_mm"
+            if target_height_mm is None:
+                scale_source = "target_height_mm_default"
+                scale_findings.append(_target_height_finding(DEFAULT_TARGET_HEIGHT_MM))
+        if target_height_mm is None:
+            target_height_mm = DEFAULT_TARGET_HEIGHT_MM
+        if scale_request is not None and mode not in (
+            CleanupMode.LAYERED_DUAL_PASS, CleanupMode.CAM_READY_R2000
+        ):
+            scale_findings.append(_refused_transform(f"not supported in mode '{mode.value}'"))
 
         def report(stage: str, progress: int) -> None:
             if progress_callback:
@@ -389,11 +529,15 @@ class BlueprintOrchestrator:
                         f"({gap_join_result.joins_attempted} attempted)"
                     )
 
-                    # Apply scale correction if spec_name provided
-                    scale_factor = 1.0
-                    if spec_name:
-                        layered, scale_factor = apply_scale_correction(layered, spec_name)
-                        logger.info(f"Scale correction applied: {scale_factor:.3f}x")
+                    # Scale: the spec check reports; a transformation runs only when declared
+                    input_layered = layered
+                    layered, layered_transform, layer_findings = _layered_scale_step(
+                        layered, spec_name, scale_request
+                    )
+                    scale_findings.extend(layer_findings)
+                    scale_factor = layered_transform.factor if layered_transform else 1.0
+                    if layered_transform:
+                        logger.info(f"Declared scale transformation applied: {scale_factor:.3f}x")
 
                     # Evaluate layered acceptance (Phase 4 acceptance logic)
                     layered_acceptance = evaluate_layered_acceptance(layered)
@@ -412,6 +556,14 @@ class BlueprintOrchestrator:
                         output_path=str(raw_dxf_path),
                         preset=preset,
                     )
+                    if layered_transform:
+                        # Keep the untransformed geometry as the transformation's input
+                        input_dxf_path = tmpdir_path / "input_untransformed.dxf"
+                        write_layered_dxf(entities=input_layered, output_path=str(input_dxf_path), preset=preset)
+                        scale_transformation = layered_transform.to_dict()
+                        scale_transformation["input"]["dxf_base64"] = _file_b64(str(input_dxf_path))
+                        scale_transformation["output"]["dxf"] = "artifacts.dxf"
+                        scale_source = f"declared_transformation:{layered_transform.source}"
 
                     # Build ExtractionResult for compatibility
                     # Compute BODY bounding box dimensions (actual DXF output size)
@@ -504,7 +656,15 @@ class BlueprintOrchestrator:
                         output_path=str(raw_dxf_path),
                         cam_ready=True,
                         spec_name=spec_name,
+                        scale_transform=_phase3_scale_request(Phase3VectorizerClass, scale_request),
                     )
+                    scale_findings.extend(p3_result.scale_findings)
+                    scale_source = p3_result.scale_source
+                    if p3_result.scale_transformation is not None:
+                        scale_transformation = p3_result.scale_transformation.to_dict()
+                        scale_transformation["input"]["dxf_base64"] = _file_b64(
+                            scale_transformation["input"].pop("dxf", None))
+                        scale_transformation["output"]["dxf"] = "artifacts.dxf"
 
                     p3_elapsed_ms = (time.time() - p3_start) * 1000
 
@@ -580,6 +740,7 @@ class BlueprintOrchestrator:
                     stage_timings["v2_raw_mode"] = True
                     stage_timings["dxf_version"] = "R12"
                     stage_timings["phase3_scale_source"] = p3_result.scale_source
+                    scale_source = p3_result.scale_source
                     stage_timings["phase3_scale_factor"] = round(p3_result.scale_factor, 3)
 
                 # PHOTO_V2: PROTECTED_EXPERIMENTAL_RECOVERY_MODE
@@ -1006,6 +1167,17 @@ class BlueprintOrchestrator:
                 # ─── Build result ─────────────────────────────────────────
                 report("complete", 100)
 
+                # Scale findings are reported after the recommendation, so they
+                # inform the user without changing acceptance.
+                for finding in scale_findings:
+                    if not finding.passed:
+                        warnings.append(finding.message())
+                scale_report = {
+                    "source": scale_source,
+                    "findings": [f.to_dict() for f in scale_findings],
+                    "transformation": scale_transformation,
+                }
+
                 return BlueprintResult(
                     ok=is_ok,
                     processed=True,
@@ -1037,6 +1209,7 @@ class BlueprintOrchestrator:
                         "contours_found": clean_result.contours_found,
                         "chains_found": clean_result.chains_found,
                         "contour_confidence": round(clean_result.best_confidence, 3),
+                        "scale": scale_report,
                         **(
                             {"topology_provenance": extract_result.topology_provenance}
                             if extract_result.topology_provenance

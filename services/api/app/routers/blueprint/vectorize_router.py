@@ -120,13 +120,16 @@ class BlueprintVectorizeResponse(BaseModel):
 async def vectorize_blueprint(
     file: UploadFile = File(...),
     page_num: int = Form(0),
-    target_height_mm: float = Form(500.0),
+    target_height_mm: Optional[float] = Form(None),
     min_contour_length_mm: float = Form(100.0),
     close_gaps_mm: float = Form(1.0),
     debug: bool = Form(False),
     mode: str = Form("refined"),
     spec_name: Optional[str] = Form(None),
     reinsert_text: bool = Form(False),
+    apply_suggested_scale: bool = Form(False),
+    user_scale_factor: Optional[float] = Form(None, gt=0),
+    scale_reason: Optional[str] = Form(None),
     principal: Optional[Principal] = Depends(get_optional_principal),
 ):
     """
@@ -145,7 +148,8 @@ async def vectorize_blueprint(
     Args:
         file: Image (JPEG/PNG) or PDF file
         page_num: Page number for PDFs (0-indexed)
-        target_height_mm: Target height for scaling (default 500mm)
+        target_height_mm: Image height in mm. Omitted: the orchestrator assumes
+              500 mm and reports that assumption as a scale finding
         min_contour_length_mm: Minimum contour length to keep
         close_gaps_mm: Maximum gap to close between endpoints
         debug: Include stage timings in response (requires VECTORIZER_DEBUG=1)
@@ -158,8 +162,14 @@ async def vectorize_blueprint(
               - "cam_ready_r2000" for paid-tier CAM output (R2000 LWPOLYLINE, requires auth)
               - "v2_raw" for March 2026 fidelity on PDF blueprints (experimental recovery)
               - "photo_v2" for photographic image extraction (experimental recovery)
-        spec_name: Instrument spec for scale correction (e.g., "dreadnought", "benedetto_17")
+        spec_name: Instrument spec for scale validation (e.g., "dreadnought", "benedetto_17").
+              The validator reports a suggested scale in metrics.scale; it is not applied.
         reinsert_text: Extract text from image and add as TEXT entities on separate layer
+        apply_suggested_scale: Declared transformation: apply the validator's suggested
+              scale (layered_dual_pass, cam_ready_r2000). The response keeps a copy of
+              the untransformed DXF and the provenance in metrics.scale.transformation.
+        user_scale_factor: Declared transformation with a user-given factor
+        scale_reason: Reason recorded with the transformation
 
     Returns:
         BlueprintVectorizeResponse with artifacts.svg and artifacts.dxf
@@ -209,6 +219,9 @@ async def vectorize_blueprint(
         mode=cleanup_mode,
         spec_name=spec_name,
         reinsert_text=reinsert_text,
+        apply_suggested_scale=apply_suggested_scale,
+        user_scale_factor=user_scale_factor,
+        scale_reason=scale_reason,
     )
 
     # Convert to response dict
