@@ -271,3 +271,48 @@ class TestStripLengthEndpoint:
         assert response.status_code == 200
         data = response.json()
         assert len(data["sections"]) == 2
+
+
+class TestStripLengthClosedPerimeter:
+    """R7A.2 (INV-037 XFER-037-05): body outlines are measured as closed perimeters."""
+
+    @pytest.fixture
+    def square_outlines(self, monkeypatch):
+        from app.routers import binding_design_router
+
+        outlines = {
+            "test_square_open": [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]],
+            "test_square_closed": [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0], [0.0, 0.0]],
+        }
+        monkeypatch.setattr(binding_design_router, "_load_body_outlines", lambda: outlines)
+        return outlines
+
+    def test_open_square_outline_perimeter_includes_closing_edge(self, square_outlines):
+        response = client.post("/api/binding/strip-length", json={"body_style": "test_square_open"})
+        assert response.status_code == 200
+        assert response.json()["perimeter_mm"] == pytest.approx(40.0)
+
+    def test_already_closed_square_is_not_closed_twice(self, square_outlines):
+        response = client.post("/api/binding/strip-length", json={"body_style": "test_square_closed"})
+        assert response.status_code == 200
+        assert response.json()["perimeter_mm"] == pytest.approx(40.0)
+
+    def test_open_and_closed_square_give_same_estimate(self, square_outlines):
+        open_ = client.post("/api/binding/strip-length", json={"body_style": "test_square_open"}).json()
+        closed = client.post("/api/binding/strip-length", json={"body_style": "test_square_closed"}).json()
+        assert open_["perimeter_mm"] == pytest.approx(closed["perimeter_mm"])
+        assert open_["miter_waste_mm"] == pytest.approx(closed["miter_waste_mm"])
+        assert open_["recommended_length_mm"] == pytest.approx(closed["recommended_length_mm"])
+
+    def test_real_body_style_perimeter_is_its_closed_polyline_length(self):
+        """Self-consistency with the outline data (not a golden value for the outline)."""
+        import math
+        from app.routers.binding_design_router import resolve_body_outline
+
+        _, pts = resolve_body_outline("om")
+        closed = pts + [pts[0]] if pts[0] != pts[-1] else pts
+        expected = sum(math.dist(closed[i], closed[i + 1]) for i in range(len(closed) - 1))
+
+        response = client.post("/api/binding/strip-length", json={"body_style": "om"})
+        assert response.status_code == 200
+        assert response.json()["perimeter_mm"] == pytest.approx(expected)
