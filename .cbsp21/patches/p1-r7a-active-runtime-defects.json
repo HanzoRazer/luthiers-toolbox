@@ -1,0 +1,205 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "p1-r7a-active-runtime-defects",
+  "title": "fix: INV-037 P1-R7A active runtime defects (G-word tokens, closed binding perimeter, soundhole centreline x, single Flying V program end, seeding NameError)",
+  "intent": "Owner-authorized INV-037 Phase 1 order P1-R7A: repair five reproduced defects on mounted or runtime paths, one commit per item. R7A.1 static G-code validator classifies G-words by token (XFER-037-03; CLAIM 037-22). R7A.2 binding strip length includes the closing edge (XFER-037-05). R7A.3 acoustic soundhole x on the outline centreline (XFER-037-05). R7A.4 assembled Flying V body program has one program end (XFER-037-06, part). R7A.5 project seeding no longer raises NameError (XFER-037-07). No instrument dimension or default value changes; the soundhole y rule, the Les Paul Cutout reader (HOLD), a new preflight on /flying_v/body/gcode and the R7B modules are untouched.",
+  "change_type": "fix",
+  "behavior_change": "yes. (1) Preflight/static G-code validation no longer rejects valid programs containing G10/G17/G18/G19 with 'Cutting move (G1) missing feed rate' - the Flying V control-cavity program now passes that check - and no longer counts G01/G02/G03/G04 as rapids. (2) POST /api/binding/strip-length with body_style reports the closed perimeter, so strip and order lengths go up for every outline that is not already closed (jumbo 789.79 -> 1294.75 mm; it is a half outline, so still wrong until R3). (3) Acoustic body soundhole x moves onto the outline centreline (bbox centre); y is unchanged. (4) POST /api/cam/guitar/flying_v/body/gcode emits one M30 at the end, so all selected operations run instead of stopping after the first block. (5) POST /api/projects with a model_id seeds a design state instead of failing with NameError (sg and es_335 still fall back, see verification).",
+  "risk_level": "medium",
+  "scope": {
+    "paths_in_scope": [
+      "services/api/app/saw_lab/toolpaths_validate_service.py",
+      "services/api/tests/test_toolpaths_validate_gword_tokens.py",
+      "services/api/app/routers/binding_design_router.py",
+      "services/api/tests/test_binding_strip_length.py",
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/tests/test_acoustic_body_soundhole_centreline.py",
+      "services/api/app/routers/cam/guitar/body_gcode_router.py",
+      "services/api/tests/test_flying_v_body_gcode_program_end.py",
+      "services/api/app/projects/model_seeding.py",
+      "services/api/tests/test_model_seeding_runtime_import.py",
+      ".cbsp21/patches/p1-r7a-active-runtime-defects.json"
+    ],
+    "files_expected_to_change": [
+      "services/api/app/saw_lab/toolpaths_validate_service.py",
+      "services/api/tests/test_toolpaths_validate_gword_tokens.py",
+      "services/api/app/routers/binding_design_router.py",
+      "services/api/tests/test_binding_strip_length.py",
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/tests/test_acoustic_body_soundhole_centreline.py",
+      "services/api/app/routers/cam/guitar/body_gcode_router.py",
+      "services/api/tests/test_flying_v_body_gcode_program_end.py",
+      "services/api/app/projects/model_seeding.py",
+      "services/api/tests/test_model_seeding_runtime_import.py",
+      ".cbsp21/patches/p1-r7a-active-runtime-defects.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "Five surgical fixes, each with its own new or extended test file: toolpaths_validate_service._is_rapid/_is_linear use a G-word token regex; binding_design_router.estimate_strip_length closes the outline via _as_closed; acoustic_body_generator takes soundhole x from (min_x+max_x)/2; body_gcode_router strips per-program M30/M2 lines via _without_program_end before concatenating; model_seeding imports InstrumentProjectData at runtime. No data file, generator toolpath, outline, dimension or default value is modified.",
+    "why_not_redundant": "Each defect was reproduced on origin/main 0679dbf6 by the INV-037 lead and again here with a failing test before the fix (R7A.1 14 failed, R7A.2 3 failed, R7A.3 9 failed, R7A.4 5 failed, R7A.5 18 failed). No existing manifest covers these files."
+  },
+  "verification": {
+    "commands_run": [
+      "Named preflight suites (test_preflight_gate, test_cnc_preflight, test_cnc_preflight_coverage, test_cnc_preflight_safety, test_golden_dxf_preflight, test_mvp_gcode_multi_post_golden, test_post_processor): 157 passed at origin/main, 157 passed at head (+20 new R7A.1 tests = 177 passed)",
+      "Related suites (saw_lab endpoint smoke, toolpaths lint, flying_v_cam, binding design x2, binding strip length, acoustic generator smoke, body gcode router smoke, cam workspace x3, safety_critical annotation, tests/projects): 271 passed 1 skipped at origin/main, 275 passed 1 skipped at head",
+      "New tests: test_toolpaths_validate_gword_tokens 20 passed; test_binding_strip_length 19 passed; test_acoustic_body_soundhole_centreline 11 passed; test_flying_v_body_gcode_program_end 6 passed; test_model_seeding_runtime_import 18 passed 2 xfailed (sg, es_335: MODEL_INFO lacks string_count - stopped under the dimensional stop rule)",
+      "py -3.11 scripts/governance/check_all.py --tier precommit / --tier ci (output identical to origin/main)",
+      "py -3.11 scripts/check_protected_paths.py",
+      "py -3.11 -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json; check_file_sizes; check_bare_except; fence_checker_v2",
+      "py -3.11 scripts/ci/check_cbsp21_gate.py --changed-files <the 11 files>",
+      "py -3.11 scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD"
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/app/saw_lab/toolpaths_validate_service.py",
+      "intent": "R7A.1: _is_rapid/_is_linear parse G-words as tokens (G + number, not preceded by a letter) on the comment-stripped line instead of substring tests. G0/G00 -> rapid, G1/G01 -> linear.",
+      "scan_targets": [
+        "services/api/app/saw_lab/toolpaths_validate_service.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "yes - G10/G17/G18/G19 are no longer read as feedless cutting moves, so valid programs stop failing preflight with 'missing feed rate'; G01/G02/G03/G04 are no longer counted as rapids (no false 'Rapid (G0) below safe Z' warning for an arc at depth; zero-padded arc end points leave the scanned bounds, as unpadded G2/G3 always did)",
+      "verification": [
+        "py -3.11 -m pytest tests/test_toolpaths_validate_gword_tokens.py -q -o addopts=\"\"",
+        "py -3.11 -m pytest tests/test_preflight_gate.py tests/test_cnc_preflight.py tests/test_cnc_preflight_coverage.py tests/test_cnc_preflight_safety.py tests/test_golden_dxf_preflight.py tests/test_mvp_gcode_multi_post_golden.py tests/test_post_processor.py -q -o addopts=\"\""
+      ]
+    },
+    {
+      "path": "services/api/tests/test_toolpaths_validate_gword_tokens.py",
+      "intent": "R7A.1 tests (new): G17/G18/G19/G10 alone are not linear moves; G1/G01/compact G1X10 still linear and still caught without feed; zero-padded non-rapids are not rapids; the INV-037 Flying V control-cavity program has no false missing-feed error at 4 stock values.",
+      "scan_targets": [
+        "services/api/tests/test_toolpaths_validate_gword_tokens.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests only",
+      "verification": [
+        "py -3.11 -m pytest tests/test_toolpaths_validate_gword_tokens.py -q -o addopts=\"\""
+      ]
+    },
+    {
+      "path": "services/api/app/routers/binding_design_router.py",
+      "intent": "R7A.2: estimate_strip_length closes the resolved body outline (new helper _as_closed) before measuring, so the perimeter includes the closing edge. No outline data touched; polyline_length unchanged.",
+      "scan_targets": [
+        "services/api/app/routers/binding_design_router.py"
+      ],
+      "risk": "low",
+      "behavior_change": "yes - POST /api/binding/strip-length with body_style returns the closed perimeter (and larger strip/order lengths) for every outline not already closed, e.g. om_000 1641.48 -> 1739.01 mm, jumbo 789.79 -> 1294.75 mm (jumbo is a half outline: self-consistent, still wrong until R3); explorer unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_binding_strip_length.py tests/test_binding_design_router_smoke.py tests/test_binding_design_smoke.py -q -o addopts=\"\""
+      ]
+    },
+    {
+      "path": "services/api/tests/test_binding_strip_length.py",
+      "intent": "R7A.2 tests: TestStripLengthClosedPerimeter - open 10 mm square = 40, already-closed square not closed twice, open/closed give the same estimate (miter count unchanged), om perimeter equals its own closed polyline length (self-consistency, not a golden outline value).",
+      "scan_targets": [
+        "services/api/tests/test_binding_strip_length.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests only",
+      "verification": [
+        "py -3.11 -m pytest tests/test_binding_strip_length.py -q -o addopts=\"\""
+      ]
+    },
+    {
+      "path": "services/api/app/generators/acoustic_body_generator.py",
+      "intent": "R7A.3: soundhole centre x = bounding-box centre x (outline centreline) instead of the vertex mean. The 30% y rule line is byte-for-byte unchanged.",
+      "scan_targets": [
+        "services/api/app/generators/acoustic_body_generator.py"
+      ],
+      "risk": "low",
+      "behavior_change": "yes - AcousticBodyGenerator soundhole x (outline dict, SVG circle, soundhole G-code) moves onto the centreline, e.g. dreadnought 149.45 -> 201.99, classical 315.22 -> 185.5; soundhole y and the reported centroid are unchanged",
+      "verification": [
+        "py -3.11 -m pytest tests/test_acoustic_body_soundhole_centreline.py tests/test_acoustic_body_generator_smoke.py -q -o addopts=\"\""
+      ]
+    },
+    {
+      "path": "services/api/tests/test_acoustic_body_soundhole_centreline.py",
+      "intent": "R7A.3 tests (new): symmetric outline with uneven vertex density -> soundhole x on the centreline; y equals the pre-fix 30% rule exactly, synthetic and for all 8 styles; centroid field unchanged.",
+      "scan_targets": [
+        "services/api/tests/test_acoustic_body_soundhole_centreline.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests only",
+      "verification": [
+        "py -3.11 -m pytest tests/test_acoustic_body_soundhole_centreline.py -q -o addopts=\"\""
+      ]
+    },
+    {
+      "path": "services/api/app/routers/cam/guitar/body_gcode_router.py",
+      "intent": "R7A.4: the Flying V body route drops each composed generator program's own M30/M2 line (helper _without_program_end) and keeps its single trailing M30. Generators and toolpath moves unchanged; no preflight added.",
+      "scan_targets": [
+        "services/api/app/routers/cam/guitar/body_gcode_router.py"
+      ],
+      "risk": "medium",
+      "behavior_change": "yes - POST /api/cam/guitar/flying_v/body/gcode returns a program with exactly one program end (was 4 for operations=all, first at line 425 of 944), so the neck pocket and pickup blocks now run; move lines identical",
+      "verification": [
+        "py -3.11 -m pytest tests/test_flying_v_body_gcode_program_end.py tests/test_body_gcode_router_smoke.py tests/test_flying_v_cam.py -q -o addopts=\"\""
+      ]
+    },
+    {
+      "path": "services/api/tests/test_flying_v_body_gcode_program_end.py",
+      "intent": "R7A.4 tests (new): via the real route (auth/DB overridden, project loaders stubbed) - exactly one program end for all/control_cavity/neck_pocket/pickup; every operation block and every move precede it; move lines equal the generators' moves.",
+      "scan_targets": [
+        "services/api/tests/test_flying_v_body_gcode_program_end.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests only",
+      "verification": [
+        "py -3.11 -m pytest tests/test_flying_v_body_gcode_program_end.py -q -o addopts=\"\""
+      ]
+    },
+    {
+      "path": "services/api/app/projects/model_seeding.py",
+      "intent": "R7A.5: InstrumentProjectData moves from the TYPE_CHECKING block into the existing module-level runtime import from app.schemas.instrument_project (no new import edge, no cycle).",
+      "scan_targets": [
+        "services/api/app/projects/model_seeding.py"
+      ],
+      "risk": "low",
+      "behavior_change": "yes - create_design_state_from_model_id (POST /api/projects with model_id) returns a seeded state instead of raising NameError, for 17 of the 19 model ids; sg and es_335 still return None (pre-existing KeyError on missing MODEL_INFO string_count, swallowed; stopped under the dimensional stop rule)",
+      "verification": [
+        "py -3.11 -m pytest tests/test_model_seeding_runtime_import.py tests/projects -q -o addopts=\"\""
+      ]
+    },
+    {
+      "path": "services/api/tests/test_model_seeding_runtime_import.py",
+      "intent": "R7A.5 tests (new): every MODEL_LOADERS id returns InstrumentProjectData (sg/es_335 strict xfail, documented); fresh-interpreter import-then-seed for 5 ids.",
+      "scan_targets": [
+        "services/api/tests/test_model_seeding_runtime_import.py"
+      ],
+      "risk": "low",
+      "behavior_change": "none - tests only",
+      "verification": [
+        "py -3.11 -m pytest tests/test_model_seeding_runtime_import.py -q -o addopts=\"\""
+      ]
+    },
+    {
+      "path": ".cbsp21/patches/p1-r7a-active-runtime-defects.json",
+      "intent": "Per-PR CBSP21 patch manifest for INV-037 order P1-R7A.",
+      "scan_targets": [
+        ".cbsp21/patches/p1-r7a-active-runtime-defects.json"
+      ],
+      "risk": "low",
+      "behavior_change": "none - governance manifest only"
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-09-11-P1-R7A",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 2,
+      "low": 0
+    },
+    "findings": [
+      "R7A.1 touches a shared @safety_critical validator used by preflight_gate, flying_v depth_validator, cam_workspace_router and flying_v_cam_router; blast radius covered by the named preflight suites and related suites (no regression).",
+      "R7A.4 changes the G-code body returned by a @safety_critical route; move lines are asserted identical to the generators' output."
+    ],
+    "acknowledged": true,
+    "acknowledgement_notes": "Runtime defect repairs only. No authority model, RMOS, dimension or default value change; no protected Blueprint Reader path touched.",
+    "authority_model_changed": false,
+    "rmos_changed": false,
+    "production_routes_changed": true
+  }
+}
