@@ -402,6 +402,22 @@ def test_electric_body_key_without_outline_is_refused(style):
     assert r.status_code == 422
 
 
+@pytest.mark.parametrize("style", ["explorer", "gibson_sg"])
+def test_electric_body_dims_are_measured_not_the_generic_default(style):
+    """Keys with an outline but no metadata reported the generic 350 x 470 default; now their own outline's extent.
+
+    Pins the removal of the substitution only; whether the outline's extent is correct is R3, not asserted here.
+    """
+    r = client.post("/api/instruments/guitar/electric-body/generate", json={"style": style, "detailed": True})
+    assert r.status_code == 200
+    data = r.json()
+    xs = [p[0] for p in data["points"]]
+    ys = [p[1] for p in data["points"]]
+    assert (data["width_mm"], data["length_mm"]) != (350.0, 470.0)
+    assert data["width_mm"] == pytest.approx(max(xs) - min(xs), abs=0.01)
+    assert data["length_mm"] == pytest.approx(max(ys) - min(ys), abs=0.01)
+
+
 def test_electric_body_unknown_style_is_404():
     r = client.get(f"/api/instruments/guitar/electric-body/styles/{UNKNOWN}")
     assert r.status_code == 404
