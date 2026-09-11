@@ -52,12 +52,25 @@ _BODY_METADATA: Dict[str, Dict[str, Any]] = {
     "octave_mandolin": {"width_mm": 280.0, "height_mm": 350.0, "category": "other", "dxf": "other/octave_mandolin_body.dxf"},
 }
 
-# Fallback placeholder outlines (simple rectangles for models without detailed data)
-_PLACEHOLDER_OUTLINES: Dict[str, List[Tuple[float, float]]] = {
-    "telecaster": [(0, 0), (320, 0), (320, 430), (0, 430)],
-    "sg": [(0, 0), (320, 0), (320, 400), (0, 400)],
-    "jazz_bass": [(0, 0), (340, 0), (340, 480), (0, 480)],
-}
+# Known body keys that have no outline data of their own (formerly served as
+# placeholder rectangles). Requesting their outline is an error.
+_KEYS_WITHOUT_OUTLINE = frozenset({"telecaster", "sg", "jazz_bass"})
+
+_J45_ALIASES = ("j45", "j_45", "gibson_j45")
+
+
+def _normalize_key(model_id: InstrumentModelId) -> str:
+    key = model_id.value if hasattr(model_id, 'value') else str(model_id)
+    return key.lower().replace("-", "_").replace(" ", "_")
+
+
+def _real_outline(key_normalized: str) -> Optional[List[Tuple[float, float]]]:
+    """Return the key's own DXF-extracted outline, or None if it has none."""
+    if key_normalized in _DETAILED_OUTLINES:
+        return _DETAILED_OUTLINES[key_normalized]
+    if key_normalized in _J45_ALIASES and J45_BODY_OUTLINE:
+        return J45_BODY_OUTLINE
+    return None
 
 
 def get_body_outline(
@@ -67,75 +80,77 @@ def get_body_outline(
 ) -> List[Tuple[float, float]]:
     """
     Get a body outline for the specified instrument model.
-    
+
     Args:
         model_id: InstrumentModelId enum value or string model ID
         scale: Optional scale factor (default 1.0)
         detailed: If True, return detailed DXF-extracted outlines when available
-        
+
     Returns:
         List of (x, y) points forming the body outline polygon.
         Points are in mm, counterclockwise from start point.
-        
+
+    Raises:
+        KeyError: model_id is not a known body key.
+        ValueError: model_id is known but has no outline of its own.
+
     Note:
         Detailed outlines have hundreds of points extracted from DXF files.
         Set detailed=False to get simple bounding box for performance.
     """
-    # Handle both enum and string
-    key = model_id.value if hasattr(model_id, 'value') else str(model_id)
-    
-    # Normalize key (handle variations)
-    key_normalized = key.lower().replace("-", "_").replace(" ", "_")
-    
-    # Try detailed outlines first
-    if detailed and key_normalized in _DETAILED_OUTLINES:
-        outline = _DETAILED_OUTLINES[key_normalized]
-    elif detailed and key_normalized in ["j45", "j_45", "gibson_j45"] and J45_BODY_OUTLINE:
-        outline = J45_BODY_OUTLINE
-    elif key_normalized in _PLACEHOLDER_OUTLINES:
-        outline = _PLACEHOLDER_OUTLINES[key_normalized]
-    elif key_normalized in _BODY_METADATA:
-        # Generate bounding box from metadata
-        meta = _BODY_METADATA[key_normalized]
-        w, h = meta["width_mm"], meta["height_mm"]
-        outline = [(0, 0), (w, 0), (w, h), (0, h)]
+    key_normalized = _normalize_key(model_id)
+    real = _real_outline(key_normalized)
+
+    if real is None:
+        if key_normalized in _BODY_METADATA or key_normalized in _KEYS_WITHOUT_OUTLINE:
+            raise ValueError(f"Body style '{key_normalized}' has no outline data")
+        raise KeyError(f"Body style '{key_normalized}' not found")
+
+    if detailed:
+        outline = real
     else:
-        # Return a generic guitar body shape
-        outline = [(0, 0), (350, 0), (350, 470), (0, 470)]
-    
+        # Simplified bounding box of the key's own outline
+        dims = get_body_dimensions(key_normalized)
+        w, h = dims["width"], dims["length"]
+        outline = [(0, 0), (w, 0), (w, h), (0, h)]
+
     if scale != 1.0:
         outline = [(x * scale, y * scale) for x, y in outline]
-    
+
     return outline
 
 
 def get_body_dimensions(model_id: InstrumentModelId) -> Dict[str, float]:
     """
     Get the bounding box dimensions for a body outline.
-    
+
     Args:
         model_id: InstrumentModelId enum value or string
-        
+
     Returns:
         Dict with 'width' and 'length' in mm.
+
+    Raises:
+        KeyError: model_id is not a known body key.
+        ValueError: model_id is known but has neither metadata nor an outline.
     """
-    key = model_id.value if hasattr(model_id, 'value') else str(model_id)
-    key_normalized = key.lower().replace("-", "_").replace(" ", "_")
-    
+    key_normalized = _normalize_key(model_id)
+
     # Use metadata if available
     if key_normalized in _BODY_METADATA:
         meta = _BODY_METADATA[key_normalized]
         return {"width": meta["width_mm"], "length": meta["height_mm"]}
-    
-    # Fall back to calculating from outline
-    outline = get_body_outline(model_id, detailed=False)
-    
-    if not outline:
-        return {"width": 0.0, "length": 0.0}
-    
+
+    # Otherwise measure the key's own outline
+    outline = _real_outline(key_normalized)
+    if outline is None:
+        if key_normalized in _KEYS_WITHOUT_OUTLINE:
+            raise ValueError(f"Body style '{key_normalized}' has no outline data")
+        raise KeyError(f"Body style '{key_normalized}' not found")
+
     xs = [p[0] for p in outline]
     ys = [p[1] for p in outline]
-    
+
     return {
         "width": max(xs) - min(xs),
         "length": max(ys) - min(ys),
@@ -144,16 +159,13 @@ def get_body_dimensions(model_id: InstrumentModelId) -> Dict[str, float]:
 
 def get_available_outlines() -> List[str]:
     """
-    Get list of model IDs with available body outlines.
-    
+    Get list of model IDs that have an outline of their own.
+
     Returns:
         List of model ID strings.
     """
-    # Combine all sources
-    all_keys = set(_BODY_METADATA.keys())
-    all_keys.update(_DETAILED_OUTLINES.keys())
-    all_keys.update(_PLACEHOLDER_OUTLINES.keys())
-    return sorted(list(all_keys))
+    keys = set(_BODY_METADATA) | set(_DETAILED_OUTLINES)
+    return sorted(k for k in keys if _real_outline(k) is not None)
 
 
 def get_body_metadata(model_id: str) -> Optional[Dict[str, Any]]:

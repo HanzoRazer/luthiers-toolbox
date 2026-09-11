@@ -120,6 +120,10 @@ def generate_body_outline(
     Returns:
         BodyOutlineResult with outline geometry and metadata.
 
+    Raises:
+        KeyError: style is not a known body key.
+        ValueError: style is known but has no outline of its own.
+
     Examples:
         >>> result = generate_body_outline("stratocaster")
         >>> result.width_mm
@@ -189,6 +193,7 @@ def list_available_styles() -> List[Dict[str, Any]]:
         List of dicts with style info (id, dimensions, category).
     """
     electric_bodies = list_bodies_by_category("electric")
+    with_outline = set(get_available_outlines())
     results = []
 
     for body_id in electric_bodies:
@@ -198,18 +203,21 @@ def list_available_styles() -> List[Dict[str, Any]]:
                 "id": body_id,
                 "width_mm": meta.get("width_mm", 0),
                 "height_mm": meta.get("height_mm", 0),
-                "has_detailed_outline": True,  # All electric bodies have DXF-extracted outlines
+                "has_detailed_outline": body_id in with_outline,
             })
 
     # Add enum-defined styles that may not have metadata
     for style in ElectricBodyStyle:
         if style.value not in [r["id"] for r in results]:
-            dims = get_body_dimensions(style.value)
+            try:
+                dims = get_body_dimensions(style.value)
+            except (KeyError, ValueError):
+                dims = {}  # no outline data: no dimensions reported
             results.append({
                 "id": style.value,
                 "width_mm": dims.get("width", 0),
                 "height_mm": dims.get("length", 0),
-                "has_detailed_outline": False,
+                "has_detailed_outline": style.value in with_outline,
             })
 
     return sorted(results, key=lambda x: x["id"])

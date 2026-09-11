@@ -10,7 +10,7 @@ GAP-07: Strat body outline generator and related electric body generation.
 """
 
 from typing import Dict, Any, List, Literal
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from ....generators.electric_body_generator import (
@@ -20,6 +20,7 @@ from ....generators.electric_body_generator import (
     ElectricBodyStyle,
     BodyOutlineResult,
 )
+from ....instrument_geometry.body.outlines import get_available_outlines
 
 
 router = APIRouter(
@@ -34,8 +35,8 @@ class BodyOutlineRequest(BaseModel):
     """Request for body outline generation."""
 
     style: str = Field(
-        default="stratocaster",
-        description="Body style: stratocaster, les_paul, telecaster, gibson_explorer, flying_v, etc."
+        ...,
+        description="Body style: stratocaster, les_paul, js1000, flying_v, etc."
     )
     scale: float = Field(
         default=1.0,
@@ -89,6 +90,19 @@ class BodyStyleInfo(BaseModel):
     has_detailed_outline: bool
 
 
+def _resolve_outline(style: str, **kwargs) -> BodyOutlineResult:
+    """Generate the style's own outline; unknown style -> 404, style without outline -> 422."""
+    try:
+        return generate_body_outline(style=style, **kwargs)
+    except KeyError:
+        raise HTTPException(status_code=404, detail=f"Body style '{style}' not found")
+    except ValueError:
+        raise HTTPException(
+            status_code=422,
+            detail=f"No outline for style: '{style}'. Available: {get_available_outlines()}",
+        )
+
+
 # --- Endpoints ---
 
 @router.post("/generate", response_model=BodyOutlineResponse)
@@ -98,20 +112,19 @@ def generate_outline(request: BodyOutlineRequest) -> BodyOutlineResponse:
 
     Returns a polygon outline with points in mm, suitable for CAD/CAM.
 
-    Supported styles:
+    Supported styles (those with an outline of their own; see GET /styles):
     - **stratocaster**: Fender Stratocaster
     - **les_paul**: Gibson Les Paul
-    - **telecaster**: Fender Telecaster
-    - **gibson_explorer**: Gibson Explorer
     - **flying_v**: Gibson Flying V
     - **js1000**: Ibanez JS1000
-    - **harmony_h44**: Harmony H44
+
+    An unknown style returns 404; a known style without outline data returns 422.
 
     The detailed outline contains hundreds of points extracted from DXF files.
     Set `detailed=false` for a simple bounding box (4 points).
     """
-    result = generate_body_outline(
-        style=request.style,
+    result = _resolve_outline(
+        request.style,
         scale=request.scale,
         detailed=request.detailed,
     )
@@ -154,7 +167,7 @@ def get_style_info(style_id: str) -> BodyOutlineResponse:
 
     Returns the full detailed outline for the requested style.
     """
-    result = generate_body_outline(style=style_id, detailed=True)
+    result = _resolve_outline(style_id, detailed=True)
     return BodyOutlineResponse(**result.to_dict())
 
 
@@ -172,7 +185,7 @@ def get_style_svg(
     Returns an SVG string that can be embedded in HTML or saved to file.
     The SVG uses mm units and is scaled to actual size.
     """
-    result = generate_body_outline(style=style_id, scale=scale, detailed=True)
+    result = _resolve_outline(style_id, scale=scale, detailed=True)
     svg = result.to_svg(
         stroke_color=stroke_color,
         stroke_width=stroke_width,

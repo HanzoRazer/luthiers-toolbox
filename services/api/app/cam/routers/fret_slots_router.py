@@ -18,10 +18,10 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
 
-from app.instrument_geometry import load_model_spec
+from app.instrument_geometry import list_available_model_ids, load_model_spec
 from app.instrument_geometry.neck.neck_profiles import FretboardSpec
 from app.calculators.fret_slots_cam import generate_fret_slot_toolpaths, compute_cam_statistics
 from app.calculators.fret_slots_fan_cam import generate_fan_fret_cam
@@ -104,8 +104,10 @@ FAN_FRET_COORDINATE_SYSTEM = CoordinateSystem(
 
 class FretSlotsPreviewRequest(BaseModel):
     """Request for fret slot preview."""
+    model_config = ConfigDict(extra="forbid")
+
     model_id: str
-    fret_count: int = Field(22, ge=1, le=36)
+    fret_count: int = Field(..., ge=1, le=36)
     slot_width_mm: float = Field(0.58, gt=0, le=2.0)
     slot_depth_mm: float = Field(3.0, gt=0, le=10.0)
     bit_diameter_mm: float = Field(0.58, gt=0, le=10.0)
@@ -247,22 +249,16 @@ def preview_fret_slots(req: FretSlotsPreviewRequest) -> FretSlotsPreviewResponse
     mode = req.mode or "standard"
     is_fan_fret = mode == "fan_fret"
 
-    try:
-        model_spec = load_model_spec(req.model_id)
-        scale_length_mm = model_spec.scale.scale_length_mm
-        nut_width_mm = 42.0
-        heel_width_mm = 56.0
-    except (FileNotFoundError, KeyError, ValueError, TypeError, AttributeError):
-        messages.append(RmosMessageOut(
-            code="MODEL_NOT_FOUND",
-            severity="warning",
-            message=f"Model '{req.model_id}' not found, using defaults",
-            context={"model_id": req.model_id},
-            hint="Check model registry for available model IDs",
-        ))
-        scale_length_mm = 648.0
-        nut_width_mm = 42.0
-        heel_width_mm = 56.0
+    available = list_available_model_ids()
+    if req.model_id not in available:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Unknown model_id: '{req.model_id}'. Available: {available}",
+        )
+    model_spec = load_model_spec(req.model_id)
+    scale_length_mm = model_spec.scale.scale_length_mm
+    nut_width_mm = 42.0
+    heel_width_mm = 56.0
 
     spec = FretboardSpec(
         nut_width_mm=nut_width_mm,

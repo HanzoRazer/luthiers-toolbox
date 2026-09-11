@@ -19,6 +19,7 @@ from enum import Enum
 
 # Import body outline data
 from ..instrument_geometry.body.outlines import (
+    get_available_outlines,
     get_body_outline,
     get_body_dimensions,
     get_body_metadata,
@@ -46,22 +47,12 @@ class AcousticBodyStyle(str, Enum):
     GIBSON_L00 = "gibson_l_00"
 
 
-# Map styles to reference model specs (for dimensions not in outline)
+# Map styles to their OWN reference model spec (for dimensions not in outline).
+# A style is never given another model's reference; a style without its own
+# reference gets no reference depths (INV-037 CIC-14).
 STYLE_TO_REFERENCE = {
-    AcousticBodyStyle.DREADNOUGHT: "martin_d28",
-    AcousticBodyStyle.JUMBO: "generic_dreadnought",  # Scale up
     AcousticBodyStyle.OM: "martin_om28",
     AcousticBodyStyle.OO: "martin_00",
-    AcousticBodyStyle.CLASSICAL: "martin_000",  # Similar size
-    AcousticBodyStyle.J45: "martin_d28",  # Similar to dreadnought
-    AcousticBodyStyle.GIBSON_L00: "martin_00",
-}
-
-# Fallback outline sources for styles with stub outlines
-# Maps style -> outline_id to use, with optional scale factor
-OUTLINE_FALLBACKS = {
-    AcousticBodyStyle.OO: ("om_000", 0.943),  # OO is ~94.3% of 000 size (362/384)
-    AcousticBodyStyle.PARLOR: ("gibson_l_00", 0.9),  # Parlor is smaller than L-00
 }
 
 
@@ -79,8 +70,8 @@ class AcousticBodyResult:
     scale_factor: float = 1.0
     soundhole_center: Optional[Tuple[float, float]] = None
     soundhole_diameter_mm: float = 101.6  # 4" default
-    depth_endblock_mm: float = 124.0
-    depth_neck_mm: float = 105.0
+    depth_endblock_mm: Optional[float] = None  # only from the style's own reference
+    depth_neck_mm: Optional[float] = None
     notes: List[str] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
@@ -242,20 +233,22 @@ class AcousticBodyGenerator:
         return None
 
     def generate_outline(self) -> AcousticBodyResult:
-        """Generate acoustic body outline."""
+        """Generate acoustic body outline.
+
+        Raises:
+            ValueError: the style has no outline of its own (no other style's
+                outline is substituted).
+        """
         style_str = self.style.value
-        fallback_note = None
 
-        # Get outline points
-        points = get_body_outline(style_str, scale=self.scale, detailed=True)
-
-        # Check if outline is a stub (less than 10 points) and use fallback
-        if len(points) < 10 and self.style in OUTLINE_FALLBACKS:
-            fallback_id, fallback_scale = OUTLINE_FALLBACKS[self.style]
-            fallback_points = get_body_outline(fallback_id, scale=self.scale * fallback_scale, detailed=True)
-            if len(fallback_points) >= 10:
-                points = fallback_points
-                fallback_note = f"Using {fallback_id} outline scaled to {fallback_scale * 100:.1f}%"
+        # Get outline points (the style's own outline only)
+        try:
+            points = get_body_outline(style_str, scale=self.scale, detailed=True)
+        except (KeyError, ValueError):
+            raise ValueError(
+                f"No outline for acoustic style: '{style_str}'. "
+                f"Available: {list_acoustic_outline_styles()}"
+            )
 
         # Get dimensions
         dims = get_body_dimensions(style_str)
@@ -275,10 +268,10 @@ class AcousticBodyGenerator:
             bbox = {"min_x": 0, "max_x": 0, "min_y": 0, "max_y": 0}
             centroid = (0.0, 0.0)
 
-        # Get reference specs for depth and soundhole
+        # Reference depths come only from the style's own reference
         ref_specs = self._get_reference_specs()
-        depth_end = ref_specs.depth_endblock_mm if ref_specs else 124.0
-        depth_neck = ref_specs.depth_neck_mm if ref_specs else 105.0
+        depth_end = ref_specs.depth_endblock_mm if ref_specs else None
+        depth_neck = ref_specs.depth_neck_mm if ref_specs else None
 
         # Calculate soundhole center (relative to body)
         # Typically positioned in upper bout region, on centerline
@@ -291,10 +284,6 @@ class AcousticBodyGenerator:
 
         # Build notes
         notes = []
-
-        # Add fallback note if using alternative outline
-        if fallback_note:
-            notes.append(fallback_note)
 
         meta = get_body_metadata(style_str)
         if meta:
@@ -324,8 +313,8 @@ class AcousticBodyGenerator:
             scale_factor=self.scale,
             soundhole_center=soundhole_center,
             soundhole_diameter_mm=self.soundhole_diameter_mm * self.scale,
-            depth_endblock_mm=depth_end * self.scale,
-            depth_neck_mm=depth_neck * self.scale,
+            depth_endblock_mm=depth_end * self.scale if depth_end is not None else None,
+            depth_neck_mm=depth_neck * self.scale if depth_neck is not None else None,
             notes=notes,
         )
 
@@ -683,6 +672,12 @@ def generate_acoustic_outline(
     return generator.generate_outline()
 
 
+def list_acoustic_outline_styles() -> List[str]:
+    """Acoustic style ids that have an outline of their own."""
+    own = set(get_available_outlines())
+    return [s.value for s in AcousticBodyStyle if s.value in own]
+
+
 def list_acoustic_styles() -> List[Dict[str, Any]]:
     """
     List all available acoustic body styles.
@@ -706,7 +701,10 @@ def list_acoustic_styles() -> List[Dict[str, Any]]:
     # Add enum-defined styles
     for style in AcousticBodyStyle:
         if style.value not in [r["id"] for r in results]:
-            dims = get_body_dimensions(style.value)
+            try:
+                dims = get_body_dimensions(style.value)
+            except (KeyError, ValueError):
+                dims = {}  # no outline of its own: no dimensions reported
             results.append({
                 "id": style.value,
                 "width_mm": dims.get("width", 0),

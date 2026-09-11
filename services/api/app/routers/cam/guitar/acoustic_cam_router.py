@@ -79,7 +79,7 @@ class BindingRequest(BaseModel):
 
 class OutlinePreviewRequest(BaseModel):
     """Request for outline preview (no G-code)."""
-    style: str = Field("dreadnought", description="Acoustic body style")
+    style: str = Field(..., description="Acoustic body style")
     scale: float = Field(1.0, description="Scale factor")
     include_svg: bool = Field(True, description="Include SVG representation")
 
@@ -117,6 +117,11 @@ def _validate_style(style: str) -> AcousticBodyStyle:
             status_code=400,
             detail=f"Unknown style: '{style}'. Available: {available}"
         )
+
+
+def _no_outline_error(e: ValueError) -> HTTPException:
+    """A style without an outline of its own is refused, never given another style's outline."""
+    return HTTPException(status_code=422, detail=str(e))
 
 
 def _create_generator(style: AcousticBodyStyle, scale: float, machine: MachineSettings) -> AcousticBodyGenerator:
@@ -175,7 +180,10 @@ def preview_outline(request: OutlinePreviewRequest) -> Dict[str, Any]:
     """
     style_enum = _validate_style(request.style)
     generator = AcousticBodyGenerator(style=style_enum, scale=request.scale)
-    outline = generator.generate_outline()
+    try:
+        outline = generator.generate_outline()
+    except ValueError as e:
+        raise _no_outline_error(e)
 
     result = outline.to_dict()
     result["ok"] = True
@@ -204,14 +212,17 @@ def generate_body_perimeter(
     style_enum = _validate_style(style)
     generator = _create_generator(style_enum, request.scale, request.machine)
 
-    gcode = generator.generate_perimeter_gcode(
-        tool_diameter_mm=request.tool_diameter_mm,
-        total_depth_mm=request.total_depth_mm,
-        stepdown_mm=request.stepdown_mm,
-        tab_count=request.tab_count,
-        tab_width_mm=request.tab_width_mm,
-        tab_height_mm=request.tab_height_mm,
-    )
+    try:
+        gcode = generator.generate_perimeter_gcode(
+            tool_diameter_mm=request.tool_diameter_mm,
+            total_depth_mm=request.total_depth_mm,
+            stepdown_mm=request.stepdown_mm,
+            tab_count=request.tab_count,
+            tab_width_mm=request.tab_width_mm,
+            tab_height_mm=request.tab_height_mm,
+        )
+    except ValueError as e:
+        raise _no_outline_error(e)
 
     if download:
         filename = f"{style_enum.value}_body_perimeter.nc"
@@ -247,11 +258,14 @@ def generate_soundhole(
     generator = _create_generator(style_enum, request.scale, request.machine)
     generator.soundhole_diameter_mm = request.soundhole_diameter_mm
 
-    gcode = generator.generate_soundhole_gcode(
-        tool_diameter_mm=request.tool_diameter_mm,
-        depth_mm=request.depth_mm,
-        stepdown_mm=request.stepdown_mm,
-    )
+    try:
+        gcode = generator.generate_soundhole_gcode(
+            tool_diameter_mm=request.tool_diameter_mm,
+            depth_mm=request.depth_mm,
+            stepdown_mm=request.stepdown_mm,
+        )
+    except ValueError as e:
+        raise _no_outline_error(e)
 
     if download:
         filename = f"{style_enum.value}_soundhole.nc"
@@ -285,12 +299,15 @@ def generate_binding_channel(
     style_enum = _validate_style(style)
     generator = _create_generator(style_enum, request.scale, request.machine)
 
-    gcode = generator.generate_binding_channel_gcode(
-        channel_width_mm=request.channel_width_mm,
-        channel_depth_mm=request.channel_depth_mm,
-        tool_diameter_mm=request.tool_diameter_mm,
-        stepdown_mm=request.stepdown_mm,
-    )
+    try:
+        gcode = generator.generate_binding_channel_gcode(
+            channel_width_mm=request.channel_width_mm,
+            channel_depth_mm=request.channel_depth_mm,
+            tool_diameter_mm=request.tool_diameter_mm,
+            stepdown_mm=request.stepdown_mm,
+        )
+    except ValueError as e:
+        raise _no_outline_error(e)
 
     if download:
         filename = f"{style_enum.value}_binding_channel.nc"

@@ -63,23 +63,32 @@ def list_model_files() -> List[Path]:
 
 def list_available_model_ids() -> List[str]:
     """
-    List all available model IDs from JSON presets.
-    
+    List the model IDs that load_model_spec() can load.
+
+    A preset file is advertised only if load_model_spec(model_id) succeeds for
+    the model_id it declares, so the listing never names an id that fails to
+    resolve.
+
     Returns:
-        List of model_id strings (e.g., ["benedetto_17", "strat_25_5"])
+        Sorted, de-duplicated list of model_id strings (e.g., ["benedetto_17"])
     """
-    model_files = list_model_files()
-    model_ids = []
-    
-    for path in model_files:
+    model_ids = set()
+
+    for path in list_model_files():
         try:
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                if "model_id" in data:
-                    model_ids.append(data["model_id"])
-        except (json.JSONDecodeError, KeyError):
+        except (json.JSONDecodeError, OSError):
             continue  # Skip malformed files
-    
+        model_id = data.get("model_id") if isinstance(data, dict) else None
+        if not isinstance(model_id, str) or not model_id:
+            continue
+        try:
+            load_model_spec(model_id)
+        except (FileNotFoundError, KeyError, ValueError, TypeError):
+            continue  # Declared id does not load: not advertised
+        model_ids.add(model_id)
+
     return sorted(model_ids)
 
 
