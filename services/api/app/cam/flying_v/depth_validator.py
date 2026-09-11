@@ -237,8 +237,13 @@ def validate_control_cavity_depth(
             f"got {max_depth:.2f}mm (error: {depth_error:.2f}mm)"
         )
 
-    # Check for going through body
+    # Check for going through body: depth >= stock thickness is a BLOCK (INV-037 R5 / K7)
     body_thickness = spec.body_thickness_mm
+    if max_depth >= body_thickness:
+        errors.append(
+            f"BLOCK: control cavity depth {max_depth:.2f}mm reaches or exceeds body "
+            f"(stock) thickness {body_thickness:.2f}mm - cut would break through"
+        )
     if max_depth > body_thickness - 5.0:  # Leave at least 5mm
         warnings.append(
             f"Control cavity depth {max_depth:.2f}mm is close to body thickness "

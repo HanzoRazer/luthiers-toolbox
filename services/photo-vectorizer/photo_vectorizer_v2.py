@@ -140,6 +140,9 @@ class ScaleSource(Enum):
     FEATURE_SCALE = "feature_scale"
     ESTIMATED_RENDER_DPI = "estimated_render_dpi"
     ASSUMED_DPI = "assumed_dpi"
+    DOCUMENT_PAGE = "document_page"          # PDF page size and units (document evidence)
+    TRANSFORMATION = "declared_transformation"  # scale set by an explicit, recorded transformation
+    UNKNOWN = "unknown"                      # no evidence; export needs a reference or a transformation
     NONE = "none"
 
 
@@ -165,12 +168,140 @@ class Unit(Enum):
 
 
 @dataclass
+class GuardFinding:
+    """Validator output (INV-037 R5 / S2-G): a verdict, never a geometry change.
+
+    A guard that used to rescale or trim geometry now reports what it would have
+    done as ``suggested_transformation``. It is applied only when a caller
+    declares it (see ``TransformationRequest``), and then always recorded.
+    """
+    guard: str
+    verdict: str  # "PASS" | "WARN" | "BLOCK"
+    message: str
+    measured: Dict[str, Any] = field(default_factory=dict)
+    suggested_transformation: Optional[Dict[str, Any]] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "guard": self.guard,
+            "verdict": self.verdict,
+            "message": self.message,
+            "measured": dict(self.measured),
+            "suggested_transformation": (
+                dict(self.suggested_transformation) if self.suggested_transformation else None),
+        }
+
+
+def _suggest_scale(factor: float, reference: str, reason: str, units_after: str = "mm") -> Dict[str, Any]:
+    return {"operation": "scale", "factor": float(factor), "reference": reference,
+            "reason": reason, "units_after": units_after}
+
+
+@dataclass
 class CalibrationResult:
     mm_per_px: float
     source: ScaleSource
     references: List[Dict[str, float]] = field(default_factory=list)
     confidence: float = 0.0
     message: str = ""
+    # R5: findings from calibration validators (spec / feature-size hypotheses)
+    findings: List[GuardFinding] = field(default_factory=list)
+    # R5: extraction-internal scale (contour sizing and classification only).
+    # None means the same as this result. Never applied to output geometry.
+    working: Optional["CalibrationResult"] = None
+
+
+TRANSFORMATION_OPERATIONS = ("scale", "trim_body_bottom")
+
+
+@dataclass
+class TransformationRequest:
+    """A declared transformation (INV-037 R5): applied only when requested, always recorded.
+
+    ``scale`` multiplies output coordinates about the artifact origin (0, 0).
+    ``trim_body_bottom`` removes body-outline points more than ``max_height_px``
+    below the body top (photo pipeline frame), replacing the silent height cap.
+    """
+    operation: str
+    factor: Optional[float] = None
+    max_height_px: Optional[float] = None
+    factor_source: str = "user"   # "suggested" (from a finding) | "user"
+    finding_guard: Optional[str] = None
+    reference: str = ""
+    reason: str = ""
+    requested_by: str = "api"
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "TransformationRequest":
+        if not isinstance(data, dict) or not data.get("operation"):
+            raise ValueError(f"transformation.operation must be one of {TRANSFORMATION_OPERATIONS}")
+        req = cls(**{k: data.get(k) for k in (
+            "operation", "factor", "max_height_px", "factor_source", "finding_guard",
+            "reference", "reason", "requested_by") if data.get(k) is not None})
+        req.validate()
+        return req
+
+    def validate(self) -> None:
+        if self.operation not in TRANSFORMATION_OPERATIONS:
+            raise ValueError(f"transformation.operation must be one of {TRANSFORMATION_OPERATIONS}")
+        if self.operation == "scale":
+            if self.factor is None or not math.isfinite(self.factor) or self.factor <= 0:
+                raise ValueError("transformation.factor must be a finite number > 0 for 'scale'")
+        if self.operation == "trim_body_bottom":
+            if self.max_height_px is None or not math.isfinite(self.max_height_px) or self.max_height_px <= 0:
+                raise ValueError("transformation.max_height_px must be a finite number > 0 for 'trim_body_bottom'")
+        if self.factor_source not in ("suggested", "user"):
+            raise ValueError("transformation.factor_source must be 'suggested' or 'user'")
+        if self.factor_source == "suggested" and not self.finding_guard:
+            raise ValueError("a suggested transformation must name its finding_guard")
+        if not self.requested_by:
+            raise ValueError("transformation.requested_by is required")
+
+    def provenance(self) -> Dict[str, Any]:
+        return {"operation": self.operation, "factor_source": self.factor_source,
+                "finding_guard": self.finding_guard, "reference": self.reference,
+                "reason": self.reason, "requested_by": self.requested_by}
+
+
+def _geometry_sha256(contours: Dict[str, List[np.ndarray]]) -> str:
+    digest = hashlib.sha256()
+    for layer in sorted(contours):
+        digest.update(layer.encode())
+        for pts in contours[layer]:
+            digest.update(np.ascontiguousarray(np.asarray(pts, dtype=np.float64)).tobytes())
+    return digest.hexdigest()
+
+
+def _geometry_copy(contours: Dict[str, List[np.ndarray]]) -> Dict[str, List[List[List[float]]]]:
+    return {layer: [np.asarray(p, dtype=np.float64).reshape(-1, 2).tolist() for p in pts]
+            for layer, pts in contours.items()}
+
+
+def apply_scale_transformation(
+    contours: Dict[str, List[np.ndarray]],
+    request: TransformationRequest,
+    units_in: str,
+) -> Tuple[Dict[str, List[np.ndarray]], Dict[str, Any]]:
+    """TRANSFORMER: input geometry -> declared scale -> NEW geometry + record.
+
+    The input arrays are not modified. The record carries the input (copy and
+    digest), the factor with its reference/reason, the output digest and the
+    provenance {operation, factor source, requested by}.
+    """
+    if request.operation != "scale":
+        raise ValueError("apply_scale_transformation requires operation 'scale'")
+    factor = float(request.factor)  # type: ignore[arg-type]
+    output = {layer: [np.asarray(p, dtype=np.float64) * factor for p in pts]
+              for layer, pts in contours.items()}
+    record = {
+        "operation": "scale",
+        "parameters": {"factor": factor, "origin": [0.0, 0.0]},
+        "provenance": request.provenance(),
+        "input": {"units": units_in, "sha256": _geometry_sha256(contours),
+                  "geometry": _geometry_copy(contours)},
+        "output": {"units": "mm", "sha256": _geometry_sha256(output)},
+    }
+    return output, record
 
 
 @dataclass
@@ -279,6 +410,14 @@ class PhotoExtractionResult:
     geometry_coach_v2: Optional[Any] = None
     export_blocked: bool = False
     export_block_reason: Optional[str] = None
+    # R5: validator findings and the record of a declared transformation (if any)
+    findings: List[GuardFinding] = field(default_factory=list)
+    transformation: Optional[Dict[str, Any]] = None
+
+    @property
+    def validation_passed(self) -> bool:
+        """True only when every validator finding is PASS."""
+        return all(f.verdict == "PASS" for f in self.findings)
 
     def summary(self) -> Dict[str, Any]:
         feature_counts = {ft.value: len(c) for ft, c in self.features.items()}
@@ -297,6 +436,9 @@ class PhotoExtractionResult:
             "warnings": self.warnings,
             "processing_time_ms": self.processing_time_ms,
             "export_blocked": self.export_blocked,
+            "findings": [f.to_dict() for f in self.findings],
+            "validation_passed": self.validation_passed,
+            "transformation": self.transformation,
         }
 
 
@@ -480,7 +622,8 @@ class ExtractedShape:
 
     def scale_to(self, target_height_mm: float, target_width_mm: float) -> Tuple[np.ndarray, List[str]]:
         """
-        Scale shape to target dimensions.
+        TRANSFORMER: scale shape to target dimensions (never called silently by
+        the pipeline; the AI path reports ``suggest_scale_to`` as a finding).
 
         Returns:
             Tuple of (scaled_contour, warnings)
@@ -488,9 +631,21 @@ class ExtractedShape:
         FIX: Scale to fit WITHIN both target dimensions (preserves aspect ratio).
         Uses the smaller scale factor so output fits within target bounds.
         """
-        warnings: List[str] = []
         if self.height_px == 0 or self.width_px == 0:
             return self.contour.copy().astype(np.float32), ["Zero dimension, cannot scale"]
+        scale, warnings = self.suggest_scale_to(target_height_mm, target_width_mm)
+
+        # Center the contour at origin before scaling
+        x_min, y_min = self.bbox[0], self.bbox[1]
+        centered = self.contour.astype(np.float32) - np.array([x_min, y_min], dtype=np.float32)
+        scaled = centered * scale
+        return scaled, warnings
+
+    def suggest_scale_to(self, target_height_mm: float, target_width_mm: float) -> Tuple[float, List[str]]:
+        """VALIDATOR helper: the uniform mm-per-px factor ``scale_to`` would apply. Pure."""
+        warnings: List[str] = []
+        if self.height_px == 0 or self.width_px == 0:
+            return 1.0, ["Zero dimension, cannot scale"]
 
         # Calculate scale factors for both dimensions
         scale_h = target_height_mm / self.height_px
@@ -514,11 +669,7 @@ class ExtractedShape:
             # Uniform scale (aspect ratios close enough)
             scale = scale_h
 
-        # Center the contour at origin before scaling
-        x_min, y_min = self.bbox[0], self.bbox[1]
-        centered = self.contour.astype(np.float32) - np.array([x_min, y_min], dtype=np.float32)
-        scaled = centered * scale
-        return scaled, warnings
+        return float(scale), warnings
 
 
 @dataclass
@@ -752,6 +903,26 @@ class ShapeValidator:
             warnings=warnings,
             suggestions=suggestions
         )
+
+
+def _pdf_page_size_mm(path: Path, page_number: int = 0) -> Optional[Tuple[float, float]]:
+    """Page size (width, height) in mm from the PDF's own page box (PDF points,
+    1/72 in). Document evidence for the blueprint path; None when unreadable."""
+    if not PYMUPDF_AVAILABLE:
+        return None
+    try:
+        doc = fitz.open(str(path))
+        try:
+            if page_number >= len(doc):
+                return None
+            rect = doc[page_number].rect
+            size = (rect.width * 25.4 / 72.0, rect.height * 25.4 / 72.0)
+        finally:
+            doc.close()
+    except Exception as e:  # unreadable PDF: no document evidence
+        logger.warning(f"PDF page size unreadable: {e}")
+        return None
+    return size if size[0] > 0 and size[1] > 0 else None
 
 
 def _write_ai_svg(points: np.ndarray, output_path: str) -> None:
@@ -1789,6 +1960,16 @@ class ScaleCalibrator:
                   feature_contours: Optional[List[FeatureContour]] = None,
                   edge_image: Optional[np.ndarray] = None,
                   ) -> CalibrationResult:
+        """
+        Return the APPLIED calibration. It comes from evidence only: user
+        dimension, reference object, EXIF DPI, render-DPI estimate, assumed DPI.
+
+        Instrument-spec (G11) and family feature-size (C2) scales are hypotheses
+        (INV-037 R5). They never set the applied scale: each is reported as a
+        finding carrying a suggested scale transformation, and exposed as
+        ``working`` -- the extraction-internal scale the pipeline used before R5
+        for contour sizing and classification.
+        """
 
         # Priority 1: User dimension (always highest)
         if known_mm and known_px and known_px > 0:
@@ -1801,18 +1982,19 @@ class ScaleCalibrator:
                 mm_per_px=mm / known_px, source=ScaleSource.USER_DIMENSION,
                 confidence=1.0, message=f"User: {mm:.1f}mm / {known_px:.1f}px")
 
-        # Priority 2: Instrument spec (WHEN EXPLICITLY PROVIDED - user intent)
-        # Patch: Demote reference_object below spec when user explicitly provides spec_name.
-        # User saying "this is a smart guitar" should outrank speculative circle detection.
+        # Hypothesis (G11): instrument spec body length / measured body height.
+        # Before R5 this outranked every evidence source and was applied.
+        spec_hyp: Optional[CalibrationResult] = None
         if spec_name and spec_name in INSTRUMENT_SPECS and body_height_px and body_height_px > 0:
             body_h_mm = INSTRUMENT_SPECS[spec_name]["body"][0]
-            mpp = body_h_mm / body_height_px
-            return CalibrationResult(
-                mm_per_px=mpp, source=ScaleSource.INSTRUMENT_SPEC,
-                confidence=0.75,  # boosted from 0.6 when user explicitly provided spec
+            spec_hyp = CalibrationResult(
+                mm_per_px=body_h_mm / body_height_px, source=ScaleSource.INSTRUMENT_SPEC,
+                confidence=0.75,
                 message=f"Spec: {spec_name} body {body_h_mm}mm / {body_height_px:.0f}px")
 
-        # Priority 3: Reference objects (only if no explicit spec_name)
+        evidence: Optional[CalibrationResult] = None
+
+        # Priority 2: Reference objects
         refs = self.ref_detector.detect(image, fg_mask=fg_mask)
         if refs:
             for det in refs:
@@ -1820,47 +2002,68 @@ class ScaleCalibrator:
                     name = det["name"]
                     if name in INSTRUMENT_SPECS.get("reference_objects", {}):
                         diam_mm = INSTRUMENT_SPECS["reference_objects"][name][0]
-                        mpp = diam_mm / det["diameter_px"]
-                        return CalibrationResult(
-                            mm_per_px=mpp, source=ScaleSource.REFERENCE_OBJECT,
+                        evidence = CalibrationResult(
+                            mm_per_px=diam_mm / det["diameter_px"], source=ScaleSource.REFERENCE_OBJECT,
                             confidence=det["confidence"],
                             message=f"Reference: {name} ({diam_mm}mm)")
+                        break
 
-        # Priority 4: EXIF DPI (authoritative from scanner/camera)
-        if image_dpi and image_dpi > 0:
-            return CalibrationResult(
+        # Priority 3: EXIF DPI (authoritative from scanner/camera)
+        if evidence is None and image_dpi and image_dpi > 0:
+            evidence = CalibrationResult(
                 mm_per_px=25.4 / image_dpi, source=ScaleSource.EXIF_DPI,
                 confidence=0.85, message=f"EXIF: {image_dpi:.0f} DPI")
 
-        # Priority 5: Instrument spec fallback (when body_height_px not yet known)
-        # This is for the case where spec is provided but we're in the first pass
-        # before body contour is found. Handled by two-pass calibration.
-
-        # Priority 4.5: Feature-based scale (Patch 13B)
-        if family_classification and family_classification.family != InstrumentFamily.UNKNOWN:
+        # Hypothesis (C2): feature-based scale (Patch 13B), same reach as before R5
+        feat_hyp: Optional[CalibrationResult] = None
+        if (evidence is None and spec_hyp is None and family_classification
+                and family_classification.family != InstrumentFamily.UNKNOWN):
             feat_result = self._feature_calibrator.calibrate_from_features(
                 family_classification,
                 feature_contours=feature_contours,
                 edge_image=edge_image,
             )
             if feat_result and feat_result.confidence > 0.35:
-                return feat_result
+                feat_hyp = feat_result
 
-        # Priority 5: Render DPI estimation from edge density
-        est_dpi = estimate_render_dpi(image, fg_mask)
-        if est_dpi != self.default_dpi:
-            return CalibrationResult(
-                mm_per_px=25.4 / est_dpi, source=ScaleSource.ESTIMATED_RENDER_DPI,
-                confidence=0.4,
-                message=f"Estimated render DPI: {est_dpi:.0f}")
+        if evidence is None:
+            # Priority 4: Render DPI estimation from edge density
+            est_dpi = estimate_render_dpi(image, fg_mask)
+            if est_dpi != self.default_dpi:
+                evidence = CalibrationResult(
+                    mm_per_px=25.4 / est_dpi, source=ScaleSource.ESTIMATED_RENDER_DPI,
+                    confidence=0.4,
+                    message=f"Estimated render DPI: {est_dpi:.0f}")
+            else:
+                # Priority 5: Assumed DPI (last resort)
+                mpp = 25.4 / self.default_dpi
+                msg = f"Assumed {self.default_dpi:.0f} DPI — supply --mm/--px for accuracy"
+                logger.warning(f"Scale fallback: {msg} (mm/px={mpp:.4f})")
+                evidence = CalibrationResult(
+                    mm_per_px=mpp, source=ScaleSource.ASSUMED_DPI,
+                    confidence=0.2, message=msg)
 
-        # Priority 6: Assumed DPI (last resort)
-        mpp = 25.4 / self.default_dpi
-        msg = f"Assumed {self.default_dpi:.0f} DPI — supply --mm/--px for accuracy"
-        logger.warning(f"Scale fallback: {msg} (mm/px={mpp:.4f})")
-        return CalibrationResult(
-            mm_per_px=mpp, source=ScaleSource.ASSUMED_DPI,
-            confidence=0.2, message=msg)
+        hypothesis = spec_hyp or (feat_hyp if evidence.source not in (
+            ScaleSource.REFERENCE_OBJECT, ScaleSource.EXIF_DPI) else None)
+        if hypothesis is not None:
+            factor = hypothesis.mm_per_px / evidence.mm_per_px
+            guard = "G11_spec_scale" if hypothesis is spec_hyp else "C2_feature_scale"
+            what = "instrument spec" if hypothesis is spec_hyp else "family feature size"
+            evidence.working = hypothesis
+            evidence.findings.append(GuardFinding(
+                guard=guard,
+                verdict="PASS" if abs(factor - 1.0) < 5e-4 else "WARN",
+                message=(f"{what} suggests x{factor:.4f} relative to the applied scale "
+                         f"({evidence.source.value}); not applied"),
+                measured={"applied_mm_per_px": evidence.mm_per_px,
+                          "applied_source": evidence.source.value,
+                          "hypothesis_mm_per_px": hypothesis.mm_per_px,
+                          "body_height_px": body_height_px},
+                suggested_transformation=_suggest_scale(
+                    factor, reference=hypothesis.message,
+                    reason=f"{what} scale hypothesis; not document or measurement evidence"),
+            ))
+        return evidence
 
 
 # =============================================================================
@@ -2094,6 +2297,19 @@ _FEATURE_SIZE_TABLE: List[Tuple[str, float, float, List[str]]] = [
 ]
 
 
+# Which contour feature types a table row may be measured against (K5): a row is
+# a size for one kind of feature, so a soundhole never yields a bridge-length or
+# pickup hypothesis. Values in _FEATURE_SIZE_TABLE are unchanged.
+_FEATURE_ROW_TYPES: Dict[str, Tuple[str, ...]] = {
+    "single_coil_pickup_w": ("pickup_route",),
+    "humbucker_pickup_w": ("pickup_route",),
+    "dreadnought_soundhole": ("soundhole", "rosette"),
+    "auditorium_soundhole": ("soundhole", "rosette"),
+    "archtop_f_hole_length": ("f_hole",),
+    "acoustic_bridge_length": ("bridge_route",),
+}
+
+
 @dataclass
 class FeatureScaleHypothesis:
     feature_name: str
@@ -2106,8 +2322,9 @@ class FeatureScaleHypothesis:
 
 class FeatureScaleCalibrator:
     """
-    Calibrates scale from known instrument feature sizes, gated by
-    instrument family. Priority 4.5 in the calibration chain.
+    Scale HYPOTHESIS from family-typical feature sizes, gated by instrument
+    family. Since INV-037 R5 its result is never applied: ScaleCalibrator
+    reports it as a C2 finding with a suggested scale transformation.
     """
 
     def __init__(self, min_feature_px: int = 50, max_hypotheses: int = 5):
@@ -2173,6 +2390,8 @@ class FeatureScaleCalibrator:
 
             for feat_name, feat_mm, tol, families in _FEATURE_SIZE_TABLE:
                 if family_str not in families:
+                    continue
+                if ft_val not in _FEATURE_ROW_TYPES.get(feat_name, ()):
                     continue
 
                 if ft_val in ("pickup_route", "bridge_route"):
@@ -3704,8 +3923,8 @@ def emit_calibration_guidance(
 
     if not spec_name:
         msgs.append(
-            f"   Improve calibration: add  --spec <name>  "
-            f"to enable body-height calibration.")
+            f"   Add  --spec <name>  to get a suggested body-height scale "
+            f"(applied only as an explicit transformation).")
         msgs.append(
             f"   Available specs: {', '.join(available_specs)}")
     elif spec_name and (not body_h_px or body_h_px <= 0):
@@ -3728,6 +3947,85 @@ def emit_calibration_guidance(
     for msg in msgs:
         result.warnings.append(msg)
         logger.warning(msg)
+
+
+def body_height_cap_finding(
+    body_fc: Optional[FeatureContour],
+    spec_name: Optional[str],
+    mm_per_px: float,
+) -> Optional[GuardFinding]:
+    """VALIDATOR (G12): is the body taller than 1.2 x the spec body length?
+
+    Reports only; never trims. The former silent trim is carried as a suggested
+    ``trim_body_bottom`` transformation. Returns None when it cannot evaluate.
+    """
+    if body_fc is None or not spec_name or mm_per_px <= 0:
+        return None
+    spec = get_ai_spec(spec_name)
+    if not spec or "body" not in spec:
+        return None
+    expected_h_mm = spec["body"][0]  # body tuple is (length, width)
+    max_h_px = (expected_h_mm * 1.2) / mm_per_px  # 20% tolerance
+    bh = body_fc.bbox_px[3]
+    measured = {"body_height_px": float(bh), "body_height_mm": float(bh * mm_per_px),
+                "cap_px": float(max_h_px), "cap_mm": float(expected_h_mm * 1.2),
+                "mm_per_px": float(mm_per_px)}
+    if bh <= max_h_px:
+        return GuardFinding(guard="G12_body_height_cap", verdict="PASS",
+                            message="body height within 1.2 x spec body length", measured=measured)
+    return GuardFinding(
+        guard="G12_body_height_cap", verdict="WARN",
+        message=(f"body height {bh:.0f}px exceeds cap {max_h_px:.0f}px (likely guitar stand); "
+                 f"not trimmed"),
+        measured=measured,
+        suggested_transformation={
+            "operation": "trim_body_bottom", "max_height_px": float(max_h_px),
+            "reference": f"spec '{spec_name}' body length {expected_h_mm} mm x 1.2",
+            "reason": "remove points below the cap (likely guitar stand merged with body)",
+        })
+
+
+def apply_trim_transformation(
+    body_fc: FeatureContour,
+    request: TransformationRequest,
+) -> Tuple[Optional[FeatureContour], Dict[str, Any]]:
+    """TRANSFORMER: body outline -> declared bottom trim -> NEW contour + record.
+
+    The input contour is not modified. Returns (None, record) when the trim would
+    leave fewer than 3 points (nothing is applied).
+    """
+    if request.operation != "trim_body_bottom":
+        raise ValueError("apply_trim_transformation requires operation 'trim_body_bottom'")
+    bx, by, bw, bh = body_fc.bbox_px
+    max_h_px = float(request.max_height_px)  # type: ignore[arg-type]
+    new_bottom_y = by + min(bh, max_h_px)
+    pts = np.asarray(body_fc.points_px)
+    flat = pts.reshape(-1, 2)
+    kept = flat[flat[:, 1] <= new_bottom_y]
+    record: Dict[str, Any] = {
+        "operation": "trim_body_bottom",
+        "parameters": {"max_height_px": max_h_px, "cut_y_px": float(new_bottom_y)},
+        "provenance": request.provenance(),
+        "input": {"units": "px", "sha256": _geometry_sha256({"BODY_OUTLINE": [flat]}),
+                  "geometry": _geometry_copy({"BODY_OUTLINE": [flat]})},
+    }
+    if len(kept) < 3:
+        record["output"] = None
+        record["applied"] = False
+        return None, record
+    new_pts = kept[:, np.newaxis, :] if pts.ndim == 3 else kept
+    xs, ys = kept[:, 0], kept[:, 1]
+    new_fc = FeatureContour(
+        points_px=np.array(new_pts, copy=True),
+        feature_type=body_fc.feature_type,
+        confidence=body_fc.confidence,
+        area_px=body_fc.area_px,
+        bbox_px=(int(xs.min()), int(ys.min()), int(xs.max() - xs.min()), int(ys.max() - ys.min())),
+        hash_id=body_fc.hash_id,
+    )
+    record["output"] = {"units": "px", "sha256": _geometry_sha256({"BODY_OUTLINE": [kept]})}
+    record["applied"] = True
+    return new_fc, record
 
 
 def rotate_contours_back(contours: Dict[str, List[np.ndarray]],
@@ -3831,6 +4129,7 @@ class PhotoVectorizerV2:
                 enable_body_isolation_coach: Optional[bool] = None,
                 source_type: str = "auto",
                 gap_closing_level: str = "normal",
+                transformation: Optional[Union[TransformationRequest, Dict[str, Any]]] = None,
                 ) -> Union[PhotoExtractionResult, List[PhotoExtractionResult]]:
         """
         Extract instrument outline from image.
@@ -3843,7 +4142,15 @@ class PhotoVectorizerV2:
             "photo" - force traditional 12-stage photo pipeline
             "blueprint" - PDF blueprint with light gray lines (uses light_line_body_extractor)
             "silhouette" - photo with dark background (uses flood-fill extraction)
+        transformation : TransformationRequest or dict, optional
+            A declared transformation (INV-037 R5). Validators never change
+            geometry; a suggested (or user-given) scale or trim is applied only
+            when declared here, and the result carries its record.
         """
+        if isinstance(transformation, dict):
+            transformation = TransformationRequest.from_dict(transformation)
+        elif transformation is not None:
+            transformation.validate()
 
         start_time = time.time()
         source = Path(source_path)
@@ -3861,6 +4168,11 @@ class PhotoVectorizerV2:
                 logger.info("AI path: auto-detected AI-generated image")
         # source_type == "photo" → use_ai_path stays False
 
+        if transformation is not None and transformation.operation != "scale" and (
+                use_ai_path or source_type in ("blueprint", "silhouette")):
+            raise ValueError(
+                f"transformation '{transformation.operation}' is only supported on the photo path")
+
         if use_ai_path:
             return self._extract_ai_path(
                 source=source,
@@ -3869,6 +4181,7 @@ class PhotoVectorizerV2:
                 export_dxf=export_dxf,
                 export_svg=export_svg,
                 debug_images=debug_images,
+                transformation=transformation,
             )
 
         # ── Blueprint Path (light line extraction for PDF blueprints) ───────
@@ -3881,10 +4194,13 @@ class PhotoVectorizerV2:
                 export_svg=export_svg,
                 debug_images=debug_images,
                 gap_closing_level=gap_closing_level,
+                transformation=transformation,
             )
 
         # ── Silhouette Path (flood-fill for photos with dark backgrounds) ───
         if source_type == "silhouette":
+            if transformation is not None:
+                raise ValueError("declared transformations are not supported on the silhouette path")
             return self._extract_silhouette_path(
                 source=source,
                 out_dir=out_dir,
@@ -3949,7 +4265,8 @@ class PhotoVectorizerV2:
                     known_unit=known_unit,
                     correct_perspective=correct_perspective,
                     export_dxf=export_dxf, export_svg=export_svg,
-                    export_json=export_json, debug_images=debug_images)
+                    export_json=export_json, debug_images=debug_images,
+                    transformation=transformation)
                 if isinstance(r, list):
                     all_results.extend(r)
                 else:
@@ -4068,8 +4385,13 @@ class PhotoVectorizerV2:
             fg_mask=alpha_mask, body_height_px=body_h_px,
             family_classification=instrument_family,
             edge_image=edges)
+        # R5: spec / feature-size scales are hypotheses (findings). They keep
+        # driving extraction internals exactly as before (working_cal) but are
+        # never applied to output geometry (calibration).
+        working_cal = getattr(calibration, "working", None) or calibration
         mpp = calibration.mm_per_px
         logger.info(f"Scale: {calibration.message} (mpp={mpp:.4f})")
+        result.findings.extend(getattr(calibration, "findings", None) or [])
 
         emit_calibration_guidance(calibration, spec_name, body_h_px, result)
 
@@ -4081,7 +4403,7 @@ class PhotoVectorizerV2:
             body_result=body_isolation_result,
             family=family,
             spec_name=spec_name,
-            calibration=calibration,
+            calibration=working_cal,
         )
         result.body_model = body_model
 
@@ -4092,7 +4414,7 @@ class PhotoVectorizerV2:
             alpha_mask=alpha_mask,
             body_region=body_region,
             body_model=body_model,
-            calibration=calibration,
+            calibration=working_cal,
             family=family,
             image_shape=(img_h, img_w),
             image=image if debug_images else None,
@@ -4116,7 +4438,7 @@ class PhotoVectorizerV2:
                     contour_inputs={
                         "edges": edges,
                         "alpha_mask": alpha_mask,
-                        "calibration": calibration,
+                        "calibration": working_cal,
                         "family": family,
                         "image_shape": (img_h, img_w),
                         "params": stage_params,
@@ -4160,46 +4482,23 @@ class PhotoVectorizerV2:
         result.calibration = calibration
         mpp = calibration.mm_per_px
 
-        # ── Stage 8.5: Body height cap (trim guitar stand merged with body) ──
-        # If body height exceeds spec height × 1.2, trim from bottom
-        if body_fc and spec_name and mpp > 0:
-            spec = get_ai_spec(spec_name)
-            if spec and "body" in spec:
-                expected_h_mm = spec["body"][0]  # body tuple is (length, width)
-                max_h_px = (expected_h_mm * 1.2) / mpp  # 20% tolerance
-                bx, by, bw, bh = body_fc.bbox_px
-                if bh > max_h_px:
-                    # Body too tall — likely includes guitar stand
-                    trim_amount_px = bh - max_h_px
-                    new_bottom_y = by + bh - trim_amount_px
-                    logger.info(f"Body height cap: {bh:.0f}px > {max_h_px:.0f}px max, "
-                                f"trimming {trim_amount_px:.0f}px from bottom")
-                    # Trim points below new_bottom_y
-                    if body_fc.points_px is not None and len(body_fc.points_px) > 0:
-                        # Handle OpenCV contour format (Nx1x2) vs simple (Nx2)
-                        pts = body_fc.points_px
-                        if pts.ndim == 3:
-                            pts = pts.squeeze(axis=1)  # (N,1,2) -> (N,2)
-                        # In image coords, Y increases downward
-                        mask = pts[:, 1] <= new_bottom_y
-                        trimmed_points = pts[mask]
-                        if len(trimmed_points) >= 3:
-                            # Recalculate bbox BEFORE restoring shape (trimmed_points is Nx2 here)
-                            xs = trimmed_points[:, 0]
-                            ys = trimmed_points[:, 1]
-                            body_fc.bbox_px = (
-                                int(xs.min()), int(ys.min()),
-                                int(xs.max() - xs.min()), int(ys.max() - ys.min())
-                            )
-                            # Restore to original shape if needed
-                            if body_fc.points_px.ndim == 3:
-                                trimmed_points = trimmed_points[:, np.newaxis, :]
-                            body_fc.points_px = trimmed_points
-                            result.warnings.append(
-                                f"Body height capped: trimmed {trim_amount_px:.0f}px "
-                                f"(likely guitar stand)")
-                        else:
-                            logger.warning("Height cap would leave <3 points, skipping")
+        # ── Stage 8.5: Body height cap — VALIDATOR (G12), reports, never trims ──
+        cap_finding = body_height_cap_finding(body_fc, spec_name, working_cal.mm_per_px)
+        if cap_finding is not None:
+            result.findings.append(cap_finding)
+        if transformation is not None and transformation.operation == "trim_body_bottom":
+            if body_fc is None:
+                raise ValueError("trim_body_bottom requested but no body contour was found")
+            trimmed_fc, record = apply_trim_transformation(body_fc, transformation)
+            result.transformation = record
+            if trimmed_fc is not None:
+                feature_contours = [trimmed_fc if fc is body_fc else fc for fc in feature_contours]
+                body_fc = trimmed_fc
+                result.warnings.append(
+                    f"Declared transformation applied: body trimmed to "
+                    f"{transformation.max_height_px:.0f}px ({transformation.factor_source})")
+            else:
+                result.warnings.append("Declared trim would leave <3 points; not applied")
 
         # ── Stage 9: Convert to mm coordinates ──────────────────────────────
         # Center on body
@@ -4261,6 +4560,26 @@ class PhotoVectorizerV2:
         if orient.total_rotation != 0:
             export_contours = rotate_contours_back(export_contours, orient)
 
+        # ── Declared scale transformation (R5): the only way scale changes ──
+        if transformation is not None and transformation.operation == "scale":
+            factor = float(transformation.factor)  # type: ignore[arg-type]
+            export_contours, record = apply_scale_transformation(
+                export_contours, transformation, units_in="mm")
+            record["applied_scale_before"] = {"mm_per_px": mpp, "source": calibration.source.value}
+            result.transformation = record
+            for fcs in features_by_type.values():
+                for fc in fcs:
+                    if fc.points_mm is not None:
+                        fc.points_mm = fc.points_mm * factor
+            h_mm, w_mm = result.body_dimensions_mm
+            result.body_dimensions_mm = (h_mm * factor, w_mm * factor)
+            result.body_dimensions_inch = (h_mm * factor / 25.4, w_mm * factor / 25.4)
+            result.calibration = CalibrationResult(
+                mm_per_px=mpp * factor, source=ScaleSource.TRANSFORMATION,
+                confidence=calibration.confidence,
+                message=f"Declared scale x{factor:.4f} over {calibration.source.value}",
+                findings=list(getattr(calibration, "findings", None) or []))
+
         # ── Determine SVG/DXF viewbox from contours ─────────────────────────
         all_pts = []
         for pts_list in export_contours.values():
@@ -4298,7 +4617,7 @@ class PhotoVectorizerV2:
 
             if export_json:
                 json_path = str(out_dir / f"{source.stem}_photo_v2.json")
-                if write_features_json(features_by_type, json_path, calibration):
+                if write_features_json(features_by_type, json_path, result.calibration):
                     result.output_json = json_path
 
         result.debug_images = debug_paths
@@ -4613,19 +4932,21 @@ class PhotoVectorizerV2:
         export_dxf: bool,
         export_svg: bool,
         debug_images: bool,
+        transformation: Optional[TransformationRequest] = None,
     ) -> PhotoExtractionResult:
         """
         AI-image extraction path: simpler 4-stage pipeline.
 
         Stage 1: Otsu threshold
         Stage 2: Largest contour extraction
-        Stage 3: Scale to spec (user provides truth)
+        Stage 3: Validate against spec (G13) -- reports a suggested scale
         Stage 4: Export
 
         The key insight: AI images give us SHAPE, user gives us TRUTH (dimensions).
 
-        If no spec_name is provided, extraction proceeds with unscaled pixel
-        coordinates. The recommendation layer handles the uncertainty.
+        Output is unscaled pixel coordinates unless a scale transformation is
+        declared (INV-037 R5): the spec's fit-within scale is a finding with a
+        suggested transformation, never applied silently.
         """
         start_time = time.time()
         result = PhotoExtractionResult(source_path=str(source))
@@ -4692,41 +5013,63 @@ class PhotoVectorizerV2:
                 result.warnings.extend(validation.warnings)
                 # Continue anyway — let user see what we found
 
-        # Scale to spec dimensions OR use unscaled pixel coordinates
+        # Output stays in unscaled pixel coordinates; the spec only suggests (G13)
+        export_contour = shape.contour  # Raw pixel contour
+        result.body_dimensions_mm = (0.0, 0.0)  # No dimensions without a declared scale
+        result.calibration = CalibrationResult(
+            mm_per_px=1.0,  # 1:1 pixel
+            source=ScaleSource.NONE,
+            confidence=0.0,
+        )
         if spec is not None:
-            # Scaled path: use spec dimensions
-            target_height = spec["body"][0]
-            target_width = spec["body"][1]
-            export_contour, scale_warnings = shape.scale_to(target_height, target_width)
-            result.warnings.extend(scale_warnings)
-            result.body_dimensions_mm = (target_height, target_width)
-
-            # Create calibration result (synthetic — based on scaling)
-            scale_factor = target_height / shape.height_px
-            result.calibration = CalibrationResult(
-                mm_per_px=scale_factor,
-                source=ScaleSource.INSTRUMENT_SPEC,
-                confidence=validation.overall_confidence if validation else 0.5,
-            )
-            log_dims = f"{target_height:.1f} x {target_width:.1f} mm"
+            target_height, target_width = spec["body"][0], spec["body"][1]
+            factor, fit_warnings = shape.suggest_scale_to(target_height, target_width)
+            result.findings.append(GuardFinding(
+                guard="G13_ai_spec_scale",
+                verdict="WARN",
+                message=(f"spec '{spec_name}' suggests x{factor:.4f} mm/px (fit within "
+                         f"{target_height} x {target_width} mm); not applied"),
+                measured={"height_px": shape.height_px, "width_px": shape.width_px,
+                          "aspect_error_pct": validation.aspect_error_pct if validation else None,
+                          "aspect_validation_passed": validation.passed if validation else None,
+                          "fit_notes": fit_warnings},
+                suggested_transformation=_suggest_scale(
+                    factor,
+                    reference=f"spec '{spec_name}' body {target_height} x {target_width} mm "
+                              f"(body_dimension_reference.json)",
+                    reason="fit the extracted shape within the spec body length x width"),
+            ))
+            result.warnings.append(
+                f"Unscaled AI extraction — spec '{spec_name}' suggests x{factor:.4f} mm/px; "
+                f"apply it as an explicit transformation")
+            log_dims = f"{shape.height_px} x {shape.width_px} px (unscaled, suggestion x{factor:.4f})"
         else:
-            # Unscaled path: use pixel coordinates as-is
-            export_contour = shape.contour  # Raw pixel contour
-            result.body_dimensions_mm = (0.0, 0.0)  # No dimensions without spec
-            result.calibration = CalibrationResult(
-                mm_per_px=1.0,  # 1:1 pixel
-                source=ScaleSource.NONE,  # No scaling without spec
-                confidence=0.0,
-            )
             result.warnings.append(
                 "Unscaled AI extraction — dimensions unavailable without spec calibration"
             )
             log_dims = f"{shape.height_px} x {shape.width_px} px (unscaled)"
 
+        if transformation is not None and transformation.operation == "scale":
+            contours, record = apply_scale_transformation(
+                {"BODY_OUTLINE": [export_contour]}, transformation, units_in="px")
+            result.transformation = record
+            export_contour = contours["BODY_OUTLINE"][0]
+            factor = float(transformation.factor)  # type: ignore[arg-type]
+            result.body_dimensions_mm = (
+                float(export_contour[:, 1].max() - export_contour[:, 1].min()),
+                float(export_contour[:, 0].max() - export_contour[:, 0].min()))
+            result.body_dimensions_inch = (
+                result.body_dimensions_mm[0] / 25.4, result.body_dimensions_mm[1] / 25.4)
+            result.calibration = CalibrationResult(
+                mm_per_px=factor, source=ScaleSource.TRANSFORMATION,
+                confidence=validation.overall_confidence if validation else 0.5,
+                message=f"Declared scale x{factor:.4f} mm/px ({transformation.factor_source})")
+            log_dims = f"{result.body_dimensions_mm[0]:.1f} x {result.body_dimensions_mm[1]:.1f} mm (declared)"
+
         # Build feature contour
         body_contour = FeatureContour(
             points_px=shape.contour,
-            points_mm=export_contour if spec else shape.contour,
+            points_mm=export_contour,
             feature_type=FeatureType.BODY_OUTLINE,
             confidence=shape.confidence,
             area_px=shape.area_px,
@@ -4768,6 +5111,7 @@ class PhotoVectorizerV2:
         export_svg: bool,
         debug_images: bool,
         gap_closing_level: str = "normal",
+        transformation: Optional[TransformationRequest] = None,
     ) -> PhotoExtractionResult:
         """
         Blueprint extraction path: for PDF blueprints with light gray lines.
@@ -4799,18 +5143,27 @@ class PhotoVectorizerV2:
 
         config = create_acoustic_body_config(gap_closing_level=gap_closing_level)
 
-        # Handle PDF vs image
-        page_height_mm = 1189.0  # A0 default
+        # C7 (INV-037 R5): output scale comes from document evidence (the PDF's
+        # own page size) or an explicit reference. The ISO 216 A0 sheet
+        # (841 x 1189 mm) is only a hypothesis: it sizes the extractor's body
+        # band as before, is reported as a suggested transformation, and is
+        # never applied to output geometry.
+        a0_page_mm = (841.0, 1189.0)
+        doc_page_mm: Optional[Tuple[float, float]] = None
         if source.suffix.lower() == '.pdf':
+            doc_page_mm = _pdf_page_size_mm(source)
+            page_mm = doc_page_mm or a0_page_mm
             extraction = extract_body_from_pdf(
                 source,
                 page_number=0,
-                page_size_mm=(841.0, page_height_mm),
+                page_size_mm=page_mm,
                 config=config,
                 save_debug=debug_images,
             )
             # Compute image_height from mm_per_px after extraction
-            image_height = int(page_height_mm / extraction.body.mm_per_px) if extraction.success else 0
+            image_height = int(page_mm[1] / extraction.body.mm_per_px) if extraction.success else 0
+            basis = (f"PDF page size {page_mm[0]:.1f} x {page_mm[1]:.1f} mm (document evidence)"
+                     if doc_page_mm else "A0 sheet hypothesis (PDF page size unreadable)")
         else:
             # Load as image
             image = cv2.imread(str(source))
@@ -4819,42 +5172,95 @@ class PhotoVectorizerV2:
                 return result
             h, w = image.shape[:2]
             image_height = h
-            # Assume A0 proportion for scale
-            mm_per_px = page_height_mm / h
             extraction = extract_body_from_image(
-                image, mm_per_px, config=config, save_debug=debug_images
+                image, a0_page_mm[1] / h, config=config, save_debug=debug_images
             )
+            basis = "A0 sheet hypothesis (raster has no document scale)"
 
+        band = dict(getattr(extraction, "band_mm", {}) or {})
+        rejected = list(getattr(extraction, "band_rejections", []) or [])
         if not extraction.success:
+            if rejected:
+                largest = rejected[0]
+                result.findings.append(GuardFinding(
+                    guard="G19_body_size_band", verdict="BLOCK",
+                    message=(f"no contour passed the body size gate; largest candidate measured "
+                             f"{largest['width_mm']:.1f} x {largest['height_mm']:.1f} mm "
+                             f"(rejected by {largest['rejected_by']}) under {basis}"),
+                    measured={"scale_basis": basis, "band_mm": band, "rejected": rejected[:5]},
+                ))
             result.warnings.append(f"Blueprint extraction failed: {extraction.error_message}")
             return result
 
         body = extraction.body
+        working_mpp = body.mm_per_px
+        body_w_px = body.width_mm / working_mpp
+        body_h_px = body.height_mm / working_mpp
+        result.findings.append(GuardFinding(
+            guard="G19_body_size_band", verdict="PASS",
+            message=f"body {body.width_mm:.1f} x {body.height_mm:.1f} mm inside the size band under {basis}",
+            measured={"scale_basis": basis, "band_mm": band,
+                      "body_px": [body_w_px, body_h_px], "largest_rejected": rejected[:3]},
+        ))
 
-        # Scale to known dimension if provided
-        target_width = known_dimension_mm if known_dimension_mm else body.width_mm
-        target_height = body.height_mm * (target_width / body.width_mm)
+        contour_px = body.points.astype(float)
+        applied_mpp: Optional[float]
+        if known_dimension_mm:
+            # Explicit reference: the user's known body width
+            applied_mpp = known_dimension_mm / body_w_px
+            source_kind = ScaleSource.USER_DIMENSION
+            cx, cy = contour_px.mean(axis=0)
+            contour_out = (contour_px - [cx, cy]) * applied_mpp
+        elif doc_page_mm:
+            applied_mpp = working_mpp
+            source_kind = ScaleSource.DOCUMENT_PAGE
+            contour_out = contour_px * applied_mpp
+        else:
+            applied_mpp = None
+            source_kind = ScaleSource.UNKNOWN
+            contour_out = contour_px
+            result.findings.append(GuardFinding(
+                guard="C7_sheet_scale", verdict="BLOCK",
+                message=("scale UNKNOWN: the raster carries no document scale; output is in pixels "
+                         "and DXF export needs a known width or a declared transformation"),
+                measured={"image_height_px": image_height, "scale_basis": basis},
+                suggested_transformation=_suggest_scale(
+                    working_mpp,
+                    reference=f"ISO 216 A0 sheet height 1189 mm / image height {image_height}px",
+                    reason="hypothesis: the image is a full A0 sheet drawn at 1:1"),
+            ))
 
-        # Build calibration result
+        dxf_mpp = applied_mpp
+        if transformation is not None:  # 'scale' only (checked in extract)
+            factor = float(transformation.factor)  # type: ignore[arg-type]
+            out, record = apply_scale_transformation(
+                {"BODY_OUTLINE": [contour_out]}, transformation,
+                units_in="mm" if applied_mpp else "px")
+            contour_out = out["BODY_OUTLINE"][0]
+            dxf_mpp = (applied_mpp or 1.0) * factor
+            record["applied_scale_before"] = {"mm_per_px": applied_mpp, "source": source_kind.value}
+            record["parameters"]["dxf_mm_per_px"] = dxf_mpp
+            result.transformation = record
+            source_kind = ScaleSource.TRANSFORMATION
+
         calibration = CalibrationResult(
-            mm_per_px=body.mm_per_px,
-            source=ScaleSource.USER_DIMENSION if known_dimension_mm else ScaleSource.ESTIMATED_RENDER_DPI,
-            confidence=0.85,
+            mm_per_px=dxf_mpp if dxf_mpp else 1.0,
+            source=source_kind,
+            confidence=0.85 if dxf_mpp else 0.0,
+            message=basis,
         )
         result.calibration = calibration
-        result.body_dimensions_mm = (target_height, target_width)
-
-        # Build feature contour
-        contour_mm = body.to_mm_coordinates()
-        if known_dimension_mm:
-            # Rescale to target
-            scale = target_width / body.width_mm
-            cx, cy = contour_mm.mean(axis=0)
-            contour_mm = (contour_mm - [cx, cy]) * scale
+        if dxf_mpp:
+            target_height, target_width = body_h_px * dxf_mpp, body_w_px * dxf_mpp
+            result.body_dimensions_mm = (target_height, target_width)
+            result.body_dimensions_inch = (target_height / 25.4, target_width / 25.4)
+        else:
+            target_height = target_width = 0.0
+            result.body_dimensions_mm = (0.0, 0.0)
 
         body_contour = FeatureContour(
             points_px=body.points,
-            points_mm=contour_mm,
+            points_mm=contour_out if dxf_mpp else None,
             feature_type=FeatureType.BODY_OUTLINE,
             confidence=0.85,
             area_px=body.area_px,
@@ -4862,17 +5268,21 @@ class PhotoVectorizerV2:
         result.feature_contours = [body_contour]
 
         # Export with grid reclassification (Sprint 5)
-        if export_dxf:
+        if export_dxf and dxf_mpp is None:
+            result.export_blocked = True
+            result.export_block_reason = (
+                "DXF export blocked: scale UNKNOWN (supply known_width_mm or a declared transformation)")
+        elif export_dxf:
             # Convert all_candidates to OpenCV contour format
             contours = [
                 bc.points.reshape(-1, 1, 2).astype(np.int32)
                 for bc in extraction.all_candidates
             ]
 
-            # Classify and assign layers
+            # Classify and assign layers (extraction-internal sizing: working scale)
             layers = classify_and_assign_layers(
                 contours,
-                mm_per_px=body.mm_per_px,
+                mm_per_px=working_mpp,
                 min_area_px=2000,
             )
 
@@ -4881,7 +5291,7 @@ class PhotoVectorizerV2:
             line_counts = export_layered_lines_dxf(
                 layers,
                 dxf_path,
-                mm_per_px=body.mm_per_px,
+                mm_per_px=dxf_mpp,
                 image_height=image_height,
             )
             result.output_dxf = str(dxf_path)
@@ -4890,7 +5300,7 @@ class PhotoVectorizerV2:
 
         if export_svg:
             svg_path = out_dir / f"{source.stem}_blueprint.svg"
-            _write_ai_svg(contour_mm, str(svg_path))
+            _write_ai_svg(contour_out, str(svg_path))
             result.output_svg = str(svg_path)
             logger.info(f"Blueprint SVG written: {svg_path}")
 
@@ -4904,7 +5314,7 @@ class PhotoVectorizerV2:
         result.processing_time_ms = (time.time() - start_time) * 1000
         logger.info(
             f"Blueprint path done in {result.processing_time_ms:.0f}ms: "
-            f"{target_height:.1f} x {target_width:.1f} mm"
+            f"{target_height:.1f} x {target_width:.1f} mm ({calibration.source.value})"
         )
 
         return result

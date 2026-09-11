@@ -83,6 +83,37 @@
         @check-phase3="checkPhase3Availability"
       />
 
+      <!-- Blueprint mode: validator findings (validators report; scale changes only on request) -->
+      <div
+        v-if="vectorizerFindings.length"
+        class="vectorizer-findings"
+      >
+        <h4>Validation findings</h4>
+        <p>Scale source: {{ vectorizerScaleSource || 'unknown' }}</p>
+        <ul>
+          <li
+            v-for="(f, i) in vectorizerFindings"
+            :key="`${f.guard}-${i}`"
+            :class="`finding-${f.verdict.toLowerCase()}`"
+          >
+            <strong>{{ f.verdict }}</strong> {{ f.guard }}: {{ f.message }}
+            <button
+              v-if="f.suggested_transformation"
+              :disabled="isVectorizing"
+              @click="applySuggestedTransformation(f)"
+            >
+              {{ f.suggested_transformation.operation === 'scale'
+                ? `Apply suggested scale x${(f.suggested_transformation.factor ?? 1).toFixed(4)}`
+                : 'Apply suggested trim' }}
+            </button>
+          </li>
+        </ul>
+        <p v-if="vectorizerTransformation">
+          Applied transformation: {{ vectorizerTransformation.operation }}
+          (recorded with input, factor and provenance)
+        </p>
+      </div>
+
       <!-- Phase 3: CAM Integration -->
       <Phase3CamPanel
         v-if="vectorizedGeometry"
@@ -246,6 +277,10 @@ const {
   usePhase3Vectorization,
   phase3Available,
   checkPhase3Availability,
+  vectorizerFindings,
+  vectorizerScaleSource,
+  vectorizerTransformation,
+  applySuggestedTransformation,
   // Phase 3 CAM
   isSendingToCAM,
   rmosResult,
@@ -625,6 +660,29 @@ function downloadV2Dxf() {
 
 .btn-close:hover {
   opacity: 0.7;
+}
+
+/* Validation findings (blueprint mode) */
+.vectorizer-findings {
+  padding: 1rem;
+  border: 1px solid #d1d5db;
+  border-radius: 0.5rem;
+}
+
+.vectorizer-findings li {
+  margin: 0.25rem 0;
+}
+
+.vectorizer-findings button {
+  margin-left: 0.5rem;
+}
+
+.finding-warn strong {
+  color: #b45309;
+}
+
+.finding-block strong {
+  color: #991b1b;
 }
 
 /* Tab Bar */

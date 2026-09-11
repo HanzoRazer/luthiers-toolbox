@@ -164,7 +164,8 @@ def validate_flying_v_gcode(req: ValidateRequest) -> ValidateResponse:
     Validate Flying V G-code depths against spec.
 
     When use_preflight is True, runs the shared preflight (same stack as
-    scripts/utils/gcode_verify.py) before depth validation (FV-GAP-10).
+    scripts/utils/gcode_verify.py) before depth validation (FV-GAP-10), and the
+    top-level ``ok`` is true only when both preflight and depth checks pass.
     """
     from app.cam.flying_v import (
         load_flying_v_spec,
@@ -229,8 +230,12 @@ def validate_flying_v_gcode(req: ValidateRequest) -> ValidateResponse:
     else:
         result = validate_neck_pocket_depth(req.gcode, spec=spec, tolerance_mm=req.tolerance_mm)
 
+    # Top-level ok = preflight ok AND depth ok (INV-037 R5). A requested preflight
+    # that did not run (unavailable) is not a pass.
+    preflight_passed = (preflight_ok is True) if req.use_preflight else True
+
     return ValidateResponse(
-        ok=result.ok,
+        ok=bool(result.ok and preflight_passed),
         operation=result.operation,
         expected_depth_mm=result.expected_depth_mm,
         actual_depths=result.actual_depths,

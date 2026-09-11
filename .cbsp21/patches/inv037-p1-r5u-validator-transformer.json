@@ -1,0 +1,164 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "INV037_P1_R5U_VALIDATOR_TRANSFORMER",
+  "title": "fix(photo-vectorizer,cam): validators report, transformers transform (INV-037 P1-R5-U)",
+  "intent": "Owner ruling S2-G (2026-09-11): a validator reports PASS/WARN/BLOCK; a transformer transforms; no validation or safety operation may silently alter geometry. In the unlocked photo vectorizer every silent rescale or trim (G11 ScaleCalibrator spec branch, C2 FeatureScaleCalibrator, G12 body-height trim, G13 ShapeValidator/scale_to, C7 A0 sheet assumption) becomes a finding carrying a suggested transformation; the G19 size band reports a BLOCK with the measured size instead of a silent drop; a declared transformation (request parameter `transformation` on POST /api/vectorizer/extract) is the only way scale or trim is applied, and it returns a new artifact with a record (input copy, factor + reference/reason, output digest, provenance). Flying V: control-cavity depth >= stock thickness is a BLOCK, and /validate ok = preflight ok AND depth ok. Absorbs XFER-037-08 (RC-23 consumption half, unlocked part), K4 (photo route), K5, K7, XFER-037-06 (the /validate aggregate). No threshold, target, band or calibration value is changed.",
+  "change_type": "fix",
+  "behavior_change": "User-visible: (1) photo, AI and blueprint-mode outputs of POST /api/vectorizer/extract are no longer silently rescaled or trimmed. With spec_name the applied scale stays evidence-based (reference object, EXIF DPI, render-DPI estimate, assumed DPI) and the response carries a WARN finding with the suggested factor; the AI path returns unscaled pixel geometry plus the suggestion. (2) Raster blueprints report metrics.scale_source 'unknown', body dimensions 0, a C7 BLOCK finding suggesting the A0 hypothesis, and no DXF until a known width or a declared transformation is supplied; PDFs sent with media_type application/pdf are scaled from their own page size (scale_source 'document_page'). (3) A blueprint body rejected by the size band is a G19 BLOCK finding with the measured size. (4) New response fields findings, validation_passed and transformation; new request field transformation; applying a transformation sets scale_source 'declared_transformation'. (5) Flying V: a 35 mm control cavity on stock <= 35 mm now fails (ok=false, BLOCK); /validate returns ok=false whenever a requested preflight fails or cannot run. (6) Blueprint Lab blueprint mode shows the findings with an explicit 'apply suggested scale' button. Contour extraction is unchanged at pixel level: verified against origin/main, and the only pixel difference (spec runs) is the former silent trim, reproduced byte-for-byte by the declared trim.",
+  "risk_level": "medium",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/inv037-p1-r5u-validator-transformer.json",
+      "services/photo-vectorizer/photo_vectorizer_v2.py",
+      "services/photo-vectorizer/light_line_body_extractor.py",
+      "services/photo-vectorizer/test_photo_vectorizer_v2.py",
+      "services/photo-vectorizer/test_r5_validator_transformer.py",
+      "services/api/app/services/photo_orchestrator.py",
+      "services/api/app/routers/photo_vectorizer_router.py",
+      "services/api/app/cam/flying_v/depth_validator.py",
+      "services/api/app/routers/cam/guitar/flying_v_cam_router.py",
+      "services/api/tests/test_r5_photo_vectorizer_route.py",
+      "services/api/tests/test_r5_flying_v_validators.py",
+      "packages/client/src/composables/useBlueprintWorkflow.ts",
+      "packages/client/src/views/BlueprintLab.vue"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/inv037-p1-r5u-validator-transformer.json",
+      "services/photo-vectorizer/photo_vectorizer_v2.py",
+      "services/photo-vectorizer/light_line_body_extractor.py",
+      "services/photo-vectorizer/test_photo_vectorizer_v2.py",
+      "services/photo-vectorizer/test_r5_validator_transformer.py",
+      "services/api/app/services/photo_orchestrator.py",
+      "services/api/app/routers/photo_vectorizer_router.py",
+      "services/api/app/cam/flying_v/depth_validator.py",
+      "services/api/app/routers/cam/guitar/flying_v_cam_router.py",
+      "services/api/tests/test_r5_photo_vectorizer_route.py",
+      "services/api/tests/test_r5_flying_v_validators.py",
+      "packages/client/src/composables/useBlueprintWorkflow.ts",
+      "packages/client/src/views/BlueprintLab.vue"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "photo_vectorizer_v2.py: new GuardFinding, TransformationRequest, apply_scale_transformation, apply_trim_transformation, body_height_cap_finding, ScaleSource DOCUMENT_PAGE/TRANSFORMATION/UNKNOWN. ScaleCalibrator.calibrate returns the evidence-only applied scale; the spec (G11) and feature-size (C2) scales become findings with a suggested factor and a `working` calibration that keeps driving extraction internals exactly as before. K5: feature-size rows pair only with their own feature type (no bridge-length hypothesis from a soundhole). extract(): Stage 8.5 height cap is a validator; Stage 9 uses the applied scale; a declared scale/trim is applied as a recorded transformer. AI path: ShapeValidator stays, scale_to is no longer called; the spec fit is a G13 finding. Blueprint path: PDF page size read from the document; raster scale UNKNOWN with the A0 hypothesis as a suggestion; DXF blocked until a reference or transformation; G19 findings from the extractor's recorded band rejections. light_line_body_extractor.py: size band (values unchanged) records rejected candidates with measured size. photo_orchestrator.py / photo_vectorizer_router.py: pass `transformation`, return findings/validation_passed/transformation, PDF media type kept, truthful 'unknown' scale source. depth_validator.py: depth >= stock thickness -> BLOCK error, WARN kept. flying_v_cam_router.py: ok = depth ok AND (preflight ok when requested). Client: blueprint mode sends media_type, surfaces findings, explicit apply action.",
+    "why_not_redundant": "No existing manifest covers these files for this change. The behaviour it removes (silent rescale/trim toward unsourced spec, family and sheet constants; fail-open Flying V aggregate) is witnessed by the INV-037 guards census, re-run before and after this patch; no other open work separates validators from transformers in the photo vectorizer or the Flying V validate route. The locked Blueprint Reader half (R5-L) is a separate PR."
+  },
+  "verification": {
+    "commands_run": [
+      "cd services/photo-vectorizer && py -3.11 -m pytest . -q -o addopts=\"\"  (before: 29 failed, 350 passed, 4 skipped; after: 29 failed (same ids), 383 passed, 4 skipped)",
+      "cd services/api && py -3.11 -m pytest tests/test_flying_v_cam.py tests/test_vectorizer_canonical_only.py tests/test_r5_flying_v_validators.py tests/test_r5_photo_vectorizer_route.py -q -o addopts=\"\"  (before: 26 passed, 1 skipped for the existing two; after: 47 passed, 1 skipped)",
+      "INV-037 guards census, photo scope (adapted gc__run_direct.py / gc__run_routes.py): validator-caused not-pass-unchanged before G11 8/8, G13 22/22, C2 12/12, C7 3/6, G19 5/5 silent, G12 22/44 (triggers); after 0 in every guard",
+      "extraction regression vs origin/main (blob-verified copies): pixel contours identical except the former silent trim, reproduced byte-for-byte by the declared trim",
+      "py -3.11 scripts/ci/check_cbsp21_gate.py --changed-files <13 files>",
+      "py -3.11 scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD",
+      "py -3.11 scripts/governance/check_all.py --tier precommit / --tier ci",
+      "py -3.11 scripts/check_protected_paths.py"
+    ]
+  },
+  "files": [
+    {
+      "path": "services/photo-vectorizer/photo_vectorizer_v2.py",
+      "intent": "Separate validators from transformers in the photo vectorizer (G11, C2/K5, G12, G13, C7) and add the declared transformation operation.",
+      "scan_targets": ["services/photo-vectorizer/photo_vectorizer_v2.py"],
+      "risk": "medium",
+      "behavior_change": "spec/feature/sheet scales and the height trim are reported as findings with suggested transformations; output scale changes only through a declared, recorded transformation; raster blueprint scale is UNKNOWN; PDF scale from page size",
+      "verification": ["test_r5_validator_transformer.py", "test_photo_vectorizer_v2.py", "guards census direct run", "extraction regression vs origin/main"]
+    },
+    {
+      "path": "services/photo-vectorizer/light_line_body_extractor.py",
+      "intent": "Size band stays a validator; rejected candidates are recorded with their measured size (band values unchanged).",
+      "scan_targets": ["services/photo-vectorizer/light_line_body_extractor.py"],
+      "risk": "low",
+      "behavior_change": "error message and result carry the measured size of rejected candidates; selection unchanged",
+      "verification": ["test_r5_validator_transformer.py::test_light_line_band_reports_measured_size", "test_size_band_values_unchanged"]
+    },
+    {
+      "path": "services/photo-vectorizer/test_photo_vectorizer_v2.py",
+      "intent": "Invert the two tests that encoded the silent spec calibration (spec applied as the scale).",
+      "scan_targets": ["services/photo-vectorizer/test_photo_vectorizer_v2.py"],
+      "risk": "low",
+      "behavior_change": "none - tests only",
+      "verification": ["py -3.11 -m pytest test_photo_vectorizer_v2.py"]
+    },
+    {
+      "path": "services/photo-vectorizer/test_r5_validator_transformer.py",
+      "intent": "New: validator purity on source-true inputs, transformer records, K5 pairing, AI/blueprint path behaviour, size band values unchanged.",
+      "scan_targets": ["services/photo-vectorizer/test_r5_validator_transformer.py"],
+      "risk": "low",
+      "behavior_change": "none - tests only",
+      "verification": ["33 passed"]
+    },
+    {
+      "path": "services/api/app/services/photo_orchestrator.py",
+      "intent": "Pass the declared transformation; return findings, validation_passed and the transformation record; truthful 'unknown' scale source when no calibration exists.",
+      "scan_targets": ["services/api/app/services/photo_orchestrator.py"],
+      "risk": "low",
+      "behavior_change": "new canonical response fields; scale_source fallback 'estimated' -> 'unknown'",
+      "verification": ["test_r5_photo_vectorizer_route.py", "test_vectorizer_canonical_only.py"]
+    },
+    {
+      "path": "services/api/app/routers/photo_vectorizer_router.py",
+      "intent": "Declared transformation request parameter (validated, 422 on invalid), new response fields, PDF media type preserved for document scale evidence.",
+      "scan_targets": ["services/api/app/routers/photo_vectorizer_router.py"],
+      "risk": "low",
+      "behavior_change": "new request field transformation; new response fields findings, validation_passed, transformation; application/pdf uploads are saved as .pdf",
+      "verification": ["test_r5_photo_vectorizer_route.py", "test_vectorizer_canonical_only.py"]
+    },
+    {
+      "path": "services/api/app/cam/flying_v/depth_validator.py",
+      "intent": "K7: control-cavity depth >= stock thickness is a BLOCK (ok=false); the near-thickness WARN is kept.",
+      "scan_targets": ["services/api/app/cam/flying_v/depth_validator.py"],
+      "risk": "low",
+      "behavior_change": "ok=false with a BLOCK error when the cavity reaches or exceeds the stock thickness",
+      "verification": ["test_r5_flying_v_validators.py", "test_flying_v_cam.py"]
+    },
+    {
+      "path": "services/api/app/routers/cam/guitar/flying_v_cam_router.py",
+      "intent": "/validate top-level ok = preflight ok AND depth ok; a requested preflight that cannot run is not a pass.",
+      "scan_targets": ["services/api/app/routers/cam/guitar/flying_v_cam_router.py"],
+      "risk": "low",
+      "behavior_change": "ok=false when preflight fails or is unavailable",
+      "verification": ["test_r5_flying_v_validators.py"]
+    },
+    {
+      "path": "services/api/tests/test_r5_photo_vectorizer_route.py",
+      "intent": "New: route-level validator purity, transformation provenance, no unrecorded scale change per route variant, K4 truthful reporting, C7/G19 behaviour.",
+      "scan_targets": ["services/api/tests/test_r5_photo_vectorizer_route.py"],
+      "risk": "low",
+      "behavior_change": "none - tests only",
+      "verification": ["12 passed"]
+    },
+    {
+      "path": "services/api/tests/test_r5_flying_v_validators.py",
+      "intent": "New: Flying V BLOCK at stock 34.9 / 31.75 / 35.0 for the 35 mm cavity, WARN kept, /validate aggregate incl. fail-closed on unavailable preflight.",
+      "scan_targets": ["services/api/tests/test_r5_flying_v_validators.py"],
+      "risk": "low",
+      "behavior_change": "none - tests only",
+      "verification": ["9 passed"]
+    },
+    {
+      "path": "packages/client/src/composables/useBlueprintWorkflow.ts",
+      "intent": "Blueprint mode: send the file media type, surface findings / scale source / transformation, explicit applySuggestedTransformation action.",
+      "scan_targets": ["packages/client/src/composables/useBlueprintWorkflow.ts"],
+      "risk": "low",
+      "behavior_change": "findings shown even when extraction is not accepted; suggested transformation applied only on click",
+      "verification": ["manual review; client type-check job"]
+    },
+    {
+      "path": "packages/client/src/views/BlueprintLab.vue",
+      "intent": "Render the findings list with an 'Apply suggested scale/trim' button and the applied-transformation note.",
+      "scan_targets": ["packages/client/src/views/BlueprintLab.vue"],
+      "risk": "low",
+      "behavior_change": "new findings panel in blueprint mode",
+      "verification": ["manual review; client type-check job"]
+    },
+    {
+      "path": ".cbsp21/patches/inv037-p1-r5u-validator-transformer.json",
+      "intent": "Per-PR CBSP21 patch manifest for INV-037 P1-R5-U.",
+      "scan_targets": [".cbsp21/patches/inv037-p1-r5u-validator-transformer.json"],
+      "risk": "low",
+      "behavior_change": "none - governance manifest only"
+    }
+  ]
+}

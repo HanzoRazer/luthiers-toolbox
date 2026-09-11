@@ -64,6 +64,25 @@ export interface VectorParams {
   gapClosingLevel: GapClosingLevel  // For blueprint mode - controls morphological gap bridging
 }
 
+// Photo-vectorizer validator findings (INV-037 R5): validators report, they never
+// change geometry. A suggested transformation is applied only on explicit request.
+export interface SuggestedTransformation {
+  operation: 'scale' | 'trim_body_bottom'
+  factor?: number
+  max_height_px?: number
+  reference?: string
+  reason?: string
+  units_after?: string
+}
+
+export interface VectorizerFinding {
+  guard: string
+  verdict: 'PASS' | 'WARN' | 'BLOCK'
+  message: string
+  measured?: Record<string, unknown>
+  suggested_transformation?: SuggestedTransformation | null
+}
+
 export interface VectorizedGeometry {
   contours_detected: number
   lines_detected: number
@@ -135,6 +154,10 @@ export function useBlueprintWorkflow(options: BlueprintWorkflowOptions = {}) {
     extractionMode: 'smart',
     gapClosingLevel: 'normal',
   })
+  // Blueprint mode (photo vectorizer): findings, truthful scale source, applied transformation
+  const vectorizerFindings = ref<VectorizerFinding[]>([])
+  const vectorizerScaleSource = ref<string>('')
+  const vectorizerTransformation = ref<Record<string, unknown> | null>(null)
 
   // Phase 3: CAM
   const isSendingToCAM = ref(false)
@@ -171,6 +194,12 @@ export function useBlueprintWorkflow(options: BlueprintWorkflowOptions = {}) {
     return 3
   })
 
+  const clearVectorizerFindings = () => {
+    vectorizerFindings.value = []
+    vectorizerScaleSource.value = ''
+    vectorizerTransformation.value = null
+  }
+
   // Error helper
   const setError = (msg: string) => {
     error.value = msg
@@ -197,6 +226,7 @@ export function useBlueprintWorkflow(options: BlueprintWorkflowOptions = {}) {
     vectorizedGeometry.value = null
     rmosResult.value = null
     analysisProgress.value = 0
+    clearVectorizerFindings()
 
     uploadedFile.value = file
     error.value = null
@@ -478,8 +508,11 @@ export function useBlueprintWorkflow(options: BlueprintWorkflowOptions = {}) {
     return true
   }
 
-  // Blueprint PDF: Vectorization via PhotoVectorizerV2 with gap-closing
-  const vectorizeGeometryBlueprint = async (): Promise<boolean> => {
+  // Blueprint PDF: Vectorization via PhotoVectorizerV2 with gap-closing.
+  // `transformation` is the explicit "apply suggested scale" request (INV-037 R5).
+  const vectorizeGeometryBlueprint = async (
+    transformation?: Record<string, unknown>
+  ): Promise<boolean> => {
     if (!uploadedFile.value) return false
 
     // Convert file to base64
@@ -496,10 +529,13 @@ export function useBlueprintWorkflow(options: BlueprintWorkflowOptions = {}) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         image_b64: base64Image,
+        // PDF media type lets the server read the page size (document scale evidence)
+        media_type: uploadedFile.value.type || 'image/png',
         source_type: 'blueprint',
         export_svg: true,
         export_dxf: true,
         gap_closing_level: vectorParams.value.gapClosingLevel,
+        ...(transformation ? { transformation } : {}),
       }),
     })
 
@@ -509,6 +545,10 @@ export function useBlueprintWorkflow(options: BlueprintWorkflowOptions = {}) {
     }
 
     const data = await response.json()
+    // Surface validator findings even when the extraction is not accepted
+    vectorizerFindings.value = Array.isArray(data?.findings) ? data.findings : []
+    vectorizerScaleSource.value = data?.metrics?.scale_source ?? data?.scale_source ?? ''
+    vectorizerTransformation.value = data?.transformation ?? null
     if (!data?.ok) {
       throw new Error(data?.error || 'Blueprint extraction failed')
     }
@@ -547,6 +587,33 @@ export function useBlueprintWorkflow(options: BlueprintWorkflowOptions = {}) {
     } catch (err: any) {
       console.error('Vectorization error:', err)
       setError(err.message || 'Failed to vectorize geometry')
+      return false
+    } finally {
+      isVectorizing.value = false
+    }
+  }
+
+  // Explicit user action: apply a finding's suggested transformation (never automatic).
+  // The server returns a new artifact with the transformation record and provenance.
+  const applySuggestedTransformation = async (finding: VectorizerFinding): Promise<boolean> => {
+    const st = finding.suggested_transformation
+    if (!st) return false
+    try {
+      isVectorizing.value = true
+      error.value = null
+      return await vectorizeGeometryBlueprint({
+        operation: st.operation,
+        factor: st.factor,
+        max_height_px: st.max_height_px,
+        factor_source: 'suggested',
+        finding_guard: finding.guard,
+        reference: st.reference ?? '',
+        reason: st.reason ?? '',
+        requested_by: 'user:blueprint-lab',
+      })
+    } catch (err: any) {
+      console.error('Apply transformation error:', err)
+      setError(err.message || 'Failed to apply suggested transformation')
       return false
     } finally {
       isVectorizing.value = false
@@ -688,12 +755,14 @@ export function useBlueprintWorkflow(options: BlueprintWorkflowOptions = {}) {
     rmosResult.value = null
     error.value = null
     analysisProgress.value = 0
+    clearVectorizerFindings()
   }
 
   // Re-vectorize (clear vectorization result only)
   const resetVectorization = () => {
     vectorizedGeometry.value = null
     rmosResult.value = null
+    clearVectorizerFindings()
   }
 
   // Clear error
@@ -727,6 +796,9 @@ export function useBlueprintWorkflow(options: BlueprintWorkflowOptions = {}) {
     vectorParams,
     usePhase3Vectorization,
     phase3Available,
+    vectorizerFindings,
+    vectorizerScaleSource,
+    vectorizerTransformation,
 
     // Phase 3 CAM
     isSendingToCAM,
@@ -748,6 +820,7 @@ export function useBlueprintWorkflow(options: BlueprintWorkflowOptions = {}) {
     acceptCalibration,
     resetCalibration,
     vectorizeGeometry,
+    applySuggestedTransformation,
     checkPhase3Availability,
     sendToCAM,
     exportSVGBasic,

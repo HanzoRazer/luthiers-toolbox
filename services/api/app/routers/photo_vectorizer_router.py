@@ -112,6 +112,23 @@ _orchestrator = PhotoOrchestrator()
 
 # ─── Request / response models ────────────────────────────────────────────────
 
+class TransformationSpec(BaseModel):
+    """Declared transformation (INV-037 R5).
+
+    Validators only report; a suggested (or user-given) transformation is applied
+    only when declared here, and the response carries its record: input copy,
+    factor with reference/reason, output digest, provenance.
+    """
+    operation:      str                        # "scale" | "trim_body_bottom" (photo path)
+    factor:         Optional[float] = None     # scale: output = input x factor
+    max_height_px:  Optional[float] = None     # trim_body_bottom
+    factor_source:  str = "user"               # "suggested" (from a finding) | "user"
+    finding_guard:  Optional[str] = None       # the finding a suggested transformation comes from
+    reference:      str = ""
+    reason:         str = ""
+    requested_by:   str = "api"
+
+
 class VectorizeRequest(BaseModel):
     image_b64:          str              # base64-encoded image (JPEG/PNG)
     media_type:         str = "image/jpeg"
@@ -122,8 +139,9 @@ class VectorizeRequest(BaseModel):
     label:              str  = "photo-extract"
     source_type:        str  = "auto"    # auto, ai, photo, blueprint, silhouette
     gap_closing_level:  str  = "normal"  # normal, aggressive, extreme (blueprint mode only)
-    spec_name:          Optional[str] = None  # instrument spec for AI pipeline scaling
+    spec_name:          Optional[str] = None  # instrument spec: validated against, suggests a scale
     debug:              bool = False     # Include diagnostics (requires VECTORIZER_DEBUG=1)
+    transformation:     Optional[TransformationSpec] = None  # declared transformation (R5)
 
 
 # ─── Canonical Artifact Schema (Production Contract) ──────────────────────────
@@ -190,6 +208,9 @@ class VectorizeResponse(BaseModel):
     recommendation: Recommendation = Recommendation()
     metrics: dict = {}
     debug: Optional[dict] = None
+    findings: list[dict] = []            # validator findings: PASS / WARN / BLOCK (R5)
+    validation_passed: bool = False      # True only when every finding is PASS
+    transformation: Optional[dict] = None  # record of a declared transformation
 
 
 # Legacy top-level fields still consumed by ImportView / BlueprintWorkflow.
@@ -350,8 +371,22 @@ async def extract_from_photo(req: VectorizeRequest):
     log_memory("AFTER_DECODE")
 
     # ── Determine filename from media type ─────────────────────────────────
-    ext = ".jpg" if "jpeg" in req.media_type else ".png"
+    # A PDF keeps its extension so the blueprint path can read the page size
+    # (document scale evidence, INV-037 R5 / C7).
+    if "pdf" in req.media_type:
+        ext = ".pdf"
+    else:
+        ext = ".jpg" if "jpeg" in req.media_type else ".png"
     filename = f"upload{ext}"
+
+    # ── Declared transformation: validate before running the pipeline ─────
+    transformation = None
+    if req.transformation is not None:
+        from photo_vectorizer_v2 import TransformationRequest  # type: ignore
+        try:
+            transformation = TransformationRequest.from_dict(req.transformation.model_dump()).__dict__
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail=f"Invalid transformation: {e}")
 
     # ── Check if debug output is allowed ───────────────────────────────────
     include_debug = req.debug and is_debug_enabled()
@@ -368,6 +403,7 @@ async def extract_from_photo(req: VectorizeRequest):
         source_type=req.source_type,
         gap_closing_level=req.gap_closing_level,
         debug=include_debug,
+        transformation=transformation,
     )
 
     # Force garbage collection after heavy processing

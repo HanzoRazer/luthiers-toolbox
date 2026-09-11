@@ -110,6 +110,10 @@ class ExtractionResult:
     debug_images: Dict[str, np.ndarray] = field(default_factory=dict)
     error_message: str = ""
     page_size_mm: Tuple[float, float] = (0.0, 0.0)
+    # Size-band validator report (INV-037 R5): the effective band and every
+    # area-qualified contour it rejected, with the measured size (largest first).
+    band_mm: Dict[str, float] = field(default_factory=dict)
+    band_rejections: List[Dict[str, float]] = field(default_factory=list)
 
 
 def extract_body_from_image(
@@ -252,20 +256,30 @@ def extract_body_from_image(
         result.debug_images = debug_images if save_debug else {}
         return result
 
-    # Filter for body-sized contours
+    # Filter for body-sized contours (size band: a validator -- rejections are recorded)
+    result.band_mm = {
+        "min_width_mm": config.min_width_mm, "max_width_mm": config.max_width_mm,
+        "min_height_mm": config.min_height_mm, "max_height_mm": config.max_height_mm,
+        "min_area_px": config.min_area_px, "mm_per_px": mm_per_px,
+    }
     candidates = []
+    area_rejected = []
     for i, cnt in enumerate(contours):
         area = cv2.contourArea(cnt)
         if area < config.min_area_px:
+            area_rejected.append((area, cnt))
             continue
 
         x, y, cw, ch = cv2.boundingRect(cnt)
         width_mm = cw * mm_per_px
         height_mm = ch * mm_per_px
 
-        if not (config.min_width_mm < width_mm < config.max_width_mm):
-            continue
-        if not (config.min_height_mm < height_mm < config.max_height_mm):
+        if not (config.min_width_mm < width_mm < config.max_width_mm
+                and config.min_height_mm < height_mm < config.max_height_mm):
+            result.band_rejections.append({
+                "rejected_by": "size_band", "width_mm": float(width_mm), "height_mm": float(height_mm),
+                "width_px": float(cw), "height_px": float(ch), "area_px": float(area),
+            })
             continue
 
         # Calculate centroid
@@ -299,8 +313,26 @@ def extract_body_from_image(
         )
         candidates.append(body)
 
+    area_rejected.sort(key=lambda t: t[0], reverse=True)
+    for area, cnt in area_rejected[:5]:
+        _, _, cw, ch = cv2.boundingRect(cnt)
+        result.band_rejections.append({
+            "rejected_by": "min_area_px", "width_mm": float(cw * mm_per_px),
+            "height_mm": float(ch * mm_per_px), "width_px": float(cw), "height_px": float(ch),
+            "area_px": float(area),
+        })
+    result.band_rejections.sort(key=lambda r: r["area_px"], reverse=True)
+    del result.band_rejections[10:]
     if not candidates:
         result.error_message = "No body-sized contours found"
+        if result.band_rejections:
+            largest = result.band_rejections[0]
+            result.error_message += (
+                f" (largest candidate {largest['width_mm']:.1f} x {largest['height_mm']:.1f} mm, "
+                f"area {largest['area_px']:.0f} px, rejected by {largest['rejected_by']}; band "
+                f"{config.min_width_mm:.0f}-{config.max_width_mm:.0f} x "
+                f"{config.min_height_mm:.0f}-{config.max_height_mm:.0f} mm, "
+                f"min area {config.min_area_px:.0f} px)")
         result.debug_images = debug_images if save_debug else {}
         return result
 

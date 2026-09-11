@@ -84,6 +84,11 @@ class PhotoResult:
     recommendation: Recommendation = field(default_factory=Recommendation)
     metrics: dict[str, Any] = field(default_factory=dict)
     debug: dict[str, Any] = field(default_factory=dict)
+    # INV-037 R5: validator findings (PASS/WARN/BLOCK, with suggested
+    # transformations) and the record of a declared transformation, if any.
+    findings: list[dict[str, Any]] = field(default_factory=list)
+    validation_passed: bool = False
+    transformation: Optional[dict[str, Any]] = None
 
     def to_response_dict(self, include_debug: bool = False) -> dict[str, Any]:
         """Convert to API response dictionary (canonical schema only)."""
@@ -93,6 +98,9 @@ class PhotoResult:
             "stage": self.stage,
             "error": self.error,
             "warnings": self.warnings,
+            "findings": self.findings,
+            "validation_passed": self.validation_passed,
+            "transformation": self.transformation,
             "dimensions": {
                 "width_mm": self.dimensions.width_mm,
                 "height_mm": self.dimensions.height_mm,
@@ -166,6 +174,7 @@ class PhotoOrchestrator:
         source_type: str = "auto",
         gap_closing_level: str = "normal",
         debug: bool = False,
+        transformation: Optional[dict[str, Any]] = None,
     ) -> PhotoResult:
         """
         Process an image through photo vectorization.
@@ -181,6 +190,8 @@ class PhotoOrchestrator:
             source_type: Source type hint (auto, ai, photo, blueprint, silhouette)
             gap_closing_level: Gap closing aggressiveness (normal, aggressive, extreme)
             debug: Include debug info in result
+            transformation: Declared transformation (INV-037 R5) — the only way a
+                suggested scale/trim is applied; its record is returned
 
         Returns:
             PhotoResult with canonical artifacts
@@ -236,6 +247,7 @@ class PhotoOrchestrator:
                     debug_images=False,
                     source_type=source_type,
                     gap_closing_level=gap_closing_level,
+                    transformation=transformation,
                 )
 
                 # Copy warnings from result (not extend to avoid aliasing)
@@ -325,11 +337,11 @@ class PhotoOrchestrator:
                     reasons=[],
                 )
 
-                # Determine scale source
+                # Determine scale source (truthful: no calibration -> "unknown")
                 scale_src = (
                     result.calibration.source.value
                     if getattr(result, "calibration", None)
-                    else "estimated"
+                    else "unknown"
                 )
 
                 # Build recommendation input
@@ -389,6 +401,9 @@ class PhotoOrchestrator:
                     ),
                     selection=selection,
                     recommendation=rec,
+                    findings=[f.to_dict() for f in getattr(result, "findings", []) or []],
+                    validation_passed=bool(getattr(result, "validation_passed", False)),
+                    transformation=getattr(result, "transformation", None),
                     metrics={
                         "processing_ms": float(getattr(result, "processing_time_ms", 0.0) or 0.0),
                         "scale_source": scale_src,

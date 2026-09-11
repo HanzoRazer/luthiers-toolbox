@@ -273,14 +273,28 @@ class TestScaleCalibrator:
         assert abs(result.mm_per_px - 25.4 / 300) < 0.001
 
     def test_priority_4_spec_with_body_height(self):
+        """INV-037 R5 (inverted): the spec is a hypothesis, never the applied scale.
+
+        It is reported as a G11 finding carrying the suggested factor, and kept
+        as the extraction-internal ``working`` scale.
+        """
         cal = ScaleCalibrator()
         img = _make_guitar_image()
         result = cal.calibrate(img, spec_name="stratocaster",
                                body_height_px=812.0)
-        assert result.source == ScaleSource.INSTRUMENT_SPEC
-        assert result.confidence == 0.75  # Updated for Diff 3
+        no_spec = ScaleCalibrator().calibrate(img, body_height_px=812.0)
+        assert result.source != ScaleSource.INSTRUMENT_SPEC
+        assert result.mm_per_px == no_spec.mm_per_px
         expected_mpp = 406.0 / 812.0
-        assert abs(result.mm_per_px - expected_mpp) < 0.001
+        assert result.working is not None
+        assert result.working.source == ScaleSource.INSTRUMENT_SPEC
+        assert result.working.confidence == 0.75  # Updated for Diff 3
+        assert abs(result.working.mm_per_px - expected_mpp) < 0.001
+        [finding] = result.findings
+        assert finding.guard == "G11_spec_scale"
+        suggested = finding.suggested_transformation
+        assert suggested["operation"] == "scale"
+        assert abs(result.mm_per_px * suggested["factor"] - expected_mpp) < 1e-9
 
     def test_priority_4_requires_body_height(self):
         """Spec without body_height_px should NOT use spec priority."""
@@ -457,13 +471,13 @@ class TestFullPipeline:
             result = result[0]
 
         assert result.calibration is not None
-        # With spec + body height, should use spec-based calibration
-        # or render DPI estimation
+        # INV-037 R5 (inverted): with spec + body height the applied scale is
+        # still evidence-based; the spec only suggests (G11 finding).
         assert result.calibration.source in (
-            ScaleSource.INSTRUMENT_SPEC,
             ScaleSource.ESTIMATED_RENDER_DPI,
             ScaleSource.ASSUMED_DPI,
         )
+        assert any(f.guard == "G11_spec_scale" for f in result.findings)
 
     def test_calibration_confidence_warning(self, tmp_path):
         """Low-confidence calibration should not crash."""
