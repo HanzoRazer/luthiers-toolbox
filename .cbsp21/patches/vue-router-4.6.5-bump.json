@@ -1,0 +1,82 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "VUE_ROUTER_4_6_5_BUMP",
+  "title": "build(deps): bump vue-router from 4.6.4 to 4.6.5",
+  "intent": "Routine Dependabot currency, no advisory. vue-router 4.6.4 -> 4.6.5 in packages/client, a patch release (published 2026-11-13) whose only runtime change is two path-matcher fixes in tokensToParser: (1) '|' is added to REGEX_CHARS_RE, so a literal '|' in a static path segment is escaped instead of acting as regex alternation; (2) in a segment shaped param + static + param with no custom regexp and no repeat (e.g. '/:a-:b'), the first param's pattern now refuses to consume the static separator, unless any param in the path uses a backreference. Authored by hand because Dependabot cannot author a manifest (CBSP21-NOBORROW-001). The Dependabot branch is based on 9c7be791; origin/main 165582cf has not changed either client file since that base, so no merge of main was needed. Dependabot's 16 peer-flag-only lockfile flips are dropped per main's convention since #432 (ec88eedd).",
+  "change_type": "chore",
+  "behavior_change": "None on any route this app defines. Lockfile audited by parsing both package-lock.json trees and comparing every `packages` entry in full, not by reading the diff view: against origin/main 165582cf (lockfile byte-identical to merge base 9c7be791) the lock moves exactly one node_modules entry, vue-router 4.6.4 -> 4.6.5 (version, resolved, integrity only; dependencies @vue/devtools-api ^6.6.4 and peer vue ^3.5.0 unchanged), plus the root dependencies.vue-router range ^4.6.4 -> ^4.6.5. Entry count 405 -> 405; zero added, zero removed, zero other entries touched. vue-router is live on every page (src/router/index.ts). Package diff (npm pack 4.6.4 vs 4.6.5): the matcher hunk above is the only runtime change; .d.mts types, devtools chunk and experimental build differ only by banner and chunk-hash renames; package.json adds publishConfig.tag only. All 129 literal `path:` strings in packages/client/src were extracted; none contains '|' and none has two params in one segment (the five param routes -- /ai/assistant/:project_id?, /design/:instrumentId, /instrument-hub/:projectId, /rmos/runs/:id, /rmos/runs/:run_id/variants -- have one param per segment). Confirmed empirically: createRouterMatcher from each published dist on all 129 paths gives identical regex source and score for every route, and resolving each path with its params replaced by 'a-b.c|d' gives identical results.",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/vue-router-4.6.5-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/vue-router-4.6.5-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "packages/client/package.json moves vue-router ^4.6.4 -> ^4.6.5 (one line). package-lock.json moves node_modules/vue-router 4.6.4 -> 4.6.5 and the root range; nothing else. Against origin/main the PR diff is 5 lines across the two client files.",
+    "why_not_redundant": "Dependabot currency, stated plainly. No existing manifest covers this diff; dep-sec-pr288-vue-router-disposition.json concerns the closed vue-router 5 PR #288, and borrowing it is what CBSP21-NOBORROW-001 refuses."
+  },
+  "verification": {
+    "commands_run": [
+      "failing-gate attribution: both CBSP21 gates on the Dependabot head d3210857 failed because the PR declared no manifest of its own; all other checks passed (trending SKIPPED)",
+      "lockfile audit (full-entry enumeration) of the Dependabot head vs origin/main 165582cf: 405 -> 405, version changes = root range + vue-router only, plus 16 peer-flag-only entries (no version change) -- dropped",
+      "re-resolution: main's lock (json round-trip asserted byte-exact) + the vue-router entry (same key order) + root range; diff vs origin/main = 4 lockfile lines",
+      "supply-chain: npm registry dist.integrity for vue-router@4.6.5 equals lockfile integrity; resolved from registry.npmjs.org; published by GitHub Actions OIDC with SLSA provenance v1; no install-time hooks",
+      "advisories: GitHub Advisory Database, ecosystem=npm, affects=vue-router@4.6.4 and @4.6.5 -> 0 and 0",
+      "source diff: npm pack vue-router@4.6.4 and @4.6.5, diff -r of package/ -- runtime change confined to the tokensToParser hunk (REGEX_CHARS_RE + param-static-param separator pattern)",
+      "route census: grep of every literal `path:` in packages/client/src -> 129 paths, all literal; no '|', no multi-param segment",
+      "matcher A/B (node, vue-router.cjs of each version): 129 routes, regex/score diffs = 0, resolve diffs = 0; positive control '/x/:a-:b' and '/y/a|b' produce different regexes, and '/y/a' matches '/y/a|b' under 4.6.4 but not 4.6.5 -- the harness detects the change",
+      "client test/build: not re-run locally; the Dependabot head (same vue-router entry, lockfile differs only by peer flags) passed build-and-test, lint-build and proxy-parity in hosted CI, and those re-run on this commit",
+      "python scripts/ci/check_cbsp21_gate.py --changed-files <the three files> -> PASSED",
+      "python scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD -> PASS (selected this PR's own manifest)"
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/package.json",
+      "intent": "Declared dependency bump, ^4.6.4 -> ^4.6.5.",
+      "scan_targets": ["packages/client/package.json"],
+      "risk": "low",
+      "behavior_change": "none",
+      "verification": ["diff vs origin/main -> one line"]
+    },
+    {
+      "path": "packages/client/package-lock.json",
+      "intent": "Resolved tree for the bump.",
+      "scan_targets": ["packages/client/package-lock.json"],
+      "risk": "low",
+      "behavior_change": "node_modules/vue-router 4.6.4 -> 4.6.5 only; integrity matches the npm registry; Dependabot peer-flag churn not carried",
+      "verification": ["lockfile entry enumeration vs origin/main -> only vue-router + root range"]
+    },
+    {
+      "path": ".cbsp21/patches/vue-router-4.6.5-bump.json",
+      "intent": "Per-PR CBSP21 patch manifest for this bump.",
+      "scan_targets": [".cbsp21/patches/vue-router-4.6.5-bump.json"],
+      "risk": "low",
+      "behavior_change": "none - governance manifest only"
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-04-VUE-ROUTER",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Dependency bump; no architectural surface. vue-router is on every route, and the one changed code path (path-to-regex compilation) is reached for every route record -- a matcher A/B over all 129 app paths gives byte-identical regexes and scores across versions. A future route with a literal '|' or a '/:a-:b' style segment would behave per 4.6.5, which is the corrected behavior.",
+    "authority_model_changed": false,
+    "rmos_changed": false,
+    "production_routes_changed": false
+  }
+}
