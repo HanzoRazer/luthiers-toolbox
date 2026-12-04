@@ -1,0 +1,80 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "HAPPY_DOM_21_0_4_BUMP",
+  "title": "build(deps-dev): bump happy-dom from 21.0.3 to 21.0.4",
+  "intent": "SECURITY fix (dev/test only). main's happy-dom 21.0.3 is affected by GHSA-834v-8h66-3h79 (HIGH): 'Incomplete fix for CVE-2026-33943: unsanitized import alias leads to host code execution', vulnerable >= 17.0.0, <= 21.0.3, first patched 21.0.4. happy-dom is the vitest DOM environment (packages/client/vitest.config.ts environment: 'happy-dom'); it is a devDependency and is not shipped to users, so the exposure is machines that run the client test suite (CI runners, developer machines). Authored by hand because Dependabot cannot author a manifest (CBSP21-NOBORROW-001). Dependabot's 16 peer-flag-only lockfile flips are dropped per main's convention since #432 (ec88eedd).",
+  "change_type": "chore",
+  "behavior_change": "Test environment only; nothing shipped changes. Lockfile audited by parsing both package-lock.json trees and comparing every `packages` entry in full, not by reading the diff view: against the merge base 9c7be791 the lock moves exactly one node_modules entry, happy-dom 21.0.3 -> 21.0.4 (version, resolved, integrity; its peer flag is kept as on main), plus the root devDependencies.happy-dom range ^21.0.3 -> ^21.0.4. Entry count 405 -> 405; zero added, zero removed, zero other entries touched. Package diff (npm pack 21.0.3 vs 21.0.4, lib/ and src/): module/ECMAScriptModuleCompiler (the advisory fix), browser/utilities/BrowserFrameURL + BrowserFrameNavigator + HTMLIFrameElement (new same-origin check for frame navigation), css/declaration/CSSPropertyList (adds border-*-radius logical aliases, renames flow-tolerance to fit-tolerance), cookie/PublicSuffixList (data refresh). Since #500 merged, origin/main (7e003869) differs from the merge base only by vue-router; git merge-tree onto main is clean and changes only this PR's three files.",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/happy-dom-21.0.4-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/happy-dom-21.0.4-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "packages/client/package.json moves happy-dom ^21.0.3 -> ^21.0.4 (one line). package-lock.json moves node_modules/happy-dom 21.0.3 -> 21.0.4 and the root range; nothing else.",
+    "why_not_redundant": "Closes a HIGH advisory (GHSA-834v-8h66-3h79) on main's test DOM. No existing manifest covers this diff; borrowing the prior happy-dom manifest is what CBSP21-NOBORROW-001 refuses."
+  },
+  "verification": {
+    "commands_run": [
+      "failing-gate attribution: both CBSP21 gates on the Dependabot head 73ef2f34 failed because the PR declared no manifest of its own; all other checks passed (trending SKIPPED), including build-and-test, which runs the client vitest suite under 21.0.4",
+      "lockfile audit (full-entry enumeration) of the Dependabot head vs merge base 9c7be791: 405 -> 405, version changes = root range + happy-dom only, plus 16 peer-flag-only entries (no version change) -- dropped",
+      "re-resolution: base lock (json round-trip asserted byte-exact) + the happy-dom entry (base key order, base peer flag) + root range; self-check asserts the only remaining differences from the Dependabot lock are peer flags",
+      "supply-chain: npm registry dist.integrity for happy-dom@21.0.4 equals lockfile integrity (control with a wrong integrity reports MISMATCH); published by GitHub Actions OIDC with SLSA provenance v1; no install-time hooks",
+      "advisories: GitHub Advisory Database, ecosystem=npm: affects=happy-dom@21.0.3 -> GHSA-834v-8h66-3h79 (HIGH); affects=happy-dom@21.0.4 -> none",
+      "source diff: npm pack happy-dom@21.0.3 and @21.0.4, diff -rq of package/ (files listed in behavior_change)",
+      "sibling check: git merge-tree onto origin/main and pairwise with open bumps #501/#503/#504 -> clean in every pairing",
+      "python scripts/ci/check_cbsp21_gate.py --changed-files <the three files> -> PASSED",
+      "python scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD -> PASS (selected this PR's own manifest)"
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/package.json",
+      "intent": "Declared devDependency bump, ^21.0.3 -> ^21.0.4.",
+      "scan_targets": ["packages/client/package.json"],
+      "risk": "low",
+      "behavior_change": "none",
+      "verification": ["diff vs merge base -> one line"]
+    },
+    {
+      "path": "packages/client/package-lock.json",
+      "intent": "Resolved tree for the bump.",
+      "scan_targets": ["packages/client/package-lock.json"],
+      "risk": "low",
+      "behavior_change": "node_modules/happy-dom 21.0.3 -> 21.0.4 only; integrity matches the npm registry; Dependabot peer-flag churn not carried",
+      "verification": ["lockfile entry enumeration vs merge base -> only happy-dom + root range"]
+    },
+    {
+      "path": ".cbsp21/patches/happy-dom-21.0.4-bump.json",
+      "intent": "Per-PR CBSP21 patch manifest for this bump.",
+      "scan_targets": [".cbsp21/patches/happy-dom-21.0.4-bump.json"],
+      "risk": "low",
+      "behavior_change": "none - governance manifest only"
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-04-HAPPY-DOM",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Dependency bump; no architectural surface. happy-dom is the vitest DOM environment only and does not ship. The bump closes a HIGH host-code-execution advisory affecting the version on main.",
+    "authority_model_changed": false,
+    "rmos_changed": false,
+    "production_routes_changed": false
+  }
+}
