@@ -1,0 +1,82 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "MARKED_18_2_1_BUMP",
+  "title": "build(deps): bump marked from 18.0.14 to 18.2.1",
+  "intent": "Routine Dependabot currency, no advisory. marked 18.0.14 -> 18.2.1 in packages/client, a minor release. Authored by hand because Dependabot cannot author a manifest (CBSP21-NOBORROW-001). Dependabot's 16 peer-flag-only lockfile flips are dropped per main's convention since #432 (ec88eedd).",
+  "change_type": "chore",
+  "behavior_change": "None shipped: marked's only consumer is unreachable. Lockfile audited by parsing both package-lock.json trees and comparing every `packages` entry in full, not by reading the diff view: against the merge base 9c7be791 the lock moves exactly one node_modules entry, marked 18.0.14 -> 18.2.1 (version, resolved, integrity only), plus the root dependencies range ^18.0.14 -> ^18.2.1. Entry count 405 -> 405; zero added, zero removed, zero other entries touched. Package diff (npm pack 18.0.14 vs 18.2.1): lib/marked.esm.js, lib/marked.umd.js, bin/main.js and marked.d.ts change -- renderer strong/em/del/link/image now also receive `tokens`, the Renderer gains a `parser` field, and several block/inline regexes are added to the rules. The single importer in packages/client/src is views/RMOSCncJobDetailView.vue (`marked(md)` into v-html), which no file references -- it is not routed and not imported, so it is not in the build graph. That view's unsanitized v-html is a pre-existing latent issue recorded in the #373 manifest, not introduced or changed here.",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/marked-18.2.1-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/marked-18.2.1-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "packages/client/package.json moves marked ^18.0.14 -> ^18.2.1 (one line). package-lock.json moves node_modules/marked 18.0.14 -> 18.2.1 and the root range; nothing else.",
+    "why_not_redundant": "Dependabot currency, stated plainly. No existing manifest covers this diff; borrowing the prior marked manifest is what CBSP21-NOBORROW-001 refuses."
+  },
+  "verification": {
+    "commands_run": [
+      "failing-gate attribution: both CBSP21 gates on the Dependabot head 1d361c30 failed because the PR declared no manifest of its own; all other checks passed (trending SKIPPED)",
+      "lockfile audit (full-entry enumeration) of the Dependabot head vs merge base 9c7be791: 405 -> 405, version changes = root range + marked only, plus 16 peer-flag-only entries (no version change) -- dropped",
+      "re-resolution: base lock (json round-trip asserted byte-exact) + the marked entry (base key order) + root range; self-check asserts the only remaining differences from the Dependabot lock are peer flags",
+      "supply-chain: npm registry dist.integrity for marked@18.2.1 equals lockfile integrity (control with a wrong integrity reports MISMATCH); published by GitHub Actions OIDC with SLSA provenance v1; no install-time hooks",
+      "advisories: GitHub Advisory Database, ecosystem=npm, affects=marked@18.0.14 and @18.2.1 -> none and none",
+      "source diff: npm pack marked@18.0.14 and @18.2.1, diff -rq of package/ and marked.d.ts API diff",
+      "reachability: git grep of packages/client/src -- one importer (views/RMOSCncJobDetailView.vue), referenced by no other file; no import.meta.glob in src",
+      "shipped-bundle check: npm ci + npm run build of origin/main 7e003869 (Node 24.11.0, npm 11.6.1); three marked-only strings ('marked(): input parameter is undefined or null', 'marked(): input parameter is of type', 'Please report this to https://github.com/markedjs/marked', present in node_modules/marked/lib/marked.esm.js) occur in 0 dist files, while runtime controls from shipped libraries ('X-Client-Info' from supabase-js, 'Konva') occur in 1 file each -- marked is not in the build",
+      "sibling check: git merge-tree onto origin/main and pairwise with open bumps #502/#503/#504 -> clean in every pairing",
+      "python scripts/ci/check_cbsp21_gate.py --changed-files <the three files> -> PASSED",
+      "python scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD -> PASS (selected this PR's own manifest)"
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/package.json",
+      "intent": "Declared dependency bump, ^18.0.14 -> ^18.2.1.",
+      "scan_targets": ["packages/client/package.json"],
+      "risk": "low",
+      "behavior_change": "none",
+      "verification": ["diff vs merge base -> one line"]
+    },
+    {
+      "path": "packages/client/package-lock.json",
+      "intent": "Resolved tree for the bump.",
+      "scan_targets": ["packages/client/package-lock.json"],
+      "risk": "low",
+      "behavior_change": "node_modules/marked 18.0.14 -> 18.2.1 only; integrity matches the npm registry; Dependabot peer-flag churn not carried",
+      "verification": ["lockfile entry enumeration vs merge base -> only marked + root range"]
+    },
+    {
+      "path": ".cbsp21/patches/marked-18.2.1-bump.json",
+      "intent": "Per-PR CBSP21 patch manifest for this bump.",
+      "scan_targets": [".cbsp21/patches/marked-18.2.1-bump.json"],
+      "risk": "low",
+      "behavior_change": "none - governance manifest only"
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-04-MARKED",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Dependency bump; no architectural surface. marked's only importer (RMOSCncJobDetailView.vue) is unreachable from the app, so the bump ships no code.",
+    "authority_model_changed": false,
+    "rmos_changed": false,
+    "production_routes_changed": false
+  }
+}
