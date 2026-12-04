@@ -22,6 +22,7 @@ import json
 import wave
 from pathlib import Path
 
+from app.physical_engineering.build_witness import strict_json
 from app.physical_engineering.build_witness.derivation import observations
 from app.physical_engineering.build_witness.findings import (
     Finding,
@@ -54,9 +55,11 @@ def check_derived(package: Path, docs: dict, listed: dict[str, dict], evidence_o
 
 def _read(package: Path) -> dict:
     try:
-        payload = json.loads((package / DERIVED_OBSERVATIONS).read_text(encoding="utf-8"))
+        payload = strict_json.loads((package / DERIVED_OBSERVATIONS).read_text(encoding="utf-8"))
     except UnicodeDecodeError as exc:
         raise DerivedInvalid("not UTF-8") from exc
+    except strict_json.DuplicateKeyError as exc:
+        raise DerivedInvalid(f"{exc}; the document is ambiguous") from exc
     except (json.JSONDecodeError, RecursionError) as exc:
         raise DerivedInvalid("not JSON") from exc
     if not isinstance(payload, dict):

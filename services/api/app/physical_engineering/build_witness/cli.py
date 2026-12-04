@@ -27,10 +27,16 @@ def create_main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--instrument-type", required=True)
     parser.add_argument("--registry", type=Path)
+    parser.add_argument(
+        "--supersedes",
+        help="witness id this package corrects; it must be published in the same ledger",
+    )
     args = parser.parse_args(argv)
     registry = args.registry or args.output.parent / "pem-witness-ledger"
     try:
-        witness_id = create_package(args.output, args.instrument_type, WitnessRepository(registry))
+        witness_id = create_package(
+            args.output, args.instrument_type, WitnessRepository(registry), supersedes=args.supersedes
+        )
     except PackageError as exc:
         print(str(exc), file=sys.stderr)
         return exc.code

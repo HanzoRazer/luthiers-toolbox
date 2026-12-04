@@ -9,7 +9,6 @@ wood stiffness, damping, species, or a manufacturing result.
 from __future__ import annotations
 
 import hashlib
-import json
 import math
 import struct
 import wave
@@ -17,6 +16,7 @@ from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 
+from app.physical_engineering.build_witness import strict_json
 from app.physical_engineering.build_witness.findings import PackageError
 from app.physical_engineering.build_witness.paths import MANIFEST_NAME, sha256_file
 from app.physical_engineering.build_witness.vocabulary import (
@@ -29,16 +29,26 @@ DERIVED_SCHEMA_ID = "pem_derived_observations"
 
 
 def observations(package: Path, witness_id: str, requested: list[str]) -> dict:
-    protocol = json.loads((package / "TEST-PROTOCOL.json").read_text(encoding="utf-8"))
-    build = json.loads((package / "BUILD-RECORD.json").read_text(encoding="utf-8"))
+    protocol = strict_json.loads((package / "TEST-PROTOCOL.json").read_text(encoding="utf-8"))
+    build = strict_json.loads((package / "BUILD-RECORD.json").read_text(encoding="utf-8"))
     millis = int(datetime.fromisoformat(build["test_date"]).timestamp() * 1000)
     trials = [_load(package / trial["file"]) for trial in protocol["trials"]]
     background = _load(package / protocol["background_file"])
     inputs = [trial["file"] for trial in protocol["trials"]] + [protocol["background_file"]]
     rows: list[dict] = []
     for index, audio in enumerate(trials):
-        rows.extend(_trial_rows(witness_id, millis, inputs[index], audio, requested))
-    rows.extend(_trial_rows(witness_id, millis, protocol["background_file"], background, {"noise_floor", "capture_duration"} & set(requested)))
+        rows.extend(_trial_rows(witness_id, millis, inputs[index], audio, requested, is_background=False))
+    # The protocol names the background recording; its file name is not a role.
+    rows.extend(
+        _trial_rows(
+            witness_id,
+            millis,
+            protocol["background_file"],
+            background,
+            {"noise_floor", "capture_duration"} & set(requested),
+            is_background=True,
+        )
+    )
     rows.extend(_across(witness_id, millis, inputs, trials, background, requested))
     for row in rows:
         row["session_id"] = build["session_id"]
@@ -65,7 +75,15 @@ def observations(package: Path, witness_id: str, requested: list[str]) -> dict:
     }
 
 
-def _trial_rows(witness_id: str, millis: int, relative: str, audio: dict, requested: set[str] | list[str]) -> list[dict]:
+def _trial_rows(
+    witness_id: str,
+    millis: int,
+    relative: str,
+    audio: dict,
+    requested: set[str] | list[str],
+    *,
+    is_background: bool,
+) -> list[dict]:
     rows = []
     wanted = set(requested)
     peak, rms, clipped = _levels(audio)
@@ -75,7 +93,7 @@ def _trial_rows(witness_id: str, millis: int, relative: str, audio: dict, reques
         rows.append(_row(witness_id, millis, "peak_amplitude_ratio", peak, "dimensionless", relative))
     if "rms_level" in wanted:
         rows.append(_row(witness_id, millis, "rms_amplitude_ratio", rms, "dimensionless", relative))
-    if "noise_floor" in wanted and "background" in Path(relative).name:
+    if "noise_floor" in wanted and is_background:
         rows.append(_row(witness_id, millis, "noise_floor_rms_ratio", rms, "dimensionless", relative))
     if "peak_frequencies" in wanted or "dominant_spectral_peaks" in wanted:
         frequency = _dominant_hz(audio["samples"], audio["rate"])

@@ -2,7 +2,7 @@
 
 A successful capture and a successful verification do two narrow things.
 
-Verification means the package's regular files match the manifest's paths, byte lengths, media types, and SHA-256 digests, and the records follow this contract. The verifier reports that as `INTEGRITY_VERIFIED`.
+Verification means the package's regular files match the manifest's paths, byte lengths, media types, and SHA-256 digests, and the records follow this contract. When the ledger also shows that the manifest is the witness's first seal, the verifier reports `INTEGRITY_VERIFIED`. Without the ledger it reports `SEAL_UNANCHORED`: the files match the included manifest, and nothing more is shown.
 
 When the required photographs, environment rows, mass, dimension, protocol, and three repeated trials plus a background capture are present, the verifier may also report `BUILD_RESPONSE_OBSERVED`. That is a statement about the tested build as a coupled system.
 
@@ -18,7 +18,7 @@ When the required photographs, environment rows, mass, dimension, protocol, and 
 
 ## Corrections
 
-Raw bytes are not rewritten. A later manifest replacement may add `derived/` and `reports/` files. It refuses a changed or added file outside those directories. A correction of the build record is a new witness id that names the id it supersedes. An id that was burned for a write that did not finish cannot be reused.
+Raw bytes are not rewritten. `derived/observations.json` and `reports/WITNESS-REPORT.md` sit outside the seal, so adding them does not change the manifest. A manifest replacement refuses a changed or added file anywhere in the evidence. A correction of the build record is a new witness id that names the id it supersedes; that id must be published in the same ledger. An id that was burned for a write that did not finish cannot be reused.
 
 ## Private evidence
 

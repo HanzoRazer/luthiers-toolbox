@@ -271,5 +271,3 @@ def _calibration_unverified(docs: dict) -> bool:
     for row in docs["environment"] + docs["measurements"]:
         statuses.append(str(row.get("calibration_status") or ""))
     return any(item != CALIBRATION_VERIFIED for item in statuses)
-
-

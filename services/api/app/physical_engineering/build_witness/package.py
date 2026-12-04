@@ -14,6 +14,7 @@ import json
 import os
 from pathlib import Path
 
+from app.physical_engineering.build_witness import strict_json
 from app.physical_engineering.build_witness.create import (  # noqa: F401 - re-export
     create_package,
     reservation_path,
@@ -25,6 +26,7 @@ from app.physical_engineering.build_witness.findings import (
     exit_code,
     finding,
 )
+from app.physical_engineering.build_witness.ids import is_identifier
 from app.physical_engineering.build_witness.layout import misplaced_files, sealed_files
 from app.physical_engineering.build_witness.paths import (
     MANIFEST_NAME,
@@ -37,6 +39,7 @@ from app.physical_engineering.build_witness.paths import (
 )
 from app.physical_engineering.build_witness.repository import (
     LedgerError,
+    LedgerIOError,
     WitnessRepository,
 )
 from app.physical_engineering.build_witness.schema_check import (
@@ -54,6 +57,7 @@ from app.physical_engineering.build_witness.vocabulary import (
     CAPTURE_INCOMPLETE,
     INTEGRITY_VERIFIED,
     METHOD_REVIEW_PENDING,
+    SEAL_UNANCHORED,
 )
 
 __all__ = ["PackageError", "create_package", "default_ledger", "ingest_package", "verify_package"]
@@ -76,11 +80,20 @@ def ingest_package(package: Path, *, replace: bool = False, repository: WitnessR
     package = Path(package)
     repository = repository or default_ledger(package)
     try:
-        files = evidence_files(package)
+        return _ingest(package, replace, repository)
     except PathPolicyError as exc:
         raise PackageError(exc.args[0], 2) from exc
     except OSError as exc:
-        raise PackageError(str(exc), 3) from exc
+        raise PackageError(f"could not read or write the package: {exc}", 3) from exc
+
+
+# Findings that mean a document cannot be read one way only, or was not
+# checked for claims. Sealing it would seal something the verifier never saw.
+_UNSEALABLE = frozenset({"duplicate_key", "unscannable_document", "document_too_large"})
+
+
+def _ingest(package: Path, replace: bool, repository: WitnessRepository) -> dict:
+    files = evidence_files(package)
     misplaced = misplaced_files(files)
     if misplaced:
         raise PackageError("files outside the evidence layout: " + ", ".join(misplaced), 2)
@@ -90,10 +103,28 @@ def ingest_package(package: Path, *, replace: bool = False, repository: WitnessR
     docs, findings = load_package_docs(package)
     if any(item.severity == "authority" for item in findings):
         raise PackageError("prohibited authority claim", 4)
+    unsealable = [item.message for item in findings if item.code in _UNSEALABLE]
+    if unsealable:
+        raise PackageError("refusing to seal a document that was not fully checked: " + unsealable[0], 1)
     payload = _manifest_payload(package, sealed_files(files), docs, findings)
     problems = schema_findings(WITNESS_MANIFEST, payload, MANIFEST_NAME)
     if problems:
         raise PackageError("refusing to write a manifest that breaks its schema: " + problems[0].message)
+    witness_id = (docs.get("build") or {}).get("witness_id")
+    if not is_identifier(witness_id) or not witness_id.startswith("pem_witness_"):
+        # The id names the ledger entry; anything else must never become a path.
+        raise PackageError("BUILD-RECORD.json witness_id is not a witness identifier; nothing was sealed", 1)
+    predecessor = (docs.get("build") or {}).get("supersedes_witness_id")
+    if predecessor is not None:
+        if predecessor == witness_id:
+            raise PackageError("a witness cannot supersede itself", 1)
+        try:
+            # Grammar is the schema's finding; a well-formed id must name a published witness.
+            published = not is_identifier(predecessor) or repository.published_path(predecessor) is not None
+        except LedgerError as exc:
+            raise PackageError(str(exc), 3 if isinstance(exc, LedgerIOError) else 1) from exc
+        if not published:
+            raise PackageError(f"supersedes_witness_id {predecessor} is not a witness published in this ledger", 1)
     body = json.dumps(payload, indent=2) + "\n"
     if manifest_path.exists() and manifest_path.read_bytes() != body.encode("utf-8"):
         raise PackageError(
@@ -103,6 +134,8 @@ def ingest_package(package: Path, *, replace: bool = False, repository: WitnessR
         )
     try:
         repository.seal(payload["witness_id"], hashlib.sha256(body.encode("utf-8")).hexdigest())
+    except LedgerIOError as exc:
+        raise PackageError(str(exc), 3) from exc
     except LedgerError as exc:
         raise PackageError(str(exc), 2) from exc
     _publish_manifest(package, payload, body)
@@ -114,13 +147,14 @@ def verify_package(package: Path, *, repository: WitnessRepository | None = None
     findings: list[Finding] = []
     docs: dict = {}
     manifest_checked = False
+    anchored = False
     try:
         if package.is_symlink():
             findings.append(finding("integrity", "symlink_directory", "package root is a symlink"))
         elif not package.is_dir():
             findings.append(finding("io", "not_a_directory", "package path is not a directory"))
         else:
-            manifest_checked = _verify_contents(package, repository or default_ledger(package), docs, findings)
+            manifest_checked, anchored = _verify_contents(package, repository or default_ledger(package), docs, findings)
     except PathPolicyError as exc:
         findings.append(finding("integrity", exc.code, str(exc)))
     except OSError as exc:
@@ -130,10 +164,13 @@ def verify_package(package: Path, *, repository: WitnessRepository | None = None
         # be checked" (exit 3), never a pass and never a traceback.
         findings.append(finding("io", "verifier_error", f"{type(exc).__name__}: {exc}"))
     code = exit_code(findings)
-    # INTEGRITY_VERIFIED requires a manifest that was present, well formed,
-    # bound to this record and the ledger, and matched every file.
+    # integrity_ok: a manifest that was present, well formed, bound to this
+    # record, and matched every file. INTEGRITY_VERIFIED additionally needs
+    # the ledger to show that manifest is the witness's first seal; without
+    # the ledger the result says SEAL_UNANCHORED instead.
     integrity_ok = manifest_checked and not any(item.severity in {"integrity", "io"} for item in findings)
-    states = _output_states(code, integrity_ok, _calibration_unverified(docs))
+    seal_anchored = integrity_ok and anchored
+    states = _output_states(code, integrity_ok, seal_anchored, _calibration_unverified(docs))
     record = docs.get("build")
     witness_id = record.get("witness_id") if isinstance(record, dict) else None
     return {
@@ -146,12 +183,14 @@ def verify_package(package: Path, *, repository: WitnessRepository | None = None
         "material_property_witness": False,
         "production_ready": False,
         "scientific_approval": False,
+        "seal_anchored": seal_anchored and code != 4,
         "states": states,
         "witness_id": witness_id,
     }
 
 
-def _verify_contents(package: Path, repository: WitnessRepository, docs: dict, findings: list[Finding]) -> bool:
+def _verify_contents(package: Path, repository: WitnessRepository, docs: dict, findings: list[Finding]) -> tuple[bool, bool]:
+    """Run every check. Returns (manifest checked, seal anchored in the ledger)."""
     files = evidence_files(package)
     for relative in misplaced_files(files):
         findings.append(finding("integrity", "misplaced_file", "file outside the evidence layout: " + relative))
@@ -161,13 +200,15 @@ def _verify_contents(package: Path, repository: WitnessRepository, docs: dict, f
     manifest_findings, listed = _check_manifest(package, sealed_files(files), docs)
     findings.extend(manifest_findings)
     manifest_checked = not manifest_findings
+    anchored = False
     if manifest_checked:
         findings.extend(_check_references(docs.get("evidence_refs") or set(), listed))
-        findings.extend(_check_ledger(package, repository, docs))
+        ledger_findings, anchored = _check_ledger(package, repository, docs)
+        findings.extend(ledger_findings)
     evidence_ok = manifest_checked and not any(item.severity != "warning" for item in findings)
     _, derived_findings = check_derived(package, docs, listed, evidence_ok)
     findings.extend(derived_findings)
-    return manifest_checked
+    return manifest_checked, anchored
 
 
 def trusted_derived(package: Path, docs: dict) -> dict | None:
@@ -192,32 +233,60 @@ def _check_references(refs: set[str], listed: dict[str, dict]) -> list[Finding]:
     return found
 
 
-def _check_ledger(package: Path, repository: WitnessRepository, docs: dict) -> list[Finding]:
-    witness_id = (docs.get("build") or {}).get("witness_id")
+def _check_ledger(package: Path, repository: WitnessRepository, docs: dict) -> tuple[list[Finding], bool]:
+    """Compare the manifest with the ledger's first seal, and check lineage.
+
+    Returns the findings and whether the seal is anchored. With no ledger
+    the files can still match the included manifest, but nothing shows that
+    manifest is the first seal: a warning, and the seal is not anchored.
+    """
+    build = docs.get("build") or {}
+    witness_id = build.get("witness_id")
     if not repository.root.is_dir():
-        return [finding("warning", "ledger_unavailable", f"no ledger at {repository.root}; the first seal was not compared")]
-    if not isinstance(witness_id, str):
-        return []
-    anchored = repository.sealed_digest(witness_id)
-    if anchored is None:
-        return [finding("integrity", "seal_not_anchored", "the ledger has no seal for this witness")]
-    if anchored != sha256_file(package / MANIFEST_NAME):
-        return [finding("integrity", "seal_mismatch", "the manifest is not the one first sealed for this witness")]
-    return []
+        return [
+            finding(
+                "warning",
+                "ledger_unavailable",
+                f"no ledger at {repository.root}; the files match the included manifest, "
+                "but it was not compared with the first seal (SEAL_UNANCHORED)",
+            )
+        ], False
+    if not is_identifier(witness_id):
+        return [finding("integrity", "seal_not_anchored", "the record has no witness identifier to look up in the ledger")], False
+    try:
+        digest = repository.sealed_digest(witness_id)
+        predecessor = build.get("supersedes_witness_id")
+        # A malformed id is a record schema finding; a well-formed one must be published.
+        predecessor_published = not is_identifier(predecessor) or repository.published_path(predecessor) is not None
+    except LedgerError as exc:
+        return [finding("io", "ledger_unreadable", str(exc))], False
+    found = []
+    if digest is None:
+        found.append(finding("integrity", "seal_not_anchored", "the ledger has no seal for this witness"))
+    elif digest != sha256_file(package / MANIFEST_NAME):
+        found.append(finding("integrity", "seal_mismatch", "the manifest is not the one first sealed for this witness"))
+    if not predecessor_published:
+        found.append(
+            finding("integrity", "unknown_predecessor", f"supersedes_witness_id {predecessor} is not a witness published in this ledger")
+        )
+    return found, not found
 
 
 def _authority_states() -> list[str]:
     return ["REFERENCE_COMPARISON_BLOCKED", "SCIENTIFIC_INTERPRETATION_PENDING"]
 
 
-def _output_states(code: int, integrity_ok: bool, calibration_unverified: bool) -> list[str]:
+def _output_states(code: int, integrity_ok: bool, seal_anchored: bool, calibration_unverified: bool) -> list[str]:
     if code == 4:
         return _authority_states()
     states = [METHOD_REVIEW_PENDING, "REFERENCE_COMPARISON_BLOCKED", "SCIENTIFIC_INTERPRETATION_PENDING"]
+    # Bytes matching the included manifest is not the same as that manifest
+    # being the witness's first seal. Only the ledger shows the second.
+    integrity_state = INTEGRITY_VERIFIED if seal_anchored else SEAL_UNANCHORED
     if code == 0:
-        states.extend([CAPTURE_COMPLETE, BUILD_RESPONSE_OBSERVED, INTEGRITY_VERIFIED])
+        states.extend([CAPTURE_COMPLETE, BUILD_RESPONSE_OBSERVED, integrity_state])
     elif integrity_ok and code == 1:
-        states.extend([CAPTURE_INCOMPLETE, INTEGRITY_VERIFIED])
+        states.extend([CAPTURE_INCOMPLETE, integrity_state])
     else:
         states.append(CAPTURE_INCOMPLETE)
     if calibration_unverified and code in (0, 1):
@@ -235,8 +304,10 @@ def _check_manifest(package: Path, files: list[str], docs: dict) -> tuple[list[F
     if not path.is_file() or not sums.is_file():
         return [finding("malformed", "missing_manifest", "manifest or SHA256SUMS is absent")], {}
     try:
-        manifest = json.loads(path.read_text(encoding="utf-8"))
+        manifest = strict_json.loads(path.read_text(encoding="utf-8"))
         sums_text = sums.read_text(encoding="utf-8")
+    except strict_json.DuplicateKeyError as exc:
+        return [finding("integrity", "duplicate_key", f"{MANIFEST_NAME}: {exc}; the manifest is ambiguous")], {}
     except (json.JSONDecodeError, UnicodeDecodeError, RecursionError):
         return [finding("malformed", "schema_version", "manifest is not UTF-8 JSON")], {}
     if not isinstance(manifest, dict):

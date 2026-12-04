@@ -8,7 +8,6 @@ unit or fills in a missing room condition.
 from __future__ import annotations
 
 import csv
-import json
 from pathlib import Path
 
 from PIL import Image
@@ -16,7 +15,9 @@ from PIL import Image
 from app.physical_engineering.build_witness.authority import scan as scan_authority
 from app.physical_engineering.build_witness.findings import Finding, finding
 from app.physical_engineering.build_witness.ids import is_identifier
+from app.physical_engineering.build_witness.json_documents import parse_json_text, read_json_document
 from app.physical_engineering.build_witness.layout import (
+    DERIVED_OBSERVATIONS,
     IMAGE_DIR,
     RAW_DIR,
     ROOT_RECORDS,
@@ -129,25 +130,36 @@ def _scan_other_documents(package: Path, findings: list[Finding]) -> None:
     """Authority scan of every JSON and CSV file that is not a parsed record.
 
     This covers ``derived/observations.json`` and any sensor or note file
-    under ``raw/``. A file that does not parse is not read as a claim here;
-    the derived document is separately refused if it does not parse.
+    under ``raw/``. A file that cannot be read is not silently passed: it
+    could hold a claim the scan never saw, so it is malformed (exit 1) and
+    ingest refuses to seal it. ``derived/observations.json`` is the exception:
+    it sits outside the seal and ``check_derived`` refuses it (exit 2).
     """
     skip = ROOT_RECORDS | {MANIFEST_NAME}
     for relative in relative_files(package):
         if relative in skip or not relative.lower().endswith((".json", ".csv")):
             continue
+        derived = relative == DERIVED_OBSERVATIONS
         path = package / relative
         if path.stat().st_size > _SCAN_LIMIT:
             findings.append(finding("malformed", "document_too_large", relative + " is too large to check"))
             continue
         try:
             text = path.read_text(encoding="utf-8")
-            if relative.lower().endswith(".json"):
-                content: object = json.loads(text)
-            else:
+        except UnicodeDecodeError:
+            if not derived:
+                findings.append(finding("malformed", "unscannable_document", relative + " is not UTF-8; it was not checked for claims"))
+            continue
+        if relative.lower().endswith(".json"):
+            content = parse_json_text(text, relative, findings, report=not derived)
+            if content is None:
+                continue
+        else:
+            try:
                 content = list(csv.reader(text.splitlines()))
-        except (UnicodeDecodeError, json.JSONDecodeError, csv.Error, RecursionError):
-            continue  # not readable as a claim; derived/observations.json is refused separately
+            except csv.Error as exc:
+                findings.append(finding("malformed", "unscannable_document", f"{relative}: {exc}; it was not checked for claims"))
+                continue
         scan_authority(content, relative, findings)
 
 
@@ -172,10 +184,8 @@ def _read_json(path: Path, findings: list[Finding]) -> dict | None:
     if not path.is_file():
         findings.append(finding("malformed", "missing_policy", path.name + " is absent"))
         return None
-    try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError, UnicodeDecodeError, RecursionError):
-        findings.append(finding("malformed", "schema_version", path.name + " is not UTF-8 JSON"))
+    payload = read_json_document(path, findings)
+    if payload is None:
         return None
     if not isinstance(payload, dict):
         findings.append(finding("malformed", "schema_version", path.name + " is not an object"))
@@ -188,11 +198,7 @@ def _read_json(path: Path, findings: list[Finding]) -> dict | None:
 def _read_optional_json(path: Path, findings: list[Finding]) -> dict | None:
     if not path.is_file():
         return None
-    try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError, UnicodeDecodeError, RecursionError):
-        findings.append(finding("malformed", "schema_version", path.name + " is not UTF-8 JSON"))
-        return None
+    payload = read_json_document(path, findings)
     return payload if isinstance(payload, dict) else None
 
 
@@ -468,5 +474,3 @@ def _check_protocol(package: Path, protocol: dict, measurements: list[dict[str, 
             findings.append(finding("malformed", "missing_policy", key))
     _check_trial_groups(package, protocol, findings)
     _check_audio_rows(protocol, measurements, findings)
-
-

@@ -8,7 +8,7 @@
   "change_type": "feat",
   "behavior_change": "Adds a library and five CLIs for an external evidence package. No API route, calculator, or existing evidence record changes.",
   "risk_level": "medium",
-  "risk_statement": "Medium evidence-integrity risk; low production-runtime risk. No route or production workflow is added. The verifier is new evidence-ingestion, filesystem, parsing, integrity, and reporting code, and an error in it could certify a package as intact or complete when it is not. Round 4 narrows that: one seal per witness anchored in the ledger, a fixed evidence layout, prohibited claims checked everywhere, and derived output recomputed before it is trusted. Residual: the ledger must be protected like the evidence (an actor who can rewrite both can forge a seal), Windows directory junctions are not detected, and the analyzer's 256-sample frequency resolution is unchanged.",
+  "risk_statement": "Medium evidence-integrity risk; low production-runtime risk. No route or production workflow is added. The verifier is new evidence-ingestion, filesystem, parsing, integrity, and reporting code, and an error in it could certify a package as intact or complete when it is not. Round 4 narrows that: one seal per witness anchored in the ledger, a fixed evidence layout, prohibited claims checked everywhere, and derived output recomputed before it is trusted. Round 5 closes the review findings at 52742f3d: package JSON with a repeated key is refused and every pair is still scanned for claims; a JSON or CSV file that cannot be checked is reported, not passed; INTEGRITY_VERIFIED requires the ledger anchor (without it the result is SEAL_UNANCHORED); a failed create leaves no package; ledger I/O is a PackageError; a correction must name a published witness; the noise floor uses the protocol's background role; and a record id can no longer name a ledger path. Residual: the ledger must be protected like the evidence (an actor who can rewrite both can forge a seal), Windows directory junctions are not detected, and the analyzer's 256-sample frequency resolution is unchanged.",
   "scope": {
     "paths_in_scope": [
       ".cbsp21/patches/pem-build-witness-001.json",
@@ -28,6 +28,7 @@
       "services/api/app/physical_engineering/build_witness/derived_check.py",
       "services/api/app/physical_engineering/build_witness/findings.py",
       "services/api/app/physical_engineering/build_witness/ids.py",
+      "services/api/app/physical_engineering/build_witness/json_documents.py",
       "services/api/app/physical_engineering/build_witness/layout.py",
       "services/api/app/physical_engineering/build_witness/package.py",
       "services/api/app/physical_engineering/build_witness/paths.py",
@@ -39,6 +40,7 @@
       "services/api/app/physical_engineering/build_witness/schemas/pem_derived_observations_v1.schema.json",
       "services/api/app/physical_engineering/build_witness/schemas/pem_measurement_observation_v1.schema.json",
       "services/api/app/physical_engineering/build_witness/schemas/pem_test_protocol_v1.schema.json",
+      "services/api/app/physical_engineering/build_witness/strict_json.py",
       "services/api/app/physical_engineering/build_witness/templates.py",
       "services/api/app/physical_engineering/build_witness/validate.py",
       "services/api/app/physical_engineering/build_witness/validate_capture.py",
@@ -49,6 +51,7 @@
       "services/api/tests/physical_engineering/test_build_witness_contract.py",
       "services/api/tests/physical_engineering/test_build_witness_integrity.py",
       "services/api/tests/physical_engineering/test_build_witness_measurements.py",
+      "services/api/tests/physical_engineering/test_build_witness_review_hardening.py",
       "services/api/tests/physical_engineering/test_build_witness_schemas.py"
     ],
     "files_expected_to_change": [
@@ -69,6 +72,7 @@
       "services/api/app/physical_engineering/build_witness/derived_check.py",
       "services/api/app/physical_engineering/build_witness/findings.py",
       "services/api/app/physical_engineering/build_witness/ids.py",
+      "services/api/app/physical_engineering/build_witness/json_documents.py",
       "services/api/app/physical_engineering/build_witness/layout.py",
       "services/api/app/physical_engineering/build_witness/package.py",
       "services/api/app/physical_engineering/build_witness/paths.py",
@@ -80,6 +84,7 @@
       "services/api/app/physical_engineering/build_witness/schemas/pem_derived_observations_v1.schema.json",
       "services/api/app/physical_engineering/build_witness/schemas/pem_measurement_observation_v1.schema.json",
       "services/api/app/physical_engineering/build_witness/schemas/pem_test_protocol_v1.schema.json",
+      "services/api/app/physical_engineering/build_witness/strict_json.py",
       "services/api/app/physical_engineering/build_witness/templates.py",
       "services/api/app/physical_engineering/build_witness/validate.py",
       "services/api/app/physical_engineering/build_witness/validate_capture.py",
@@ -90,6 +95,7 @@
       "services/api/tests/physical_engineering/test_build_witness_contract.py",
       "services/api/tests/physical_engineering/test_build_witness_integrity.py",
       "services/api/tests/physical_engineering/test_build_witness_measurements.py",
+      "services/api/tests/physical_engineering/test_build_witness_review_hardening.py",
       "services/api/tests/physical_engineering/test_build_witness_schemas.py"
     ]
   },
@@ -99,6 +105,10 @@
   },
   "verification": {
     "commands_run": [
+      "round 5: cd services/api && python -m pytest tests/physical_engineering -q -> 329 passed, 1 skipped (Windows)",
+      "round 5: reproduction script for the 10 review items (duplicate keys in a record and in raw JSON, unparseable raw JSON, missing ledger, publish failure after rename, ledger root a file, unpublished predecessor, background filename x2, witness_id path traversal) -> all 10 wrong at 52742f3d, all 10 correct after",
+      "round 5: mutation check, 12 single-fix reversions (strict parse, pair scan, anchor state, create rollback, predecessor at create and verify, background role, ledger id grammar, half-written seal, unscannable document, ingest refusal, ledger OSError) -> 12 of 12 fail the new tests",
+      "round 5: ci/file_size_gate.py OK, ci/router_count_gate.py 1228 = baseline, check_complexity OK, check_bare_except OK, check_duplication 0 groups, git diff --check clean; ruff 11 findings, same as 52742f3d, none new",
       "cd services/api && python -m pytest tests/physical_engineering/test_build_witness_contract.py tests/physical_engineering/test_build_witness_integrity.py tests/physical_engineering/test_build_witness_measurements.py tests/physical_engineering/test_build_witness_schemas.py tests/physical_engineering/test_build_witness_boundary.py tests/physical_engineering/test_evidence_artifact_v1.py -q --no-cov, run 3 times -> 126 passed, 1 skipped each time (Windows: case-collision test skips on a case-insensitive filesystem)",
       "cd services/api && python -m pytest tests/physical_engineering/test_build_witness_boundary.py -k 'creator or reservation or race', run 20 times -> 5 passed each time",
       "cd services/api && python -m pytest tests/physical_engineering -q --no-cov -> 302 passed, 1 skipped",
@@ -218,6 +228,12 @@
       "behavior_change": "New library. Existing proposal evidence records are unchanged."
     },
     {
+      "path": "services/api/app/physical_engineering/build_witness/json_documents.py",
+      "intent": "Reads one package JSON document into findings through strict_json; split from validate.py to stay under the 500-line file-size gate.",
+      "risk": "medium",
+      "behavior_change": "New library module."
+    },
+    {
       "path": "services/api/app/physical_engineering/build_witness/layout.py",
       "intent": "Defines the sealed evidence layout and the two recognized generated products.",
       "risk": "medium",
@@ -284,6 +300,12 @@
       "behavior_change": "New schema. No existing schema is redefined."
     },
     {
+      "path": "services/api/app/physical_engineering/build_witness/strict_json.py",
+      "intent": "One JSON reading for every package document: a repeated key is refused, and every pair is kept for the authority scan so a claim behind a duplicate is still found.",
+      "risk": "medium",
+      "behavior_change": "New library module. Package JSON with a repeated key no longer verifies or seals."
+    },
+    {
       "path": "services/api/app/physical_engineering/build_witness/templates.py",
       "intent": "Build-response witness library. It is not exported from the physical-engineering package.",
       "risk": "low",
@@ -342,6 +364,12 @@
       "intent": "Synthetic contract, integrity, and measurement tests. Audio is generated in the test.",
       "risk": "low",
       "behavior_change": "New tests."
+    },
+    {
+      "path": "services/api/tests/physical_engineering/test_build_witness_review_hardening.py",
+      "intent": "Regression tests for the round 5 review findings: duplicate keys, unscannable documents, the ledger anchor, create rollback, ledger I/O, correction lineage, the background role, and ledger path safety.",
+      "risk": "low",
+      "behavior_change": "Tests only."
     },
     {
       "path": "services/api/tests/physical_engineering/test_build_witness_schemas.py",

@@ -17,7 +17,7 @@
   "properties": {
     "schema_id": {"const": "pem_build_witness"},
     "schema_version": {"const": "1"},
-    "witness_id": {"type": "string"},
+    "witness_id": {"type": "string", "pattern": "^pem_witness_[0-9]+_[0-9a-f]{32}$"},
     "witness_class": {"const": "BUILD_RESPONSE_WITNESS"},
     "authority_boundary_id": {"const": "PEM-BUILD-WITNESS-001"},
     "literature_reconciliation_status": {"const": "BLOCKED_BEFORE_PREFLIGHT"},

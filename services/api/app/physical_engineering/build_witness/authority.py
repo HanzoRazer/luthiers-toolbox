@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 
 from app.physical_engineering.build_witness.findings import Finding, finding
+from app.physical_engineering.build_witness.strict_json import Pairs
 from app.physical_engineering.build_witness.vocabulary import (
     BUILD_RESPONSE_OBSERVED,
     CALIBRATION_UNVERIFIED,
@@ -56,15 +57,18 @@ def scan(value: object, where: str, findings: list[Finding]) -> None:
     while stack:
         item = stack.pop()
         if isinstance(item, dict):
-            _scan_dict(item, where, findings, stack)
+            _scan_pairs(item.items(), where, findings, stack)
+        elif isinstance(item, Pairs):
+            # An object read with every pair kept: a duplicate key cannot hide a claim.
+            _scan_pairs(item, where, findings, stack)
         elif isinstance(item, list):
             stack.extend(item)
         elif is_prohibited(item):
             findings.append(finding("authority", "prohibited_value", f"{where}: {item}"))
 
 
-def _scan_dict(value: dict, where: str, findings: list[Finding], stack: list) -> None:
-    for key, item in value.items():
+def _scan_pairs(pairs, where: str, findings: list[Finding], stack: list) -> None:
+    for key, item in pairs:
         if is_prohibited(key):
             findings.append(finding("authority", "prohibited_key", f"{where}: {key}"))
         if key == "witness_class":

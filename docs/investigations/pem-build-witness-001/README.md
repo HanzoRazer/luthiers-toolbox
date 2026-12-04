@@ -48,7 +48,7 @@ python scripts/verify_build_witness.py \
 
 Verifier exits: `0` intact and complete, `1` malformed or incomplete, `2` bytes or digests disagree, `3` the check could not be run, `4` a prohibited authority claim.
 
-`analyze_build_response.py` runs only after exit `0`. It writes descriptive duration, level, spectral-peak, envelope-ratio, and repeatability figures to `derived/observations.json`. `--derive moe`, `--infer-species`, and `--compare-reference` exit `4` and write nothing. Neither analysis nor the report rewrites the evidence seal.
+`analyze_build_response.py` runs only after exit `0`. It writes descriptive duration, level, spectral-peak, envelope-ratio, and repeatability figures to `derived/observations.json`. The noise floor is measured on the recording `TEST-PROTOCOL.json` names as `background_file`, whatever its file name. `--derive moe`, `--infer-species`, and `--compare-reference` exit `4` and write nothing. Neither analysis nor the report rewrites the evidence seal.
 
 `create_build_witness.py`, `ingest_build_witness.py` and `verify_build_witness.py` use the ledger `pem-witness-ledger` beside the package unless `--registry` names another. Keep the ledger with the evidence and protect it like the evidence: it records which witness ids are used and the first seal of each.
 
@@ -58,11 +58,19 @@ Verifier exits: `0` intact and complete, `1` malformed or incomplete, `2` bytes 
 
 If a creator is killed, its reservation stays behind, and the next `create` for that destination fails with the reservation's path. Recovery: make sure no `create` is running and that the destination does not exist, remove the reservation directory, and run `create` again. The ids the interrupted run burned stay burned.
 
+The publication is recorded in the ledger while the reservation is still held. If the ledger refuses or cannot be written, the new package is moved back out of the destination and removed, so a failed `create` leaves no package. A ledger that cannot be read or written is exit `3` with a message, not a traceback.
+
+A correction is created with `--supersedes <witness id>`. That witness must already be published in the same ledger, or `create` refuses before burning any id. Ingest refuses a record that supersedes itself or names a witness the ledger has not published.
+
 ## Package layout and the seal
 
 The evidence is the root records (`BUILD-RECORD.json`, `TEST-PROTOCOL.json`, `EQUIPMENT.json`, `ENVIRONMENT.csv`, `MEASUREMENTS.csv`, `READ-ME-FIRST.txt`) and everything under `raw/`. Recordings must be WAV files under `raw/audio/`, photographs PNG files under `raw/images/`, and every other evidence reference (`raw_evidence_ref`, a material `evidence_ref`) must point under `raw/`. Every referenced file must appear in the sealed manifest with the same length and digest.
 
-Ingest seals the evidence once. Before writing the manifest it records the manifest's SHA-256 in the ledger. A witness is never resealed with different bytes: deleting the manifest and ingesting again, or ingesting with `--replace-manifest` after anything sealed has changed, is refused. Re-running ingest on unchanged evidence is allowed and writes the same bytes. A correction is a new witness that supersedes the old one. When the ledger is present, verify also requires the manifest to be the one the ledger anchored. Without a ledger, verify reports a `ledger_unavailable` warning.
+Ingest seals the evidence once. Before writing the manifest it records the manifest's SHA-256 in the ledger. A witness is never resealed with different bytes: deleting the manifest and ingesting again, or ingesting with `--replace-manifest` after anything sealed has changed, is refused. Re-running ingest on unchanged evidence is allowed and writes the same bytes. A correction is a new witness that supersedes the old one. When the ledger is present, verify also requires the manifest to be the one the ledger anchored, and a `supersedes_witness_id` to name a witness the ledger published.
+
+Without a ledger, verification is still possible but says less. The files can be shown to match the included manifest, but not that the manifest is the witness's first seal. The verifier then reports a `ledger_unavailable` warning, `seal_anchored: false`, and the state `SEAL_UNANCHORED` in place of `INTEGRITY_VERIFIED`. Only a ledger-anchored package carries `INTEGRITY_VERIFIED`. A ledger entry that is not a SHA-256 digest is exit `3`: restore the ledger from its backup, do not delete the entry to reseal.
+
+Ingest uses the record's `witness_id` as the ledger entry name, so it refuses to seal a record whose `witness_id` is not a witness identifier.
 
 Two generated products may sit outside the seal: `derived/observations.json` and `reports/WITNESS-REPORT.md`. Any other file, under `derived/`, `reports/`, or anywhere else, is refused (exit `2`).
 
@@ -82,6 +90,8 @@ The last check shows the numbers were not edited. Any failure is exit `2`, and t
 ## What the verifier enforces
 
 Prohibited claims. Every JSON document, every CSV row, every JSON or CSV file under `raw/`, and the derived observations are scanned for prohibited authority claims, both as keys and as whole values, regardless of case or separators: `intrinsic_moe`, `Intrinsic-MOE` and `INTRINSIC MOE` are one claim. A sentence that mentions the words is not a claim. A prohibited claim is exit `4` and never comes with `INTEGRITY_VERIFIED`. Ingest refuses to seal it.
+
+JSON. Every package JSON document is read one way only. An object that repeats a key is ambiguous, because one reader keeps the first value and another the last, so it is refused: `duplicate_key`, malformed in a record (exit `1`), integrity in the manifest or derived observations (exit `2`). The authority scan still reads every pair, so a claim hidden behind a later duplicate is exit `4`. A JSON or CSV file under `raw/` that cannot be read as UTF-8 JSON or CSV is `unscannable_document` (exit `1`): it was not checked for claims, so it is not passed. Ingest refuses to seal a duplicate-key, unscannable, or oversized document.
 
 Identity. `BUILD-RECORD.json` holds the witness and session ids. The verifier requires the same ids in:
 
@@ -111,7 +121,7 @@ Not covered: a Windows directory junction inside the package is not detected as 
 
 ## States
 
-A verified synthetic package can carry `INTEGRITY_VERIFIED` together with `BUILD_RESPONSE_OBSERVED`, `CALIBRATION_UNVERIFIED`, `METHOD_REVIEW_PENDING`, `REFERENCE_COMPARISON_BLOCKED`, and `SCIENTIFIC_INTERPRETATION_PENDING`. `INTEGRITY_VERIFIED` is a verifier result. The stored manifest is not allowed to claim it. It is not scientific approval.
+A verified synthetic package, checked against its ledger, can carry `INTEGRITY_VERIFIED` together with `BUILD_RESPONSE_OBSERVED`, `CALIBRATION_UNVERIFIED`, `METHOD_REVIEW_PENDING`, `REFERENCE_COMPARISON_BLOCKED`, and `SCIENTIFIC_INTERPRETATION_PENDING`. `INTEGRITY_VERIFIED` and `SEAL_UNANCHORED` are verifier results. The stored manifest is not allowed to claim either. Neither is scientific approval.
 
 ## Gates after this increment
 
