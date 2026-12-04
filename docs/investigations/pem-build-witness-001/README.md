@@ -60,7 +60,7 @@ If a creator is killed, its reservation stays behind, and the next `create` for 
 
 The publication is recorded in the ledger while the reservation is still held. If the ledger refuses or cannot be written, the new package is moved back out of the destination and removed, so a failed `create` leaves no package. A ledger that cannot be read or written is exit `3` with a message, not a traceback.
 
-A correction is created with `--supersedes <witness id>`. That witness must already be published in the same ledger, or `create` refuses before burning any id. Ingest refuses a record that supersedes itself or names a witness the ledger has not published.
+A correction is created with `--supersedes <witness id>`. That witness must already be published in the same ledger, or `create` refuses before burning any id. Ingest refuses a record that supersedes itself or names a witness the ledger has not published. Verification reports a record that supersedes itself as an integrity failure (`self_supersession`, exit `2`), with or without a ledger.
 
 ## Package layout and the seal
 
@@ -68,7 +68,7 @@ The evidence is the root records (`BUILD-RECORD.json`, `TEST-PROTOCOL.json`, `EQ
 
 Ingest seals the evidence once. Before writing the manifest it records the manifest's SHA-256 in the ledger. A witness is never resealed with different bytes: deleting the manifest and ingesting again, or ingesting with `--replace-manifest` after anything sealed has changed, is refused. Re-running ingest on unchanged evidence is allowed and writes the same bytes. A correction is a new witness that supersedes the old one. When the ledger is present, verify also requires the manifest to be the one the ledger anchored, and a `supersedes_witness_id` to name a witness the ledger published.
 
-Without a ledger, verification is still possible but says less. The files can be shown to match the included manifest, but not that the manifest is the witness's first seal. The verifier then reports a `ledger_unavailable` warning, `seal_anchored: false`, and the state `SEAL_UNANCHORED` in place of `INTEGRITY_VERIFIED`. Only a ledger-anchored package carries `INTEGRITY_VERIFIED`. A ledger entry that is not a SHA-256 digest is exit `3`: restore the ledger from its backup, do not delete the entry to reseal.
+Without a ledger, verification is still possible but says less. The files can be shown to match the included manifest, but not that the manifest is the witness's first seal. The verifier then reports a `ledger_unavailable` warning, `seal_anchored: false`, and the state `SEAL_UNANCHORED` in place of `INTEGRITY_VERIFIED`. Only a ledger-anchored package carries `INTEGRITY_VERIFIED`. Only a ledger path that does not exist counts as no ledger. A path that exists but is a file, a dangling link, or a directory that cannot be read is a broken ledger: exit `3` (`ledger_unreadable`), never `SEAL_UNANCHORED`. A ledger entry that is not a SHA-256 digest is exit `3`: restore the ledger from its backup, do not delete the entry to reseal.
 
 Ingest uses the record's `witness_id` as the ledger entry name, so it refuses to seal a record whose `witness_id` is not a witness identifier.
 

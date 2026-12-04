@@ -379,3 +379,107 @@ def test_a_ledger_permission_error_is_a_ledger_io_error(tmp_path: Path, monkeypa
     monkeypatch.setattr(os, "open", denied)
     with pytest.raises(LedgerIOError):
         WitnessRepository(tmp_path / "ledger").burn("pem_witness_1_" + "b" * 32)
+
+
+# --- a missing ledger is portable; a broken one is not ---------------------
+
+
+@pytest.mark.parametrize("kind", ["file", "dangling_link"])
+def test_a_ledger_path_that_is_not_a_directory_cannot_be_checked(tmp_path: Path, kind: str) -> None:
+    package = _sealed(tmp_path)
+    ledger = tmp_path / LEDGER
+    (ledger / "sealed").rename(tmp_path / "kept")  # keep the seal out of the way
+    import shutil
+
+    shutil.rmtree(ledger)
+    if kind == "file":
+        ledger.write_text("not a ledger", encoding="utf-8")
+    else:
+        try:
+            ledger.symlink_to(tmp_path / "nowhere", target_is_directory=True)
+        except OSError:
+            pytest.skip("symlinks are not available to this user")
+    result = verify_package(package)
+    assert result["exit_code"] == 3
+    assert "ledger_unreadable" in _codes(result)
+    assert "ledger_unavailable" not in _codes(result)
+    assert result["seal_anchored"] is False
+    assert INTEGRITY_VERIFIED not in result["states"]
+    assert SEAL_UNANCHORED not in result["states"]
+
+
+def test_an_unreadable_ledger_directory_cannot_be_checked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import os
+
+    package = _sealed(tmp_path)
+    ledger = tmp_path / LEDGER
+    real_scandir = os.scandir
+
+    def refuse(path: object = ".") -> object:
+        if Path(path) == ledger:
+            raise PermissionError(13, "Permission denied", str(path))
+        return real_scandir(path)
+
+    monkeypatch.setattr(os, "scandir", refuse)
+    result = verify_package(package)
+    assert result["exit_code"] == 3
+    assert "ledger_unreadable" in _codes(result)
+    assert INTEGRITY_VERIFIED not in result["states"]
+    assert SEAL_UNANCHORED not in result["states"]
+
+
+# --- self-supersession fails verification, with or without a ledger --------
+
+
+def _hand_seal_self_supersession(tmp_path: Path) -> Path:
+    """A package another tool sealed with a record that names itself as predecessor.
+
+    Ingest refuses this record, so the manifest and the ledger seal are
+    rebuilt by hand: the bytes match and the seal is anchored, leaving the
+    lineage as the only fault.
+    """
+    import hashlib
+
+    from app.physical_engineering.build_witness import package as package_mod
+
+    package = _sealed(tmp_path)
+    record_path = package / "BUILD-RECORD.json"
+    witness_id = json.loads(record_path.read_text(encoding="utf-8"))["witness_id"]
+    _edit_record(package, supersedes_witness_id=witness_id)
+    manifest_path = package / "WITNESS-MANIFEST.json"
+    payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    for entry in payload["files"]:
+        if entry["path"] == "BUILD-RECORD.json":
+            entry["sha256"] = hashlib.sha256(record_path.read_bytes()).hexdigest()
+            entry["byte_length"] = record_path.stat().st_size
+    body = json.dumps(payload, indent=2) + "\n"
+    package_mod._publish_manifest(package, payload, body)
+    (tmp_path / LEDGER / "sealed" / witness_id).write_text(
+        hashlib.sha256(body.encode("utf-8")).hexdigest() + "\n", encoding="utf-8"
+    )
+    return package
+
+
+def test_verify_refuses_self_supersession_with_the_ledger(tmp_path: Path) -> None:
+    package = _hand_seal_self_supersession(tmp_path)
+    result = verify_package(package)
+    assert result["exit_code"] == 2
+    assert "self_supersession" in _codes(result)
+    assert "seal_mismatch" not in _codes(result)  # the only fault is the lineage
+    assert result["integrity_ok"] is False
+    assert INTEGRITY_VERIFIED not in result["states"]
+    assert SEAL_UNANCHORED not in result["states"]
+
+
+def test_verify_refuses_self_supersession_without_a_ledger(tmp_path: Path) -> None:
+    package = _hand_seal_self_supersession(tmp_path)
+    import shutil
+
+    shutil.rmtree(tmp_path / LEDGER)
+    result = verify_package(package)
+    assert result["exit_code"] == 2
+    assert "self_supersession" in _codes(result)
+    assert "ledger_unavailable" in _codes(result)
+    assert result["integrity_ok"] is False
+    assert INTEGRITY_VERIFIED not in result["states"]
+    assert SEAL_UNANCHORED not in result["states"]

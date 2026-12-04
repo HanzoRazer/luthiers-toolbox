@@ -197,6 +197,7 @@ def _verify_contents(package: Path, repository: WitnessRepository, docs: dict, f
     loaded_docs, loaded = load_package_docs(package)
     docs.update(loaded_docs)
     findings.extend(loaded)
+    findings.extend(_check_lineage(docs))
     manifest_findings, listed = _check_manifest(package, sealed_files(files), docs)
     findings.extend(manifest_findings)
     manifest_checked = not manifest_findings
@@ -242,6 +243,9 @@ def _check_ledger(package: Path, repository: WitnessRepository, docs: dict) -> t
     """
     build = docs.get("build") or {}
     witness_id = build.get("witness_id")
+    state = _ledger_state(repository.root)
+    if state is not None:
+        return [finding("io", "ledger_unreadable", state)], False
     if not repository.root.is_dir():
         return [
             finding(
@@ -270,6 +274,42 @@ def _check_ledger(package: Path, repository: WitnessRepository, docs: dict) -> t
             finding("integrity", "unknown_predecessor", f"supersedes_witness_id {predecessor} is not a witness published in this ledger")
         )
     return found, not found
+
+
+def _ledger_state(root: Path) -> str | None:
+    """None when the ledger is absent or a readable directory; else why it cannot be read.
+
+    Only a ledger path that does not exist at all is portable verification.
+    A path that exists but is not a readable directory is a broken ledger,
+    not a missing one, and must never pass as SEAL_UNANCHORED.
+    """
+    try:
+        root.stat()
+    except FileNotFoundError:
+        if root.is_symlink():
+            return f"the ledger path {root} is a dangling link"
+        return None
+    except OSError as exc:
+        return f"cannot read the ledger at {root}: {exc}"
+    if not root.is_dir():
+        return f"the ledger path {root} exists but is not a directory"
+    try:
+        with os.scandir(root) as entries:
+            next(entries, None)
+    except OSError as exc:
+        return f"cannot read the ledger at {root}: {exc}"
+    return None
+
+
+def _check_lineage(docs: dict) -> list[Finding]:
+    """A witness can never supersede itself, with or without a ledger."""
+    build = docs.get("build")
+    if not isinstance(build, dict):
+        return []
+    witness_id = build.get("witness_id")
+    if witness_id is not None and build.get("supersedes_witness_id") == witness_id:
+        return [finding("integrity", "self_supersession", f"witness {witness_id} names itself in supersedes_witness_id")]
+    return []
 
 
 def _authority_states() -> list[str]:

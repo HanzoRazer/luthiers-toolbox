@@ -8,7 +8,7 @@
   "change_type": "feat",
   "behavior_change": "Adds a library and five CLIs for an external evidence package. No API route, calculator, or existing evidence record changes.",
   "risk_level": "medium",
-  "risk_statement": "Medium evidence-integrity risk; low production-runtime risk. No route or production workflow is added. The verifier is new evidence-ingestion, filesystem, parsing, integrity, and reporting code, and an error in it could certify a package as intact or complete when it is not. Round 4 narrows that: one seal per witness anchored in the ledger, a fixed evidence layout, prohibited claims checked everywhere, and derived output recomputed before it is trusted. Round 5 closes the review findings at 52742f3d: package JSON with a repeated key is refused and every pair is still scanned for claims; a JSON or CSV file that cannot be checked is reported, not passed; INTEGRITY_VERIFIED requires the ledger anchor (without it the result is SEAL_UNANCHORED); a failed create leaves no package; ledger I/O is a PackageError; a correction must name a published witness; the noise floor uses the protocol's background role; and a record id can no longer name a ledger path. Residual: the ledger must be protected like the evidence (an actor who can rewrite both can forge a seal), Windows directory junctions are not detected, and the analyzer's 256-sample frequency resolution is unchanged.",
+  "risk_statement": "Medium evidence-integrity risk; low production-runtime risk. No route or production workflow is added. The verifier is new evidence-ingestion, filesystem, parsing, integrity, and reporting code, and an error in it could certify a package as intact or complete when it is not. Round 4 narrows that: one seal per witness anchored in the ledger, a fixed evidence layout, prohibited claims checked everywhere, and derived output recomputed before it is trusted. Round 5 closes the review findings at 52742f3d: package JSON with a repeated key is refused and every pair is still scanned for claims; a JSON or CSV file that cannot be checked is reported, not passed; INTEGRITY_VERIFIED requires the ledger anchor (without it the result is SEAL_UNANCHORED); a failed create leaves no package; ledger I/O is a PackageError; a correction must name a published witness; the noise floor uses the protocol's background role; and a record id can no longer name a ledger path. Round 6 (review of 2813bbe3): a ledger path that exists but is a file, a dangling link, or an unreadable directory is exit 3, not portable SEAL_UNANCHORED; and self-supersession fails verification with or without a ledger. Residual: the ledger must be protected like the evidence (an actor who can rewrite both can forge a seal), Windows directory junctions are not detected, and the analyzer's 256-sample frequency resolution is unchanged.",
   "scope": {
     "paths_in_scope": [
       ".cbsp21/patches/pem-build-witness-001.json",
@@ -121,7 +121,11 @@
       "python -m app.ci.check_duplication --threshold 100 -> OK, 0 clone groups within threshold",
       "python -m app.ci.fence_checker_v2 -> exit 0",
       "python scripts/check_protected_paths.py -> exit 0",
-      "ruff on the witness code and tests: 16 findings, down from 22 at b8ea8c3a; none new"
+      "ruff on the witness code and tests: 16 findings, down from 22 at b8ea8c3a; none new",
+      "round 6: cd services/api && python -m pytest tests/physical_engineering -q -> 334 passed, 1 skipped (Windows)",
+      "round 6: the 5 new verifier tests (ledger path a file, a dangling link, an unreadable directory; self-supersession with and without a ledger) -> all 5 fail at 2813bbe3, pass after",
+      "round 6: mutation check, 3 single-fix reversions (ledger state check, lineage check, directory read probe) -> 3 of 3 fail the new tests",
+      "round 6: ci/file_size_gate.py OK (package.py 459 lines), scripts/governance/check_all.py --tier ci OK, git diff --check clean; no new ruff findings"
     ]
   },
   "files": [

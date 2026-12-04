@@ -2,7 +2,7 @@
 
 A successful capture and a successful verification do two narrow things.
 
-Verification means the package's regular files match the manifest's paths, byte lengths, media types, and SHA-256 digests, and the records follow this contract. When the ledger also shows that the manifest is the witness's first seal, the verifier reports `INTEGRITY_VERIFIED`. Without the ledger it reports `SEAL_UNANCHORED`: the files match the included manifest, and nothing more is shown.
+Verification means the package's regular files match the manifest's paths, byte lengths, media types, and SHA-256 digests, and the records follow this contract. When the ledger also shows that the manifest is the witness's first seal, the verifier reports `INTEGRITY_VERIFIED`. Without the ledger (its path does not exist) it reports `SEAL_UNANCHORED`: the files match the included manifest, and nothing more is shown. A ledger path that exists but cannot be read as a directory is exit `3`, not `SEAL_UNANCHORED`. A witness that names itself as its predecessor fails verification in both modes.
 
 When the required photographs, environment rows, mass, dimension, protocol, and three repeated trials plus a background capture are present, the verifier may also report `BUILD_RESPONSE_OBSERVED`. That is a statement about the tested build as a coupled system.
 
