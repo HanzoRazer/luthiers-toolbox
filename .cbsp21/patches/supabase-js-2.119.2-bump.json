@@ -1,0 +1,81 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "SUPABASE_JS_2_119_2_BUMP",
+  "title": "build(deps): bump @supabase/supabase-js from 2.119.0 to 2.119.2",
+  "intent": "Routine Dependabot currency, no advisory. @supabase/supabase-js 2.119.0 -> 2.119.2 in packages/client; the five @supabase sub-packages move in lockstep (supabase-js pins them exactly). Authored by hand because Dependabot cannot author a manifest (CBSP21-NOBORROW-001). Dependabot's 16 peer-flag-only lockfile flips are dropped per main's convention since #432 (ec88eedd).",
+  "change_type": "chore",
+  "behavior_change": "One observable change on the app's path: the X-Client-Info request header value. Lockfile audited by parsing both package-lock.json trees and comparing every `packages` entry in full, not by reading the diff view: against the merge base 9c7be791 the lock moves exactly six node_modules entries, @supabase/{auth-js, functions-js, postgrest-js, realtime-js, storage-js, supabase-js} 2.119.0 -> 2.119.2 (supabase-js's exact pins on the five sub-packages move with it), plus the root dependencies range ^2.119.0 -> ^2.119.2. Entry count 405 -> 405; zero added, zero removed, zero other entries touched. Package diff (npm pack of all six at both versions): auth-js -- types.d.ts doc comments (recovery_code factor hidden) and version string only, NO runtime change, so the signOut/session behaviour that #492 adapted to is untouched; realtime-js, functions-js -- version string / type declarations only; postgrest-js -- dist identical apart from version; storage-js -- object request URLs are validated to stay inside the configured bucket endpoint (path-traversal hardening, see migrations/url-path-boundaries.md); supabase-js -- X-Client-Info header value now built by detectClientEnvironment (browser: 'supabase-js/2.119.2; platform=browser' instead of '...; runtime=web'). App usage: @supabase/supabase-js is imported only by src/auth/supabase.ts, and the client is used for auth only (LoginForm, SignupView, CallbackView, useAuthStore, sdk/core/auth); no call to supabase.storage/.from/.rpc/.channel/.functions exists in packages/client/src, so the storage-js change is unreachable. The X-Client-Info header name is unchanged, so CORS preflight is unaffected; only its value differs.",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/supabase-js-2.119.2-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/supabase-js-2.119.2-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "packages/client/package.json moves @supabase/supabase-js ^2.119.0 -> ^2.119.2 (one line). package-lock.json moves the six @supabase entries 2.119.0 -> 2.119.2 and the root range; nothing else.",
+    "why_not_redundant": "Dependabot currency, stated plainly. No existing manifest covers this diff; borrowing the prior supabase manifest is what CBSP21-NOBORROW-001 refuses."
+  },
+  "verification": {
+    "commands_run": [
+      "failing-gate attribution: both CBSP21 gates on the Dependabot head 95773950 failed because the PR declared no manifest of its own; all other checks passed (trending SKIPPED), including build-and-test, which runs stores/__tests__/useAuthStore.signOut.test.ts against the real client",
+      "lockfile audit (full-entry enumeration) of the Dependabot head vs merge base 9c7be791: 405 -> 405, version changes = root range + six @supabase entries, plus 16 peer-flag-only entries (no version change) -- dropped",
+      "re-resolution: base lock (json round-trip asserted byte-exact) + the six @supabase entries (base key order, base peer flags) + root range; self-check asserts the only remaining differences from the Dependabot lock are peer flags",
+      "supply-chain: npm registry dist.integrity equals lockfile integrity for all six @supabase@2.119.2 packages (control with a wrong integrity reports MISMATCH); supabase-js published by GitHub Actions OIDC with SLSA provenance v1; no install-time hooks",
+      "advisories: GitHub Advisory Database, ecosystem=npm: @supabase/supabase-js@2.119.2, @supabase/auth-js@2.119.0, @supabase/storage-js@2.119.0 -> none",
+      "source diff: npm pack all six packages at 2.119.0 and 2.119.2, diff -rq of package/ and line diff of supabase-js dist/index.mjs and auth-js types.d.ts",
+      "usage census: git grep of packages/client/src for supabase imports and supabase.(storage|from|rpc|channel|functions|realtime) calls -> auth-only, no storage/data calls",
+      "sibling check: git merge-tree onto origin/main and pairwise with open bumps #501/#502/#503 -> clean in every pairing",
+      "python scripts/ci/check_cbsp21_gate.py --changed-files <the three files> -> PASSED",
+      "python scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD -> PASS (selected this PR's own manifest)"
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/package.json",
+      "intent": "Declared dependency bump, ^2.119.0 -> ^2.119.2.",
+      "scan_targets": ["packages/client/package.json"],
+      "risk": "low",
+      "behavior_change": "none",
+      "verification": ["diff vs merge base -> one line"]
+    },
+    {
+      "path": "packages/client/package-lock.json",
+      "intent": "Resolved tree for the bump.",
+      "scan_targets": ["packages/client/package-lock.json"],
+      "risk": "low",
+      "behavior_change": "six @supabase entries 2.119.0 -> 2.119.2 only; integrity matches the npm registry; Dependabot peer-flag churn not carried",
+      "verification": ["lockfile entry enumeration vs merge base -> only the six @supabase entries + root range"]
+    },
+    {
+      "path": ".cbsp21/patches/supabase-js-2.119.2-bump.json",
+      "intent": "Per-PR CBSP21 patch manifest for this bump.",
+      "scan_targets": [".cbsp21/patches/supabase-js-2.119.2-bump.json"],
+      "risk": "low",
+      "behavior_change": "none - governance manifest only"
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-04-SUPABASE",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Dependency bump; no architectural surface. Supabase is the live auth client; auth-js has no runtime change in this release, the storage-js hardening is unreachable (no storage calls), and the only reached change is the X-Client-Info header value.",
+    "authority_model_changed": false,
+    "rmos_changed": false,
+    "production_routes_changed": false
+  }
+}
