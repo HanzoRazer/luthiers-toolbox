@@ -27,14 +27,14 @@
     ]
   },
   "diff_articulation": {
-    "what_changed": "wood_species.json: 377 records gain contraction_tangential_pct / contraction_radial_pct with per-field provenance (FPL_GTR282_table_4-3/4-4 + table row for 126; wood_database_meier + page URL for 251; _approximate flag on 13 whose page prints '~'; subspecies caveat on keyaki). VERIFICATION_LOG: C-16 and O-12. Update template: documents the _approximate and _shrinkage_caveat qualifiers. Test: shrinkage-coefficient sanity bound widened to the published range (1.5-15% tangential). CLAUDE.md + template: shrinkage source ranking replaced by equal-standing approved sources (C-17); wood_database_meier URL field corrected to _shrinkage_<dir>_url.",
+    "what_changed": "wood_species.json: 377 records gain contraction_tangential_pct / contraction_radial_pct with per-field provenance (FPL_GTR282_table_4-3/4-4 + table row for 126; wood_database_meier + page URL for 251; _approximate flag on 14 species records whose page prints '~' (13 of the 18 whole-number rows re-read, plus black_palm flagged separately); subspecies caveat on keyaki). VERIFICATION_LOG: C-16 and O-12. Update template: documents the _approximate and _shrinkage_caveat qualifiers. Test: shrinkage-coefficient sanity bound widened to the published range (1.5-15% tangential). CLAUDE.md + template: shrinkage source ranking replaced by equal-standing approved sources (C-17); wood_database_meier URL field corrected to _shrinkage_<dir>_url.",
     "why_not_redundant": "These 377 species had no shrinkage value, so the wood-movement calculator rejected them."
   },
   "verification": {
     "commands_run": [
       "json.dumps(indent=2, ensure_ascii=True) reproduces the parent commit's wood_species.json byte-for-byte before editing",
       "seeded random sample of 30 bulk-copy rows vs live wood-database.com pages: 30/30 tangential and radial values match",
-      "all 18 whole-number rows re-read from their live pages for the '~' marker: 13 approximate, keyaki subspecies",
+      "all 18 whole-number rows re-read from their live pages for the '~' marker: 13 approximate, keyaki subspecies; black_palm ('~5.5') flagged separately in review, 14 approximate species records in total",
       "scripted diff vs parent commit: _meta and all other fields identical; only these 377 records changed, each only by adding shrinkage/provenance keys",
       "FPL values read from docs/reference/fpl-gtr282/fpl_gtr282_species_tables.csv",
       "wood_movement_calc.list_species() = 434; get_shrinkage_data returns the new values (teak, iroko, abura spot-checked)",
@@ -79,5 +79,5 @@
       "behavior_change": "None (test bound only)."
     }
   ],
-  "risk_rationale": "Medium: additive data only, but large (377 records) and taken through a third-party bulk copy verified by a 30-row sample, not page by page. Known limitations: 20 species with a Tropix sheet keep Wood Database values (ranking dropped by owner, C-17; sheets not read); 13 values are approximate at source; duplicate records of one species get identical values; 4 records with species mismatches were excluded rather than resolved."
+  "risk_rationale": "Medium: additive data only, but large (377 records) and taken through a third-party bulk copy verified by a 30-row sample, not page by page. Known limitations: 20 species with a Tropix sheet keep Wood Database values (ranking dropped by owner, C-17; sheets not read); 14 species records are approximate at source (13 of the 18 whole-number rows plus black_palm); the other 232 non-whole-number Wood Database rows were not checked for the '~' marker; duplicate records of one species get identical values; 4 records with species mismatches were excluded rather than resolved."
 }
