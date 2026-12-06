@@ -107,58 +107,13 @@ class AcousticBodyResult:
             "provisional": self.provisional,
         }
 
-    def to_svg(self,
-               stroke_color: str = "#8B4513",  # Saddle brown for acoustic
-               stroke_width: float = 0.5,
-               fill: str = "none",
-               include_soundhole: bool = True,
+    def to_svg(self, stroke_color: str = "#8B4513", stroke_width: float = 0.5,
+               fill: str = "none", include_soundhole: bool = True,
                include_centerline: bool = False) -> str:
-        """Generate SVG representation of the acoustic body outline."""
-        if not self.points:
-            return ""
-
-        # SVG viewBox with padding
-        padding = 15
-        min_x = self.bounding_box["min_x"] - padding
-        min_y = self.bounding_box["min_y"] - padding
-        width = self.width_mm + 2 * padding
-        height = self.length_mm + 2 * padding
-
-        # Build path data for body outline
-        path_data = f"M {self.points[0][0]},{self.points[0][1]}"
-        for x, y in self.points[1:]:
-            path_data += f" L {x},{y}"
-        path_data += " Z"
-
-        svg_parts = [
-            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{min_x} {min_y} {width} {height}" width="{width}mm" height="{height}mm">',
-            f'  <path d="{path_data}" stroke="{stroke_color}" stroke-width="{stroke_width}" fill="{fill}" />',
-        ]
-
-        # Add soundhole if requested
-        if include_soundhole and self.soundhole_center:
-            cx, cy = self.soundhole_center
-            r = self.soundhole_diameter_mm / 2
-            svg_parts.append(
-                f'  <circle cx="{cx}" cy="{cy}" r="{r}" stroke="{stroke_color}" stroke-width="{stroke_width}" fill="none" />'
-            )
-
-        # Add centerline if requested
-        if include_centerline:
-            cx = self.centroid[0]
-            svg_parts.append(
-                f'  <line x1="{cx}" y1="{min_y + padding}" x2="{cx}" y2="{min_y + height - padding}" '
-                f'stroke="#999999" stroke-width="0.25" stroke-dasharray="2,2" />'
-            )
-
-        if self.provisional:
-            svg_parts.append(
-                f'  <text x="{min_x + padding}" y="{min_y + padding}" '
-                f'fill="#a60" font-size="8" data-evidence="provisional">PROVISIONAL</text>'
-            )
-
-        svg_parts.append('</svg>')
-        return "\n".join(svg_parts)
+        from .acoustic_outline_view import render_acoustic_svg
+        return render_acoustic_svg(
+            self, stroke_color, stroke_width, fill, include_soundhole, include_centerline,
+        )
 
 
 @dataclass

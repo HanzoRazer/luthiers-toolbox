@@ -17,6 +17,7 @@
       "services/api/app/instrument_geometry/body/j45_bulge.py",
       "services/api/app/instrument_geometry/body/outlines.py",
       "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/app/generators/acoustic_outline_view.py",
       "services/api/tests/test_ltb_datum_transforms.py",
       "services/api/tests/test_ltb_j45_datum.py",
       "services/api/tests/test_generator_readiness_routes.py"
@@ -29,6 +30,7 @@
       "services/api/app/instrument_geometry/body/j45_bulge.py",
       "services/api/app/instrument_geometry/body/outlines.py",
       "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/app/generators/acoustic_outline_view.py",
       "services/api/tests/test_ltb_datum_transforms.py",
       "services/api/tests/test_ltb_j45_datum.py",
       "services/api/tests/test_generator_readiness_routes.py"
@@ -44,6 +46,7 @@
       "services/api: python -m pytest tests/test_generator_readiness_routes.py -q --no-cov: 24 passed",
       "services/api: python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json: OK",
       "services/api: python -m app.ci.check_file_sizes --baseline app/ci/file_sizes_baseline.json: OK",
+      "repo root: python3 ci/file_size_gate.py: generator at or below 732",
       "repo root: git diff --check: clean"
     ]
   },
@@ -75,6 +78,12 @@
     {
       "path": "services/api/app/generators/acoustic_body_generator.py",
       "intent": "Feed resolved J-45 geometry to the outline consumer and mark the legacy J-45 preview provisional.",
+      "risk": "low",
+      "behavior_change": "j45-legacy-preview-marked-provisional"
+    },
+    {
+      "path": "services/api/app/generators/acoustic_outline_view.py",
+      "intent": "Hold the outline SVG, including the provisional label, so the generator stays at its size ceiling.",
       "risk": "low",
       "behavior_change": "j45-legacy-preview-marked-provisional"
     },
