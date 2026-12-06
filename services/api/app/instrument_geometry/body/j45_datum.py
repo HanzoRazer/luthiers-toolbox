@@ -3,6 +3,7 @@
 The stored outline is a source candidate. Scoped output needs a finished role,
 a calibration, and a chain that ends on the neck-end centerline. It is not
 manufacturing output and does not reconcile the 101.6 mm and 98 mm records.
+Preview payload, offsets, and the G-code evidence gate live in ``j45_output``.
 """
 
 from __future__ import annotations
@@ -31,10 +32,6 @@ from .outlines import get_j45_arc_source
 NECK_END_ORIGIN = "neck_end_centerline"
 J45_VARIANT = "j45"
 _ALLOWED_EVIDENCE = frozenset({EvidenceClass.SYNTHETIC})
-PROVISIONAL_J45_NOTE = (
-    "PROVISIONAL: J-45 preview uses the chord outline and a bounding-box "
-    "soundhole. Drawing center and finished arcs are not in this preview."
-)
 _ANGLE_MARKS = (0.0, math.pi / 2.0, math.pi, -math.pi / 2.0)
 
 
@@ -118,24 +115,6 @@ class StationCrossing:
     segment_index: int
 
 
-@dataclass(frozen=True)
-class ScopedOutlinePayload:
-    points: tuple[tuple[float, float], ...]
-    soundhole_center: tuple[float, float]
-    soundhole_diameter_mm: float
-    width_mm: float
-    length_mm: float
-    centroid: tuple[float, float]
-    bounding_box: dict[str, float]
-    notes: tuple[str, ...]
-
-
-def legacy_j45_provisional_notes(style_value: str) -> list[str]:
-    if style_value != J45_VARIANT:
-        return []
-    return [PROVISIONAL_J45_NOTE]
-
-
 def stored_j45_perimeter_candidate() -> J45PerimeterSource:
     """The extracted outline. Authority and calibration are intentionally absent."""
     rows, association = get_j45_arc_source()
@@ -173,9 +152,10 @@ def _require_records(
     if perimeter.revision != soundhole.revision:
         raise DatumContractError("unknown_revision", "perimeter and soundhole revisions differ")
     _known_revision(perimeter.revision)
-    if not hops or hops[0].source.frame_id != perimeter.frame.frame_id:
+    # Whole-frame equality: a reused id with other units, origin, or axes is a different frame.
+    if not hops or hops[0].source != perimeter.frame:
         raise DatumContractError("bad_frame", "chain does not start at the perimeter frame")
-    if soundhole.frame.frame_id != perimeter.frame.frame_id:
+    if soundhole.frame != perimeter.frame:
         raise DatumContractError("bad_frame", "soundhole frame does not match the perimeter")
     if hops[-1].destination.origin_name != NECK_END_ORIGIN:
         raise DatumContractError("bad_frame", "chain does not end on the neck-end centerline")
@@ -324,10 +304,16 @@ def _extents(segments: tuple[ResolvedSegment, ...]) -> list[tuple[float, float]]
     return points
 
 
-def profile_measures(perimeter: ResolvedPerimeter) -> dict[str, float]:
+def perimeter_bounds(perimeter: ResolvedPerimeter) -> dict[str, float]:
+    """Exact bounds: vertices plus every arc extremum inside its sweep."""
     points = _extents(perimeter.segments)
     xs = [point[0] for point in points]
     ys = [point[1] for point in points]
+    return {"min_x": min(xs), "max_x": max(xs), "min_y": min(ys), "max_y": max(ys)}
+
+
+def profile_measures(perimeter: ResolvedPerimeter) -> dict[str, float]:
+    bounds = perimeter_bounds(perimeter)
     area = 0.0
     for segment in perimeter.segments:
         area += segment.start[0] * segment.end[1] - segment.end[0] * segment.start[1]
@@ -340,8 +326,8 @@ def profile_measures(perimeter: ResolvedPerimeter) -> dict[str, float]:
         perimeter.segments[0].start[1] - perimeter.segments[-1].end[1],
     )
     return {
-        "width": max(xs) - min(xs),
-        "length": max(ys) - min(ys),
+        "width": bounds["max_x"] - bounds["min_x"],
+        "length": bounds["max_y"] - bounds["min_y"],
         "signed_area": 0.5 * area,
         "closure": closure,
     }
@@ -418,12 +404,12 @@ def _sample_segment(segment: ResolvedSegment, chord_error: float) -> list[tuple[
     step = 2.0 * math.acos(ratio)
     count = max(1, math.ceil(abs(sweep) / step))
     direction = 1.0 if sweep > 0.0 else -1.0
-    return [
+    return [segment.start] + [
         (
             center[0] + radius * math.cos(start_angle + direction * abs(sweep) * index / count),
             center[1] + radius * math.sin(start_angle + direction * abs(sweep) * index / count),
         )
-        for index in range(count)
+        for index in range(1, count)
     ]
 
 
@@ -434,67 +420,3 @@ def sample_perimeter(perimeter: ResolvedPerimeter, chord_error: float) -> tuple[
     for segment in perimeter.segments:
         points.extend(_sample_segment(segment, chord_error))
     return tuple(points)
-
-
-def offset_line_point(
-    start: tuple[float, float],
-    end: tuple[float, float],
-    point: tuple[float, float],
-    distance: float,
-    side: str,
-) -> tuple[float, float]:
-    """Move a point off a CCW finished edge. Outside is to the right of travel."""
-    if distance <= 0.0 or not math.isfinite(distance):
-        raise DatumContractError("bad_diameter", "offset distance")
-    length = math.hypot(end[0] - start[0], end[1] - start[1])
-    if length <= 1e-12:
-        raise DatumContractError("open_profile", "offset line")
-    right = ((end[1] - start[1]) / length, (start[0] - end[0]) / length)
-    if side == "outside":
-        normal = right
-    elif side == "inside":
-        normal = (-right[0], -right[1])
-    else:
-        raise DatumContractError("bad_frame", side)
-    return (point[0] + normal[0] * distance, point[1] + normal[1] * distance)
-
-
-def offset_circle(
-    center: tuple[float, float], diameter: float, distance: float, side: str,
-) -> tuple[tuple[float, float], float]:
-    """Keep the center. Outside grows the diameter and inside shrinks it."""
-    if distance <= 0.0 or diameter <= 0.0:
-        raise DatumContractError("bad_diameter", "circle offset")
-    if side == "outside":
-        updated = diameter + 2.0 * distance
-    elif side == "inside":
-        updated = diameter - 2.0 * distance
-    else:
-        raise DatumContractError("bad_frame", side)
-    if updated <= 0.0:
-        raise DatumContractError("bad_diameter", "circle offset collapses")
-    return center, updated
-
-
-def scoped_outline_payload(resolved: ResolvedJ45, style_value: str, scale: float) -> ScopedOutlinePayload:
-    if style_value != J45_VARIANT:
-        raise DatumContractError("bad_variant", style_value)
-    if scale != 1.0:
-        raise DatumContractError("extra_scale", "generator scale is not applied to scoped J-45 geometry")
-    points = tuple(segment.start for segment in resolved.perimeter.segments)
-    xs = [point[0] for point in points]
-    ys = [point[1] for point in points]
-    return ScopedOutlinePayload(
-        points=points,
-        soundhole_center=resolved.soundhole.center,
-        soundhole_diameter_mm=resolved.soundhole.diameter,
-        width_mm=max(xs) - min(xs),
-        length_mm=max(ys) - min(ys),
-        centroid=(sum(xs) / len(xs), sum(ys) / len(ys)),
-        bounding_box={"min_x": min(xs), "max_x": max(xs), "min_y": min(ys), "max_y": max(ys)},
-        notes=(
-            f"Scoped J-45 {resolved.evidence_class.value} revision {resolved.revision}. Not manufacturing output.",
-            "Finished edge only. Cutter compensation is not applied.",
-            "Soundhole center is the resolved datum, not the bounding-box estimate.",
-        ),
-    )

@@ -206,20 +206,26 @@ def _matmul(current: DirectedTransform, nxt: DirectedTransform) -> tuple[float, 
     return (a11, a12, a21, a22, tx, ty)
 
 
+def _require_consistent_frames(parts: Sequence[DirectedTransform]) -> None:
+    """One frame id names one frame: units, origin, and axes must all agree."""
+    seen: dict[str, Frame] = {}
+    for part in parts:
+        for frame in (part.source, part.destination):
+            if seen.setdefault(frame.frame_id, frame) != frame:
+                raise DatumContractError("bad_frame", f"frame id {frame.frame_id} reused with other metadata")
+
+
 def _require_chain(parts: Sequence[DirectedTransform]) -> None:
     if not parts:
         raise DatumContractError("broken_chain", "empty")
+    _require_consistent_frames(parts)
     sources: list[str] = []
     conversions = 0
     for index, part in enumerate(parts):
         require_valid(part)
         conversions += int(part.applies_unit_conversion)
-        if index:
-            previous = parts[index - 1]
-            same_frame = previous.destination.frame_id == part.source.frame_id
-            same_units = previous.destination.units is part.source.units
-            if not same_frame or not same_units:
-                raise DatumContractError("broken_chain", part.transform_id)
+        if index and parts[index - 1].destination != part.source:
+            raise DatumContractError("broken_chain", part.transform_id)
         if part.destination.frame_id in sources:
             raise DatumContractError("reversed_chain", part.transform_id)
         if part.destination.frame_id == part.source.frame_id and len(parts) > 1:

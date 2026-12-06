@@ -83,6 +83,7 @@ class AcousticBodyResult:
     depth_neck_mm: float = 105.0
     notes: List[str] = field(default_factory=list)
     provisional: bool = False
+    evidence_class: Optional[str] = None  # None for styles without an evidence record
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert to JSON-serializable dict."""
@@ -105,6 +106,7 @@ class AcousticBodyResult:
             "notes": self.notes,
             "points": [(round(x, 3), round(y, 3)) for x, y in self.points],
             "provisional": self.provisional,
+            "evidence_class": self.evidence_class,
         }
 
     def to_svg(self, stroke_color: str = "#8B4513", stroke_width: float = 0.5,
@@ -283,7 +285,7 @@ class AcousticBodyGenerator:
             notes.append(f"Est. volume: {vol.volume_liters:.1f}L ({vol.volume_cubic_inches:.0f} in³)")
             notes.append(f"Helmholtz resonance: ~{hz:.0f} Hz")
 
-        from ..instrument_geometry.body.j45_datum import legacy_j45_provisional_notes
+        from ..instrument_geometry.body.j45_output import legacy_j45_evidence_class, legacy_j45_provisional_notes
         notes.extend(legacy_j45_provisional_notes(style_str))
 
         return AcousticBodyResult(
@@ -300,33 +302,18 @@ class AcousticBodyGenerator:
             depth_endblock_mm=depth_end * self.scale,
             depth_neck_mm=depth_neck * self.scale,
             notes=notes,
-            provisional=style_str == "j45",
+            provisional=legacy_j45_evidence_class(style_str) is not None,
+            evidence_class=legacy_j45_evidence_class(style_str),
         )
 
     def _outline_from_scoped_j45(self) -> AcousticBodyResult:
-        """Use a resolved finished edge. Do not scale it or infer its soundhole."""
-        from ..instrument_geometry.body.j45_datum import scoped_outline_payload
+        from .acoustic_j45_adapter import scoped_j45_result
+        return scoped_j45_result(self)
 
-        payload = scoped_outline_payload(self.resolved_j45, self.style.value, self.scale)
-        ref_specs = self._get_reference_specs()
-        depth_end = ref_specs.depth_endblock_mm if ref_specs else 124.0
-        depth_neck = ref_specs.depth_neck_mm if ref_specs else 105.0
-        return AcousticBodyResult(
-            style=self.style.value,
-            width_mm=payload.width_mm,
-            length_mm=payload.length_mm,
-            points=list(payload.points),
-            point_count=len(payload.points),
-            centroid=payload.centroid,
-            bounding_box=payload.bounding_box,
-            scale_factor=1.0,
-            soundhole_center=payload.soundhole_center,
-            soundhole_diameter_mm=payload.soundhole_diameter_mm,
-            depth_endblock_mm=depth_end,
-            depth_neck_mm=depth_neck,
-            notes=list(payload.notes),
-            provisional=False,
-        )
+    def _emission_outline(self) -> AcousticBodyResult:
+        """Outline for G-code. A synthetic or provisional J-45 raises DatumContractError."""
+        from .acoustic_j45_adapter import emission_outline
+        return emission_outline(self)
 
     def generate_perimeter_gcode(
         self,
@@ -353,7 +340,7 @@ class AcousticBodyGenerator:
         Returns:
             G-code string for perimeter operation
         """
-        outline = self.generate_outline()
+        outline = self._emission_outline()
 
         if not outline.points:
             return "; ERROR: No outline points available for this style"
@@ -481,7 +468,7 @@ class AcousticBodyGenerator:
         Returns:
             G-code string for soundhole operation
         """
-        outline = self.generate_outline()
+        outline = self._emission_outline()
 
         if not outline.soundhole_center:
             return "; ERROR: No soundhole center defined for this outline"
@@ -555,7 +542,7 @@ class AcousticBodyGenerator:
         Returns:
             G-code string for binding channel operation
         """
-        outline = self.generate_outline()
+        outline = self._emission_outline()
 
         if not outline.points:
             return "; ERROR: No outline points available"

@@ -1,7 +1,7 @@
 """SVG for an acoustic outline result.
 
 The generator file is already over the size ceiling, so the drawing lives here.
-A provisional J-45 preview is labeled in the SVG.
+A provisional or synthetic J-45 preview is labeled with its evidence class.
 """
 
 from __future__ import annotations
@@ -50,9 +50,10 @@ def render_acoustic_svg(
         )
 
     if result.provisional:
+        evidence = getattr(result, "evidence_class", None) or "provisional"
         svg_parts.append(
             f'  <text x="{min_x + padding}" y="{min_y + padding}" '
-            f'fill="#a60" font-size="8" data-evidence="provisional">PROVISIONAL</text>'
+            f'fill="#a60" font-size="8" data-evidence="{evidence}">{evidence.upper()} - NOT FOR CAM</text>'
         )
 
     svg_parts.append("</svg>")

@@ -23,14 +23,13 @@ from app.instrument_geometry.body.j45_datum import (
     Calibration,
     J45PerimeterSource,
     J45SoundholeSource,
-    offset_circle,
-    offset_line_point,
     profile_measures,
     resolve_j45,
     sample_perimeter,
     station_crossings,
     stored_j45_perimeter_candidate,
 )
+from app.instrument_geometry.body.j45_output import offset_circle, offset_line_point
 from app.instrument_geometry.body.outlines import get_body_outline
 from app.instrument_geometry.datum import (
     DatumContractError,
@@ -259,7 +258,7 @@ def test_scoped_soundhole_bypasses_the_bounding_box_estimate() -> None:
     assert result.soundhole_center == pytest.approx((12.5, 80.0))
     assert result.soundhole_diameter_mm == pytest.approx(90.0)
     assert result.scale_factor == 1.0
-    assert result.provisional is False
+    assert result.provisional is True  # synthetic is preview only; see test_ltb_j45_emission_gate
     assert result.points[0] == pytest.approx((0.0, 0.0))
     xs = [point[0] for point in result.points]
     ys = [point[1] for point in result.points]
