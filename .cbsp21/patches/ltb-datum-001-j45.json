@@ -1,0 +1,106 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "LTB-DATUM-001-J45",
+  "title": "Add the scoped J-45 datum contract",
+  "intent": "Land the shared directed transform and a J-45 perimeter and soundhole adapter that accepts synthetic fixtures, keeps the legacy outline, and leaves drawing and coupon acceptance open.",
+  "change_type": "feature",
+  "behavior_change": "j45-legacy-preview-marked-provisional",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/ltb-datum-001-j45.json",
+      "docs/investigations/ltb-datum-001/README.md",
+      "services/api/app/instrument_geometry/datum.py",
+      "services/api/app/instrument_geometry/body/j45_datum.py",
+      "services/api/app/instrument_geometry/body/j45_bulge.py",
+      "services/api/app/instrument_geometry/body/outlines.py",
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/tests/test_ltb_datum_transforms.py",
+      "services/api/tests/test_ltb_j45_datum.py",
+      "services/api/tests/test_generator_readiness_routes.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/ltb-datum-001-j45.json",
+      "docs/investigations/ltb-datum-001/README.md",
+      "services/api/app/instrument_geometry/datum.py",
+      "services/api/app/instrument_geometry/body/j45_datum.py",
+      "services/api/app/instrument_geometry/body/j45_bulge.py",
+      "services/api/app/instrument_geometry/body/outlines.py",
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/tests/test_ltb_datum_transforms.py",
+      "services/api/tests/test_ltb_j45_datum.py",
+      "services/api/tests/test_generator_readiness_routes.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "Adds a directed frame transform and a scoped J-45 resolver. Legacy get_body_outline stays the chord list. A J-45 preview without a resolved fixture is marked provisional and still uses the bounding-box soundhole. Public acoustic G-code routes still return 422.",
+    "why_not_redundant": "The merged baseline only inventoried the consumers. This patch is the first software path that can reject a provisional J-45 fixture and carry a resolved soundhole center past the bounding-box rule."
+  },
+  "verification": {
+    "commands_run": [
+      "services/api: python -m pytest tests/test_ltb_datum_transforms.py tests/test_ltb_j45_datum.py tests/test_ltb_datum_001_baseline.py tests/test_acoustic_body_generator_smoke.py -q --no-cov: 63 passed",
+      "services/api: python -m pytest tests/test_generator_readiness_routes.py -q --no-cov: 24 passed",
+      "services/api: python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json: OK",
+      "services/api: python -m app.ci.check_file_sizes --baseline app/ci/file_sizes_baseline.json: OK",
+      "repo root: git diff --check: clean"
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/app/instrument_geometry/datum.py",
+      "intent": "Directed frames, provenance, and length-safe transforms.",
+      "risk": "low",
+      "behavior_change": "new module"
+    },
+    {
+      "path": "services/api/app/instrument_geometry/body/j45_datum.py",
+      "intent": "Scoped J-45 perimeter and soundhole resolver.",
+      "risk": "low",
+      "behavior_change": "new module"
+    },
+    {
+      "path": "services/api/app/instrument_geometry/body/j45_bulge.py",
+      "intent": "Name the vertex-to-next bulge association without changing extracted numbers.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/app/instrument_geometry/body/outlines.py",
+      "intent": "Expose the arc candidate without changing the legacy point-pair export.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/app/generators/acoustic_body_generator.py",
+      "intent": "Feed resolved J-45 geometry to the outline consumer and mark the legacy J-45 preview provisional.",
+      "risk": "low",
+      "behavior_change": "j45-legacy-preview-marked-provisional"
+    },
+    {
+      "path": "services/api/tests/test_ltb_datum_transforms.py",
+      "intent": "Literal transform, chain, and bulge checks.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_ltb_j45_datum.py",
+      "intent": "Synthetic perimeter, soundhole, preview, and rejection checks.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_generator_readiness_routes.py",
+      "intent": "J-45 body, soundhole, and binding routes still refuse.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "docs/investigations/ltb-datum-001/README.md",
+      "intent": "Link this follow-up from the merged inventory.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}

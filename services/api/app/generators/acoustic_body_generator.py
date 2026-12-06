@@ -82,6 +82,7 @@ class AcousticBodyResult:
     depth_endblock_mm: float = 124.0
     depth_neck_mm: float = 105.0
     notes: List[str] = field(default_factory=list)
+    provisional: bool = False
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert to JSON-serializable dict."""
@@ -103,6 +104,7 @@ class AcousticBodyResult:
             },
             "notes": self.notes,
             "points": [(round(x, 3), round(y, 3)) for x, y in self.points],
+            "provisional": self.provisional,
         }
 
     def to_svg(self,
@@ -149,6 +151,12 @@ class AcousticBodyResult:
                 f'stroke="#999999" stroke-width="0.25" stroke-dasharray="2,2" />'
             )
 
+        if self.provisional:
+            svg_parts.append(
+                f'  <text x="{min_x + padding}" y="{min_y + padding}" '
+                f'fill="#a60" font-size="8" data-evidence="provisional">PROVISIONAL</text>'
+            )
+
         svg_parts.append('</svg>')
         return "\n".join(svg_parts)
 
@@ -175,6 +183,7 @@ class AcousticBodyGenerator:
     feed_xy: float = 1500.0  # mm/min
     feed_z: float = 500.0    # mm/min plunge
     spindle_rpm: int = 18000
+    resolved_j45: Optional[object] = None
 
     @classmethod
     def from_style(cls, style: str | AcousticBodyStyle, **kwargs) -> "AcousticBodyGenerator":
@@ -243,6 +252,12 @@ class AcousticBodyGenerator:
 
     def generate_outline(self) -> AcousticBodyResult:
         """Generate acoustic body outline."""
+        if self.resolved_j45 is not None:
+            return self._outline_from_scoped_j45()
+        return self._legacy_outline()
+
+    def _legacy_outline(self) -> AcousticBodyResult:
+        """Existing chord outline. J-45 stays provisional until a fixture is resolved."""
         style_str = self.style.value
         fallback_note = None
 
@@ -313,6 +328,9 @@ class AcousticBodyGenerator:
             notes.append(f"Est. volume: {vol.volume_liters:.1f}L ({vol.volume_cubic_inches:.0f} in³)")
             notes.append(f"Helmholtz resonance: ~{hz:.0f} Hz")
 
+        from ..instrument_geometry.body.j45_datum import legacy_j45_provisional_notes
+        notes.extend(legacy_j45_provisional_notes(style_str))
+
         return AcousticBodyResult(
             style=style_str,
             width_mm=dims.get("width", bbox["max_x"] - bbox["min_x"]) * self.scale,
@@ -327,6 +345,32 @@ class AcousticBodyGenerator:
             depth_endblock_mm=depth_end * self.scale,
             depth_neck_mm=depth_neck * self.scale,
             notes=notes,
+            provisional=style_str == "j45",
+        )
+
+    def _outline_from_scoped_j45(self) -> AcousticBodyResult:
+        """Use a resolved finished edge. Do not scale it or infer its soundhole."""
+        from ..instrument_geometry.body.j45_datum import scoped_outline_payload
+
+        payload = scoped_outline_payload(self.resolved_j45, self.style.value, self.scale)
+        ref_specs = self._get_reference_specs()
+        depth_end = ref_specs.depth_endblock_mm if ref_specs else 124.0
+        depth_neck = ref_specs.depth_neck_mm if ref_specs else 105.0
+        return AcousticBodyResult(
+            style=self.style.value,
+            width_mm=payload.width_mm,
+            length_mm=payload.length_mm,
+            points=list(payload.points),
+            point_count=len(payload.points),
+            centroid=payload.centroid,
+            bounding_box=payload.bounding_box,
+            scale_factor=1.0,
+            soundhole_center=payload.soundhole_center,
+            soundhole_diameter_mm=payload.soundhole_diameter_mm,
+            depth_endblock_mm=depth_end,
+            depth_neck_mm=depth_neck,
+            notes=list(payload.notes),
+            provisional=False,
         )
 
     def generate_perimeter_gcode(

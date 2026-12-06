@@ -45,3 +45,9 @@ Benedetto headstock. `HeadstockStyle.BENEDETTO` is handled only inside `neck_hea
 Mesh pipeline code, PEM, and PR #498 were not modified. The 12-, 13-, and 14-fret layout order stays with LTB-FLATTOP-LAYOUT-001 and was not implemented. The 600 mm fret table in that order is a synthetic software expectation. It is not a J-45 drawing measurement, and it does not locate a bridge.
 
 Merge and manufacturing readiness are separate decisions. This draft does not request either.
+
+## Follow-up after the baseline merged
+
+The inventory above is the historical snapshot from the merged baseline. The shared frame contract and the scoped J-45 adapter are a later software change. They accept synthetic fixtures and still reject the stored outline, because that outline has no calibration and is only a source candidate.
+
+Drawing acceptance and coupon acceptance stay open. Commit `3910e405` is still not in this repository. The public body, soundhole, and binding routes still refuse. A scoped preview that has no resolved fixture stays marked provisional and keeps the bounding-box soundhole. The 101.6 mm spec and the 98 mm preset are still both on record and are not reconciled here.
