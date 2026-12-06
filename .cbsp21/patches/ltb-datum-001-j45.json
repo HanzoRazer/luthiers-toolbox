@@ -6,7 +6,7 @@
   "title": "Add the scoped J-45 datum contract",
   "intent": "Land the shared directed transform and a J-45 perimeter and soundhole adapter that accepts synthetic fixtures, keeps the legacy outline, and leaves drawing and coupon acceptance open.",
   "change_type": "feature",
-  "behavior_change": "j45-legacy-preview-marked-provisional; j45-gcode-refused-at-emission-boundary",
+  "behavior_change": "j45-legacy-preview-marked-provisional; j45-gcode-refused-at-emission-boundary; j45-scoped-soundhole-must-be-inside-a-simple-perimeter; datum-refusal-at-acoustic-gcode-routes-is-422",
   "risk_level": "low",
   "scope": {
     "paths_in_scope": [
@@ -23,7 +23,10 @@
       "services/api/tests/test_generator_readiness_routes.py",
       "services/api/app/instrument_geometry/body/j45_output.py",
       "services/api/app/generators/acoustic_j45_adapter.py",
-      "services/api/tests/test_ltb_j45_emission_gate.py"
+      "services/api/tests/test_ltb_j45_emission_gate.py",
+      "services/api/app/instrument_geometry/body/j45_checks.py",
+      "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "services/api/tests/test_ltb_j45_shape_checks.py"
     ],
     "files_expected_to_change": [
       ".cbsp21/patches/ltb-datum-001-j45.json",
@@ -39,22 +42,26 @@
       "services/api/tests/test_generator_readiness_routes.py",
       "services/api/app/instrument_geometry/body/j45_output.py",
       "services/api/app/generators/acoustic_j45_adapter.py",
-      "services/api/tests/test_ltb_j45_emission_gate.py"
+      "services/api/tests/test_ltb_j45_emission_gate.py",
+      "services/api/app/instrument_geometry/body/j45_checks.py",
+      "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "services/api/tests/test_ltb_j45_shape_checks.py"
     ]
   },
   "diff_articulation": {
-    "what_changed": "Adds a directed frame transform and a scoped J-45 resolver. Legacy get_body_outline stays the chord list. A J-45 preview without a resolved fixture is marked provisional and still uses the bounding-box soundhole. Public acoustic G-code routes still return 422. Review fixes: the perimeter, soundhole, and binding G-code methods refuse a synthetic or provisional J-45 on direct call; the scoped preview samples finished arcs and reports exact arc-extent bounds; frames are compared by full metadata.",
+    "what_changed": "Adds a directed frame transform and a scoped J-45 resolver. Legacy get_body_outline stays the chord list. A J-45 preview without a resolved fixture is marked provisional and still uses the bounding-box soundhole. Public acoustic G-code routes still return 422. Review fixes: the perimeter, soundhole, and binding G-code methods refuse a synthetic or provisional J-45 on direct call; the scoped preview samples finished arcs and reports exact arc-extent bounds; frames are compared by full metadata. Second review round: the scoped resolver refuses a self-intersecting or self-touching perimeter (exact line/arc intersection, checked before the winding sign) and a soundhole that is not wholly inside it; the closure check, which could not fail because segments are built modulo n, is removed; the acoustic G-code routes map a datum-contract refusal to 422 instead of an unhandled 500.",
     "why_not_redundant": "The merged baseline only inventoried the consumers. This patch is the first software path that can reject a provisional J-45 fixture and carry a resolved soundhole center past the bounding-box rule."
   },
   "verification": {
     "commands_run": [
-      "services/api: py -3.11 -m pytest tests/test_ltb_j45_emission_gate.py tests/test_ltb_datum_transforms.py tests/test_ltb_j45_datum.py tests/test_ltb_datum_001_baseline.py tests/test_acoustic_body_generator_smoke.py tests/test_generator_readiness_routes.py -q --no-cov: 122 passed",
+      "services/api: py -3.11 -m pytest tests/test_ltb_j45_shape_checks.py tests/test_ltb_j45_emission_gate.py tests/test_ltb_datum_transforms.py tests/test_ltb_j45_datum.py tests/test_ltb_datum_001_baseline.py tests/test_acoustic_body_generator_smoke.py tests/test_generator_readiness_routes.py -q --no-cov: 143 passed",
       "services/api: python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json: OK",
       "services/api: python -m app.ci.check_file_sizes --baseline app/ci/file_sizes_baseline.json: OK",
       "repo root: python ci/file_size_gate.py: generator 718 (baseline 732)",
       "repo root: python ci/router_count_gate.py: unchanged",
       "repo root: python scripts/governance/check_all.py --tier ci: passed",
-      "repo root: git diff --check: clean"
+      "repo root: git diff --check: clean",
+      "mutation check: with each fix reverted, its tests fail (router 3/3, self-intersection 3/3, containment 5/5)"
     ]
   },
   "files": [
@@ -66,7 +73,7 @@
     },
     {
       "path": "services/api/app/instrument_geometry/body/j45_datum.py",
-      "intent": "Scoped J-45 perimeter and soundhole resolver. Perimeter, soundhole, and first-hop frames must match in full, not by id.",
+      "intent": "Scoped J-45 perimeter and soundhole resolver. Perimeter, soundhole, and first-hop frames must match in full, not by id. Runs the shape checks; the former closure check could not fail and is removed.",
       "risk": "low",
       "behavior_change": "new module"
     },
@@ -102,7 +109,7 @@
     },
     {
       "path": "services/api/tests/test_ltb_j45_datum.py",
-      "intent": "Scoped J-45 perimeter and soundhole resolver. Perimeter, soundhole, and first-hop frames must match in full, not by id.",
+      "intent": "Resolver regressions. The default soundhole fixture now lies inside the body, since the resolver refuses one outside it.",
       "risk": "low",
       "behavior_change": "none"
     },
@@ -133,6 +140,24 @@
     {
       "path": "services/api/tests/test_ltb_j45_emission_gate.py",
       "intent": "PR #506 review regressions: direct-call G-code refusal for synthetic and provisional J-45, arc-extent preview bounds, frame-metadata rejection, non-finite offset rejection.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/app/instrument_geometry/body/j45_checks.py",
+      "intent": "Simple-perimeter and soundhole-containment checks on resolved lines and true arcs, kept out of j45_datum for its size ceiling.",
+      "risk": "low",
+      "behavior_change": "j45-scoped-soundhole-must-be-inside-a-simple-perimeter"
+    },
+    {
+      "path": "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "intent": "Map DatumContractError from the body, soundhole, and binding G-code calls to 422. The readiness gate still refuses first.",
+      "risk": "low",
+      "behavior_change": "datum-refusal-at-acoustic-gcode-routes-is-422"
+    },
+    {
+      "path": "services/api/tests/test_ltb_j45_shape_checks.py",
+      "intent": "PR #506 second-round regressions: containment, crossing with positive net area, closure by construction, 422 with the readiness gate lifted, dreadnought control.",
       "risk": "low",
       "behavior_change": "none"
     }

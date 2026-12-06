@@ -51,3 +51,5 @@ Merge and manufacturing readiness are separate decisions. This draft does not re
 The inventory above is the historical snapshot from the merged baseline. The shared frame contract and the scoped J-45 adapter are a later software change. They accept synthetic fixtures and still reject the stored outline, because that outline has no calibration and is only a source candidate.
 
 Drawing acceptance and coupon acceptance stay open. Commit `3910e405` is still not in this repository. The public body, soundhole, and binding routes still refuse. A scoped preview that has no resolved fixture stays marked provisional and keeps the bounding-box soundhole. The 101.6 mm spec and the 98 mm preset are still both on record and are not reconciled here.
+
+The scoped resolver also refuses a perimeter that crosses or touches itself and a soundhole that is not wholly inside the perimeter. Both checks use the true arcs. Closure is by construction, because the last segment ends on the first vertex, so it is no longer reported as a check. If the readiness gate on the acoustic G-code routes is lifted, a J-45 datum refusal returns 422.

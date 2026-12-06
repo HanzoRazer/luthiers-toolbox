@@ -86,9 +86,11 @@ def _soundhole(**overrides: object) -> J45SoundholeSource:
         "frame": _frame(),
         "role": FeatureRole.SOUNDHOLE,
         "evidence_class": EvidenceClass.SYNTHETIC,
-        "center_x": 12.5,
-        "center_y": 80.0,
-        "diameter": 90.0,
+        # Inside both LINE_VERTICES and ARC_VERTICES with clearance: the
+        # scoped boundary refuses a soundhole that is not inside the body.
+        "center_x": 12.0,
+        "center_y": 5.0,
+        "diameter": 4.0,
         "authority_id": "synthetic-fixture",
         "calibration": Calibration("fixture-cal-1"),
     }
@@ -105,7 +107,6 @@ def _resolve(perimeter: J45PerimeterSource | None = None, soundhole: J45Soundhol
 def test_asymmetric_line_profile_selects_the_outside_and_both_crossings() -> None:
     resolved = _resolve()
     measures = profile_measures(resolved.perimeter)
-    assert measures["closure"] == pytest.approx(0.0)
     assert measures["signed_area"] == pytest.approx(1300.0)
     assert measures["width"] == pytest.approx(60.0)
     hits = station_crossings(resolved.perimeter, "x", 20.0)
@@ -161,7 +162,7 @@ def test_chord_error_sampling_stays_on_the_arc() -> None:
         ArcVertex(0.0, radius, 0.0),
         ArcVertex(0.0, 0.0, 0.0),
     )
-    resolved = _resolve(_perimeter(arc))
+    resolved = _resolve(_perimeter(arc), _soundhole(center_x=3.0, center_y=3.0, diameter=2.0))
     assert resolved.perimeter.segments[0].bulge == pytest.approx(BULGE)
     samples = sample_perimeter(resolved.perimeter, 0.01)
     arc_samples = [point for point in samples if math.hypot(point[0], point[1]) == pytest.approx(radius)]
@@ -255,8 +256,8 @@ def test_stored_outline_is_a_candidate_and_not_scoped_output() -> None:
 def test_scoped_soundhole_bypasses_the_bounding_box_estimate() -> None:
     resolved = _resolve()
     result = AcousticBodyGenerator.from_style("j45", resolved_j45=resolved).generate_outline()
-    assert result.soundhole_center == pytest.approx((12.5, 80.0))
-    assert result.soundhole_diameter_mm == pytest.approx(90.0)
+    assert result.soundhole_center == pytest.approx((12.0, 5.0))
+    assert result.soundhole_diameter_mm == pytest.approx(4.0)
     assert result.scale_factor == 1.0
     assert result.provisional is True  # synthetic is preview only; see test_ltb_j45_emission_gate
     assert result.points[0] == pytest.approx((0.0, 0.0))

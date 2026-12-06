@@ -14,7 +14,8 @@ LANE: CAM (G-code generation operations)
 from __future__ import annotations
 
 import io
-from typing import Any, Dict, List, Optional
+from contextlib import contextmanager
+from typing import Any, Dict, Iterator, List, Optional
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -26,6 +27,7 @@ from ....generators.acoustic_body_generator import (
     list_acoustic_styles,
 )
 
+from ....instrument_geometry.datum import DatumContractError
 from app.core.safety import safety_critical
 from ..._project_gcode_common import _readiness_gate
 
@@ -133,6 +135,23 @@ def _create_generator(style: AcousticBodyStyle, scale: float, machine: MachineSe
     )
 
 
+@contextmanager
+def _datum_refusal() -> Iterator[None]:
+    """Turn a generator's datum-contract refusal into 422, not an unhandled 500.
+
+    The generator refuses J-45 G-code at the emission boundary. Today the
+    readiness gate refuses these routes first; this keeps the refusal a 422 if
+    that gate is lifted.
+    """
+    try:
+        yield
+    except DatumContractError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "DATUM_CONTRACT_REFUSED", "datum_code": exc.code, "reason": str(exc)},
+        ) from exc
+
+
 def _gcode_streaming_response(gcode: str, filename: str) -> StreamingResponse:
     """Create streaming response for G-code download."""
     return StreamingResponse(
@@ -206,14 +225,15 @@ def generate_body_perimeter(
     style_enum = _validate_style(style)
     generator = _create_generator(style_enum, request.scale, request.machine)
 
-    gcode = generator.generate_perimeter_gcode(
-        tool_diameter_mm=request.tool_diameter_mm,
-        total_depth_mm=request.total_depth_mm,
-        stepdown_mm=request.stepdown_mm,
-        tab_count=request.tab_count,
-        tab_width_mm=request.tab_width_mm,
-        tab_height_mm=request.tab_height_mm,
-    )
+    with _datum_refusal():
+        gcode = generator.generate_perimeter_gcode(
+            tool_diameter_mm=request.tool_diameter_mm,
+            total_depth_mm=request.total_depth_mm,
+            stepdown_mm=request.stepdown_mm,
+            tab_count=request.tab_count,
+            tab_width_mm=request.tab_width_mm,
+            tab_height_mm=request.tab_height_mm,
+        )
 
     if download:
         filename = f"{style_enum.value}_body_perimeter.nc"
@@ -250,11 +270,12 @@ def generate_soundhole(
     generator = _create_generator(style_enum, request.scale, request.machine)
     generator.soundhole_diameter_mm = request.soundhole_diameter_mm
 
-    gcode = generator.generate_soundhole_gcode(
-        tool_diameter_mm=request.tool_diameter_mm,
-        depth_mm=request.depth_mm,
-        stepdown_mm=request.stepdown_mm,
-    )
+    with _datum_refusal():
+        gcode = generator.generate_soundhole_gcode(
+            tool_diameter_mm=request.tool_diameter_mm,
+            depth_mm=request.depth_mm,
+            stepdown_mm=request.stepdown_mm,
+        )
 
     if download:
         filename = f"{style_enum.value}_soundhole.nc"
@@ -289,12 +310,13 @@ def generate_binding_channel(
     style_enum = _validate_style(style)
     generator = _create_generator(style_enum, request.scale, request.machine)
 
-    gcode = generator.generate_binding_channel_gcode(
-        channel_width_mm=request.channel_width_mm,
-        channel_depth_mm=request.channel_depth_mm,
-        tool_diameter_mm=request.tool_diameter_mm,
-        stepdown_mm=request.stepdown_mm,
-    )
+    with _datum_refusal():
+        gcode = generator.generate_binding_channel_gcode(
+            channel_width_mm=request.channel_width_mm,
+            channel_depth_mm=request.channel_depth_mm,
+            tool_diameter_mm=request.tool_diameter_mm,
+            stepdown_mm=request.stepdown_mm,
+        )
 
     if download:
         filename = f"{style_enum.value}_binding_channel.nc"

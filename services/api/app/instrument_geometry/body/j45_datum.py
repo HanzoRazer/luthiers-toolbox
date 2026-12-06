@@ -321,19 +321,19 @@ def profile_measures(perimeter: ResolvedPerimeter) -> dict[str, float]:
             continue
         _center, radius, _start, sweep = arc_geometry(segment.start, segment.end, segment.bulge)
         area += radius * radius * (sweep - math.sin(sweep))
-    closure = math.hypot(
-        perimeter.segments[0].start[0] - perimeter.segments[-1].end[0],
-        perimeter.segments[0].start[1] - perimeter.segments[-1].end[1],
-    )
     return {
         "width": bounds["max_x"] - bounds["min_x"],
         "length": bounds["max_y"] - bounds["min_y"],
         "signed_area": 0.5 * area,
-        "closure": closure,
     }
 
 
 def _segments_from(vertices: tuple[ArcVertex, ...], mapping: DirectedTransform) -> tuple[ResolvedSegment, ...]:
+    """Closed by construction: the last vertex's segment ends on the first vertex.
+
+    A source that repeats its first vertex at the end gives a zero-length closing
+    segment, which is refused. Crossing and touching are checked in ``j45_checks``.
+    """
     if len(vertices) < 3:
         raise DatumContractError("open_profile", "fewer than three vertices")
     segments = []
@@ -357,16 +357,21 @@ def resolve_j45(
     _require_authority(perimeter, soundhole)
     mapping = compose(hops, "j45-resolved")
     _require_mapping(perimeter, mapping)
+    from .j45_checks import require_contained_soundhole, require_simple_perimeter
+
     segments = _segments_from(perimeter.vertices, mapping)
+    # Simple first: a figure-eight can carry positive net area.
+    require_simple_perimeter(segments)
     measures = profile_measures(ResolvedPerimeter(
         provenance=Provenance("pending", perimeter.revision, perimeter.locator, perimeter.role, perimeter.evidence_class, (), "profile"),
         frame=mapping.destination,
         segments=segments,
     ))
-    if measures["closure"] > 1e-6:
-        raise DatumContractError("open_profile", "segments do not close")
     if measures["signed_area"] <= 0.0:
         raise DatumContractError("mirrored_fixture", "winding is clockwise")
+    hole_center = apply_point(mapping, (soundhole.center_x or 0.0, soundhole.center_y or 0.0))
+    hole_diameter = apply_length(mapping, soundhole.diameter or 0.0)
+    require_contained_soundhole(segments, hole_center, hole_diameter)
     transform_ids = tuple(hop.transform_id for hop in hops)
     destination = mapping.destination
     return ResolvedJ45(
@@ -384,8 +389,8 @@ def resolve_j45(
                 soundhole.evidence_class, transform_ids, "scoped-output",
             ),
             frame=destination,
-            center=apply_point(mapping, (soundhole.center_x or 0.0, soundhole.center_y or 0.0)),
-            diameter=apply_length(mapping, soundhole.diameter or 0.0),
+            center=hole_center,
+            diameter=hole_diameter,
         ),
         evidence_class=perimeter.evidence_class,
         revision=perimeter.revision,
