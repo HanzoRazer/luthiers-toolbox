@@ -1,0 +1,71 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "LTB-DATUM-001-REVIEW",
+  "title": "Record the LTB-DATUM-001 baseline inventory",
+  "intent": "Record that commit 3910e405 is not in this repository, inventory the J-45 and Benedetto consumers that are on main, and leave drawing and coupon acceptance open.",
+  "change_type": "documentation",
+  "behavior_change": "none",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/ltb-datum-001-review.json",
+      "docs/investigations/ltb-datum-001/README.md",
+      "docs/investigations/ltb-datum-001/J45_MEASUREMENT_SHEET.md",
+      "docs/investigations/ltb-datum-001/BENEDETTO_MEASUREMENT_SHEET.md",
+      "docs/investigations/ltb-datum-001/J45_COUPON_RECORD.md",
+      "services/api/tests/test_ltb_datum_001_baseline.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/ltb-datum-001-review.json",
+      "docs/investigations/ltb-datum-001/README.md",
+      "docs/investigations/ltb-datum-001/J45_MEASUREMENT_SHEET.md",
+      "docs/investigations/ltb-datum-001/BENEDETTO_MEASUREMENT_SHEET.md",
+      "docs/investigations/ltb-datum-001/J45_COUPON_RECORD.md",
+      "services/api/tests/test_ltb_datum_001_baseline.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "Adds the datum-review inventory, two measurement sheets, an unmeasured coupon record, and four tests that lock the current J-45 outline, soundhole disagreement, Benedetto caller gap, and blocked headstock-transition route.",
+    "why_not_redundant": "The reported datum commit is absent, so the review package has to say what main actually exports before anyone treats the terminal's 87 passes as results of this tree."
+  },
+  "verification": {
+    "commands_run": [
+      "services/api: python -m pytest tests/test_ltb_datum_001_baseline.py -q --no-cov: 4 passed",
+      "repo root: git diff --check: clean"
+    ]
+  },
+  "files": [
+    {
+      "path": "docs/investigations/ltb-datum-001/README.md",
+      "intent": "Recovery log and consumer inventory.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "docs/investigations/ltb-datum-001/J45_MEASUREMENT_SHEET.md",
+      "intent": "Provisional J-45 sheet with unresolved drawing fields.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "docs/investigations/ltb-datum-001/BENEDETTO_MEASUREMENT_SHEET.md",
+      "intent": "Provisional Benedetto sheet. The builder has no caller.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "docs/investigations/ltb-datum-001/J45_COUPON_RECORD.md",
+      "intent": "Unmeasured coupon record for one named operation.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_ltb_datum_001_baseline.py",
+      "intent": "Lock the inventory facts on this baseline.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}

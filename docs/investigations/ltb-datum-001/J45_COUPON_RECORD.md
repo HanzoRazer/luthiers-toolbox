@@ -1,0 +1,34 @@
+# First J-45 coupon record
+
+Status: not measured. Coupon acceptance is open. Nothing in this record is a shop result.
+
+The candidate operation is the J-45 body perimeter. It is named so the first trial has one operation to aim at. It is not approved. The generator currently exports the chord outline, not the bulged profile, and no design-to-fixture mapping has been verified.
+
+## Scope of a future measurement
+
+Record only the features, setup, and conditions that were actually measured. Do not fill unmeasured stations from the spec. Machine probing, if it is used, is setup and diagnostic evidence. Final acceptance of the coupon stays an independent measurement.
+
+## Fields
+
+| Field | Value |
+|---|---|
+| Operation | J-45 body perimeter, finished outer contour. Not cut. |
+| Approved feature | Unresolved. The finished contour and the exported contour are not the same object. |
+| Expected value | Unresolved. No verified drawing value. |
+| Tolerance | Unresolved. No drawing callout and no documented functional fit. |
+| Independent measurement method | Unresolved. Instrument, resolution or uncertainty, and the near-limit rule are unrecorded. |
+| Geometry revision | Repository baseline `a09278ca524ff3f2bf2d0dd7269d38aa07685ec5`. Datum commit `3910e405` was not available. |
+| Transform revision | None. No design-to-export transform from LTB-DATUM-001 is in this tree. |
+| Output file | None produced for this coupon. |
+| Output digest | None. |
+| Consumer exercised | `get_body_outline("j45", detailed=True)` via the acoustic body generator. Inventory test only. |
+| Post | Unresolved. |
+| Cutter | Unresolved. Compensation mode, tool radius, and offset side are unrecorded, so a CAM offset check cannot be made. |
+| Fixture | Unresolved. |
+| Design datum to work zero | Unresolved. Work zero may be offset or rotated from the design origin. The mapping was not recorded and was not checked against an independent physical reference. |
+| Measured result | Empty. Not copied from any CAM or software number. |
+| Second setup | Not done. |
+
+## Discrepancy rule for the trial
+
+If a measured value disagrees with the expected value, record the first stage where the disagreement appears: Software, Drawing, or Coupon. Record the expected value, the observed value, the signed error, and the tolerance that applies. If an earlier stage was not checked, record that interval as unverified instead of assigning the discrepancy to a later stage.
