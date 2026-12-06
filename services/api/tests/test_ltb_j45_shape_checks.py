@@ -135,6 +135,60 @@ def test_containment_uses_the_true_arc_not_its_chord() -> None:
     assert _refused(ARC_RECT, center, 2.0 * (clearance + 0.01)) == "soundhole_outside"
 
 
+# Review round 3: the containment ray must not miscount at vertices or along edges.
+RECT_40X30 = (
+    ArcVertex(0.0, 0.0, 0.0),
+    ArcVertex(40.0, 0.0, 0.0),
+    ArcVertex(40.0, 30.0, 0.0),
+    ArcVertex(0.0, 30.0, 0.0),
+)
+
+
+@pytest.mark.parametrize(
+    "center",
+    [
+        (0.0, -10.0),    # reviewer's fixture: aligned with the left edge, below the body
+        (0.001, -10.0),  # reviewer's control just off the edge line
+        (40.0, -10.0), (0.0, 40.0), (40.0, 40.0),  # aligned with the other vertical edges
+        (-10.0, 0.0), (-10.0, 30.0), (50.0, 0.0), (50.0, 30.0),  # aligned with horizontal edges
+    ],
+)
+def test_outside_point_aligned_with_an_edge_is_refused(center) -> None:
+    assert _refused(RECT_40X30, center, 4.0) == "soundhole_outside"
+
+
+@pytest.mark.parametrize("center", [(20.0, 15.0), (3.0, 15.0), (20.0, 3.0), (37.0, 27.0)])
+def test_interior_point_of_the_rectangle_resolves(center) -> None:
+    assert _resolve(RECT_40X30, center, 4.0).soundhole.center == pytest.approx(center)
+
+
+# Rectangle whose right side is a line (20,0)->(20,5) then an outward arc (20,5)->(20,10).
+# Bulge 0.5: center (18.125, 7.5), radius 3.125, and (20, 5) sits at angle -atan(4/3),
+# not at a top or bottom of the circle. The ray y = 5 passes exactly through that vertex.
+ARC_LINE_VERTEX = (
+    ArcVertex(0.0, 0.0, 0.0),
+    ArcVertex(20.0, 0.0, 0.0),
+    ArcVertex(20.0, 5.0, 0.5),
+    ArcVertex(20.0, 10.0, 0.0),
+    ArcVertex(0.0, 10.0, 0.0),
+)
+
+
+def test_ray_through_an_arc_line_vertex_from_inside_resolves() -> None:
+    assert _resolve(ARC_LINE_VERTEX, (5.0, 5.0), 4.0).soundhole.center == pytest.approx((5.0, 5.0))
+
+
+@pytest.mark.parametrize("center", [(-10.0, 5.0), (30.0, 5.0)])
+def test_ray_through_an_arc_line_vertex_from_outside_is_refused(center) -> None:
+    assert _refused(ARC_LINE_VERTEX, center, 2.0) == "soundhole_outside"
+
+
+def test_point_in_the_arc_bulge_resolves() -> None:
+    # (20.5, 6.5) is right of the chord x = 20 but inside the arc: distance to the
+    # arc center is hypot(2.375, 1.0) = 2.577 < 3.125, so clearance is 0.548 > 0.2.
+    assert _resolve(ARC_LINE_VERTEX, (20.5, 6.5), 0.4).soundhole.center == pytest.approx((20.5, 6.5))
+
+
 # --- 2. Self-intersection ---------------------------------------------------
 
 

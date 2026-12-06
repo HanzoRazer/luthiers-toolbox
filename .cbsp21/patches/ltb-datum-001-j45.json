@@ -49,19 +49,20 @@
     ]
   },
   "diff_articulation": {
-    "what_changed": "Adds a directed frame transform and a scoped J-45 resolver. Legacy get_body_outline stays the chord list. A J-45 preview without a resolved fixture is marked provisional and still uses the bounding-box soundhole. Public acoustic G-code routes still return 422. Review fixes: the perimeter, soundhole, and binding G-code methods refuse a synthetic or provisional J-45 on direct call; the scoped preview samples finished arcs and reports exact arc-extent bounds; frames are compared by full metadata. Second review round: the scoped resolver refuses a self-intersecting or self-touching perimeter (exact line/arc intersection, checked before the winding sign) and a soundhole that is not wholly inside it; the closure check, which could not fail because segments are built modulo n, is removed; the acoustic G-code routes map a datum-contract refusal to 422 instead of an unhandled 500.",
+    "what_changed": "Adds a directed frame transform and a scoped J-45 resolver. Legacy get_body_outline stays the chord list. A J-45 preview without a resolved fixture is marked provisional and still uses the bounding-box soundhole. Public acoustic G-code routes still return 422. Review fixes: the perimeter, soundhole, and binding G-code methods refuse a synthetic or provisional J-45 on direct call; the scoped preview samples finished arcs and reports exact arc-extent bounds; frames are compared by full metadata. Second review round: the scoped resolver refuses a self-intersecting or self-touching perimeter (exact line/arc intersection, checked before the winding sign) and a soundhole that is not wholly inside it; the closure check, which could not fail because segments are built modulo n, is removed; the acoustic G-code routes map a datum-contract refusal to 422 instead of an unhandled 500. Third round: the containment winding count uses a +X ray with a half-open rule on Y-monotone pieces (arcs split at their top and bottom), so a vertex on the ray is counted once and an edge along the ray is not counted; the prior vertical-ray count accepted a center at (0, -10) under a 40 x 30 rectangle.",
     "why_not_redundant": "The merged baseline only inventoried the consumers. This patch is the first software path that can reject a provisional J-45 fixture and carry a resolved soundhole center past the bounding-box rule."
   },
   "verification": {
     "commands_run": [
-      "services/api: py -3.11 -m pytest tests/test_ltb_j45_shape_checks.py tests/test_ltb_j45_emission_gate.py tests/test_ltb_datum_transforms.py tests/test_ltb_j45_datum.py tests/test_ltb_datum_001_baseline.py tests/test_acoustic_body_generator_smoke.py tests/test_generator_readiness_routes.py -q --no-cov: 143 passed",
+      "services/api: py -3.11 -m pytest tests/test_ltb_j45_shape_checks.py tests/test_ltb_j45_emission_gate.py tests/test_ltb_datum_transforms.py tests/test_ltb_j45_datum.py tests/test_ltb_datum_001_baseline.py tests/test_acoustic_body_generator_smoke.py tests/test_generator_readiness_routes.py -q --no-cov: 160 passed",
       "services/api: python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json: OK",
       "services/api: python -m app.ci.check_file_sizes --baseline app/ci/file_sizes_baseline.json: OK",
       "repo root: python ci/file_size_gate.py: generator 718 (baseline 732)",
       "repo root: python ci/router_count_gate.py: unchanged",
       "repo root: python scripts/governance/check_all.py --tier ci: passed",
       "repo root: git diff --check: clean",
-      "mutation check: with each fix reverted, its tests fail (router 3/3, self-intersection 3/3, containment 5/5)"
+      "mutation check: with each fix reverted, its tests fail (router 3/3, self-intersection 3/3, containment 5/5)",
+      "round 3: tests/test_ltb_j45_shape_checks.py against 40e28218's j45_checks.py fails the reviewer fixture (0, -10) and its mirror (40, -10); a closed-interval vertex mutant fails the arc/line vertex case"
     ]
   },
   "files": [
@@ -157,7 +158,7 @@
     },
     {
       "path": "services/api/tests/test_ltb_j45_shape_checks.py",
-      "intent": "PR #506 second-round regressions: containment, crossing with positive net area, closure by construction, 422 with the readiness gate lifted, dreadnought control.",
+      "intent": "PR #506 second-round regressions: containment, crossing with positive net area, closure by construction, 422 with the readiness gate lifted, dreadnought control. Round 3: edge-aligned outside points, interior controls, and a ray through an arc/line vertex.",
       "risk": "low",
       "behavior_change": "none"
     }

@@ -176,13 +176,59 @@ def _distance_to_segment(point: Point, segment: "ResolvedSegment") -> float:
     )
 
 
-def _winding_number(point: Point, segments: tuple["ResolvedSegment", ...]) -> int:
-    """Signed crossings of the ray from ``point`` toward +Y, by travel direction in X."""
-    from .j45_datum import ResolvedPerimeter, station_crossings
+def _monotone_pieces(segment: "ResolvedSegment") -> list[tuple[Point, Point, float | None]]:
+    """Split a segment into pieces monotone in Y: (start, end, branch sign).
 
-    perimeter = ResolvedPerimeter(provenance=None, frame=None, segments=segments)  # type: ignore[arg-type]
-    above = [hit for hit in station_crossings(perimeter, "x", point[0]) if hit.position > point[1]]
-    return sum(hit.travel_sign for hit in above)
+    The branch sign is None for a line, else +1 / -1 for the circle half
+    (x right / left of center) the piece lies on. Piece ends that are segment
+    vertices reuse the vertex coordinates exactly, so neighbouring segments see
+    the same Y at a shared vertex.
+    """
+    if _is_line(segment):
+        return [(segment.start, segment.end, None)]
+    center, radius, start_angle, sweep = _arc(segment)
+    cuts = []
+    for mark in (math.pi / 2.0, -math.pi / 2.0):  # top and bottom of the circle
+        delta = math.atan2(math.sin(mark - start_angle), math.cos(mark - start_angle))
+        if sweep > 0.0 and delta < 0.0:
+            delta += 2.0 * math.pi
+        if sweep < 0.0 and delta > 0.0:
+            delta -= 2.0 * math.pi
+        fraction = delta / sweep
+        if _PARAM_EPS < fraction < 1.0 - _PARAM_EPS:
+            cuts.append((fraction, (center[0], center[1] + radius * math.sin(mark))))
+    cuts.sort()
+    fractions = [0.0] + [f for f, _ in cuts] + [1.0]
+    points = [segment.start] + [p for _, p in cuts] + [segment.end]
+    pieces = []
+    for index in range(len(points) - 1):
+        middle = start_angle + sweep * (fractions[index] + fractions[index + 1]) / 2.0
+        pieces.append((points[index], points[index + 1], 1.0 if math.cos(middle) >= 0.0 else -1.0))
+    return pieces
+
+
+def _winding_number(point: Point, segments: tuple["ResolvedSegment", ...]) -> int:
+    """Winding number of the boundary about ``point``, by a ray toward +X.
+
+    Half-open rule: a Y-monotone piece counts only when exactly one of its ends
+    is strictly above the ray. A piece lying along the ray never counts, and a
+    vertex on the ray is counted once, by the piece leaving or entering above it.
+    """
+    px, py = point
+    winding = 0
+    for segment in segments:
+        center, radius = (None, 0.0) if _is_line(segment) else _arc(segment)[:2]
+        for start, end, branch in _monotone_pieces(segment):
+            if (start[1] > py) == (end[1] > py):
+                continue
+            if branch is None:
+                x = start[0] + (py - start[1]) * (end[0] - start[0]) / (end[1] - start[1])
+            else:
+                assert center is not None
+                x = center[0] + branch * math.sqrt(max(0.0, radius * radius - (py - center[1]) ** 2))
+            if x > px:
+                winding += 1 if end[1] > start[1] else -1
+    return winding
 
 
 def require_contained_soundhole(
@@ -190,7 +236,7 @@ def require_contained_soundhole(
 ) -> None:
     """Raise ``soundhole_outside`` unless the whole circle lies inside the perimeter.
 
-    The center must be inside (nonzero winding), and its distance to every
+    The center must be inside (nonzero winding, see ``_winding_number``), and its distance to every
     segment must exceed the radius, so the circle neither crosses nor touches
     the edge.
     """
