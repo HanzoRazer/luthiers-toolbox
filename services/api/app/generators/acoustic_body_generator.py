@@ -82,6 +82,8 @@ class AcousticBodyResult:
     depth_endblock_mm: float = 124.0
     depth_neck_mm: float = 105.0
     notes: List[str] = field(default_factory=list)
+    provisional: bool = False
+    evidence_class: Optional[str] = None  # None for styles without an evidence record
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert to JSON-serializable dict."""
@@ -103,54 +105,17 @@ class AcousticBodyResult:
             },
             "notes": self.notes,
             "points": [(round(x, 3), round(y, 3)) for x, y in self.points],
+            "provisional": self.provisional,
+            "evidence_class": self.evidence_class,
         }
 
-    def to_svg(self,
-               stroke_color: str = "#8B4513",  # Saddle brown for acoustic
-               stroke_width: float = 0.5,
-               fill: str = "none",
-               include_soundhole: bool = True,
+    def to_svg(self, stroke_color: str = "#8B4513", stroke_width: float = 0.5,
+               fill: str = "none", include_soundhole: bool = True,
                include_centerline: bool = False) -> str:
-        """Generate SVG representation of the acoustic body outline."""
-        if not self.points:
-            return ""
-
-        # SVG viewBox with padding
-        padding = 15
-        min_x = self.bounding_box["min_x"] - padding
-        min_y = self.bounding_box["min_y"] - padding
-        width = self.width_mm + 2 * padding
-        height = self.length_mm + 2 * padding
-
-        # Build path data for body outline
-        path_data = f"M {self.points[0][0]},{self.points[0][1]}"
-        for x, y in self.points[1:]:
-            path_data += f" L {x},{y}"
-        path_data += " Z"
-
-        svg_parts = [
-            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{min_x} {min_y} {width} {height}" width="{width}mm" height="{height}mm">',
-            f'  <path d="{path_data}" stroke="{stroke_color}" stroke-width="{stroke_width}" fill="{fill}" />',
-        ]
-
-        # Add soundhole if requested
-        if include_soundhole and self.soundhole_center:
-            cx, cy = self.soundhole_center
-            r = self.soundhole_diameter_mm / 2
-            svg_parts.append(
-                f'  <circle cx="{cx}" cy="{cy}" r="{r}" stroke="{stroke_color}" stroke-width="{stroke_width}" fill="none" />'
-            )
-
-        # Add centerline if requested
-        if include_centerline:
-            cx = self.centroid[0]
-            svg_parts.append(
-                f'  <line x1="{cx}" y1="{min_y + padding}" x2="{cx}" y2="{min_y + height - padding}" '
-                f'stroke="#999999" stroke-width="0.25" stroke-dasharray="2,2" />'
-            )
-
-        svg_parts.append('</svg>')
-        return "\n".join(svg_parts)
+        from .acoustic_outline_view import render_acoustic_svg
+        return render_acoustic_svg(
+            self, stroke_color, stroke_width, fill, include_soundhole, include_centerline,
+        )
 
 
 @dataclass
@@ -175,6 +140,7 @@ class AcousticBodyGenerator:
     feed_xy: float = 1500.0  # mm/min
     feed_z: float = 500.0    # mm/min plunge
     spindle_rpm: int = 18000
+    resolved_j45: Optional[object] = None
 
     @classmethod
     def from_style(cls, style: str | AcousticBodyStyle, **kwargs) -> "AcousticBodyGenerator":
@@ -243,6 +209,12 @@ class AcousticBodyGenerator:
 
     def generate_outline(self) -> AcousticBodyResult:
         """Generate acoustic body outline."""
+        if self.resolved_j45 is not None:
+            return self._outline_from_scoped_j45()
+        return self._legacy_outline()
+
+    def _legacy_outline(self) -> AcousticBodyResult:
+        """Existing chord outline. J-45 stays provisional until a fixture is resolved."""
         style_str = self.style.value
         fallback_note = None
 
@@ -313,6 +285,9 @@ class AcousticBodyGenerator:
             notes.append(f"Est. volume: {vol.volume_liters:.1f}L ({vol.volume_cubic_inches:.0f} in³)")
             notes.append(f"Helmholtz resonance: ~{hz:.0f} Hz")
 
+        from ..instrument_geometry.body.j45_output import legacy_j45_evidence_class, legacy_j45_provisional_notes
+        notes.extend(legacy_j45_provisional_notes(style_str))
+
         return AcousticBodyResult(
             style=style_str,
             width_mm=dims.get("width", bbox["max_x"] - bbox["min_x"]) * self.scale,
@@ -327,7 +302,18 @@ class AcousticBodyGenerator:
             depth_endblock_mm=depth_end * self.scale,
             depth_neck_mm=depth_neck * self.scale,
             notes=notes,
+            provisional=legacy_j45_evidence_class(style_str) is not None,
+            evidence_class=legacy_j45_evidence_class(style_str),
         )
+
+    def _outline_from_scoped_j45(self) -> AcousticBodyResult:
+        from .acoustic_j45_adapter import scoped_j45_result
+        return scoped_j45_result(self)
+
+    def _emission_outline(self) -> AcousticBodyResult:
+        """Outline for G-code. A synthetic or provisional J-45 raises DatumContractError."""
+        from .acoustic_j45_adapter import emission_outline
+        return emission_outline(self)
 
     def generate_perimeter_gcode(
         self,
@@ -354,7 +340,7 @@ class AcousticBodyGenerator:
         Returns:
             G-code string for perimeter operation
         """
-        outline = self.generate_outline()
+        outline = self._emission_outline()
 
         if not outline.points:
             return "; ERROR: No outline points available for this style"
@@ -482,7 +468,7 @@ class AcousticBodyGenerator:
         Returns:
             G-code string for soundhole operation
         """
-        outline = self.generate_outline()
+        outline = self._emission_outline()
 
         if not outline.soundhole_center:
             return "; ERROR: No soundhole center defined for this outline"
@@ -556,7 +542,7 @@ class AcousticBodyGenerator:
         Returns:
             G-code string for binding channel operation
         """
-        outline = self.generate_outline()
+        outline = self._emission_outline()
 
         if not outline.points:
             return "; ERROR: No outline points available"

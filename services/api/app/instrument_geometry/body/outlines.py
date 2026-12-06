@@ -109,6 +109,13 @@ def get_body_outline(
     return outline
 
 
+def get_j45_arc_source():
+    """Stored J-45 arc candidate. Legacy callers keep ``get_body_outline``."""
+    from .j45_bulge import J45_BODY_OUTLINE_WITH_BULGE, J45_BULGE_SEGMENT
+
+    return J45_BODY_OUTLINE_WITH_BULGE, J45_BULGE_SEGMENT
+
+
 def get_body_dimensions(model_id: InstrumentModelId) -> Dict[str, float]:
     """
     Get the bounding box dimensions for a body outline.
