@@ -33,6 +33,7 @@ from typing import Any, Dict, Tuple
 __all__ = [
     "POCKET_CONTAINMENT_ORDER",
     "POCKET_ROUTE_KEYS",
+    "_readiness_gate",
     "build_pocket_records",
     "pocket_refusal_detail",
 ]
@@ -135,3 +136,22 @@ def pocket_refusal_detail(exc: Any) -> Dict[str, Any]:
         ),
         "readiness": exc.as_detail(),
     }
+
+
+def _readiness_gate(route_key: str) -> None:
+    """Refuse a pocket route with 409 unless generator readiness permits it.
+
+    One call per handler keeps each handler's complexity unchanged. The name is
+    load-bearing: ``app/ci/manufacturing_output_ast.py`` recognises readiness
+    authority only through ``_readiness_gate`` / ``require_generator_readiness``.
+    Not the 422 helper of the same name in ``routers/_project_gcode_common.py``.
+    """
+    from fastapi import HTTPException
+
+    # Imported here: generator_readiness imports this module at load time.
+    from .generator_readiness import GeneratorReadinessBlocked, require_generator_readiness
+
+    try:
+        require_generator_readiness(route_key)
+    except GeneratorReadinessBlocked as exc:
+        raise HTTPException(status_code=409, detail=pocket_refusal_detail(exc))

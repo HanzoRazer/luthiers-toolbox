@@ -14,8 +14,7 @@ from fastapi import APIRouter, HTTPException, UploadFile, File, Form, Request
 from app.middleware.rate_limit import limiter, rate_limit_tier
 
 from app.ai.transport import get_vision_client
-from app.cam.generator_readiness import GeneratorReadinessBlocked, require_generator_readiness
-from app.cam.generator_readiness_pocket import pocket_refusal_detail
+from app.cam.generator_readiness_pocket import _readiness_gate
 from app.rmos.runs_v2.attachments import put_bytes_attachment
 from app.vision.schemas import (
     SegmentResponse,
@@ -157,10 +156,7 @@ async def photo_to_gcode(
     Contained: refused with 409 before the upload is read or segmented
     (POCKET-GCODE-CONTAINMENT-001).
     """
-    try:
-        require_generator_readiness("vision_photo_to_gcode")
-    except GeneratorReadinessBlocked as exc:
-        raise HTTPException(status_code=409, detail=pocket_refusal_detail(exc))
+    _readiness_gate("vision_photo_to_gcode")
     from app.schemas.adaptive_schemas import Loop, PlanIn
     from app.routers.adaptive.plan_router import plan
 

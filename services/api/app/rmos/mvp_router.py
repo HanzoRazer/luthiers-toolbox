@@ -12,10 +12,9 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 
-from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, File, Form, Query, UploadFile
 
-from ..cam.generator_readiness import GeneratorReadinessBlocked, require_generator_readiness
-from ..cam.generator_readiness_pocket import pocket_refusal_detail
+from ..cam.generator_readiness_pocket import _readiness_gate
 from .runs_v2.attachments import put_bytes_attachment, put_json_attachment
 from .runs_v2.schemas import RunAttachment
 
@@ -57,10 +56,7 @@ async def dxf_to_grbl(
     Contained: refused with 409 before the upload is read
     (POCKET-GCODE-CONTAINMENT-001).
     """
-    try:
-        require_generator_readiness("rmos_mvp_dxf_to_grbl")
-    except GeneratorReadinessBlocked as exc:
-        raise HTTPException(status_code=409, detail=pocket_refusal_detail(exc))
+    _readiness_gate("rmos_mvp_dxf_to_grbl")
     import ezdxf
     from ..routers.adaptive.plan_router import plan as compute_plan
     from app.schemas.adaptive_schemas import Loop, PlanIn

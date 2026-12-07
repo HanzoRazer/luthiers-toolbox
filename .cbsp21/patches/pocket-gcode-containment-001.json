@@ -35,7 +35,8 @@
       "services/api/tests/test_adaptive_router.py",
       "services/api/tests/cam/test_pocketing_intent_migration.py",
       "services/api/tests/rmos/test_manufacturing_authority_stage2.py",
-      "services/api/tests/rmos/test_rmos_sibling_output_convergence.py"
+      "services/api/tests/rmos/test_rmos_sibling_output_convergence.py",
+      ".github/workflows/proxy_adaptive.yml"
     ],
     "files_expected_to_change": [
       ".cbsp21/patches/pocket-gcode-containment-001.json",
@@ -61,11 +62,12 @@
       "services/api/tests/test_adaptive_router.py",
       "services/api/tests/cam/test_pocketing_intent_migration.py",
       "services/api/tests/rmos/test_manufacturing_authority_stage2.py",
-      "services/api/tests/rmos/test_rmos_sibling_output_convergence.py"
+      "services/api/tests/rmos/test_rmos_sibling_output_convergence.py",
+      ".github/workflows/proxy_adaptive.yml"
     ]
   },
   "diff_articulation": {
-    "what_changed": "New app/cam/generator_readiness_pocket.py: six BLOCKED readiness records (findings P-01..P-05, exit condition) built by a factory so it never imports generator_readiness; generator_readiness.py merges them after GENERATOR_READINESS (now 499 lines; __all__ reflowed to make room). Each of the six handlers calls require_generator_readiness('<key>') as its first statement and raises 409 with pocket_refusal_detail. Inventory regenerated with the documented command: 6 rows gain readiness authority before generation; 3 move LIVE_UNGOVERNED -> FAIL_CLOSED; 3 stay UNKNOWN because the static classifier never proved them to emit (UNEXAMINED before and after). New test file: refusal + no program + planner never reached (6 routes), non-vacuity with a permitting record (6), registry pin, coverage-metric control, and 4 strict-xfail repair acceptance tests (coverage >= 95%, stepdown passes, plunge feed, PlanIn rejects unknown names). 41 existing route-behaviour tests marked xfail(strict=True) per owner ruling, unchanged otherwise. Readiness key-set pins and three CF2 live-ungoverned counts (12 -> 9) updated as the headstock precedent did.",
+    "what_changed": "New app/cam/generator_readiness_pocket.py: six BLOCKED readiness records (findings P-01..P-05, exit condition) built by a factory so it never imports generator_readiness; generator_readiness.py merges them after GENERATOR_READINESS (now 499 lines; __all__ reflowed to make room). Each of the six handlers calls _readiness_gate('<key>') as its first statement; the helper (generator_readiness_pocket.py) wraps require_generator_readiness and raises 409 with pocket_refusal_detail. One call keeps every handler's cyclomatic complexity at its main value (debt-gates threshold 15), and the name is one the manufacturing-output AST scanner recognises as readiness authority, so the committed inventory is unchanged. .github/workflows/proxy_adaptive.yml step 'Test adaptive pocket G-code via proxy' now requires HTTP 409 with reason POCKET_GCODE_NOT_MANUFACTURING_QUALIFIED and fails on anything else; the old G21/G90/POST=GRBL checks are kept as comments for when the route reopens. Inventory regenerated with the documented command: 6 rows gain readiness authority before generation; 3 move LIVE_UNGOVERNED -> FAIL_CLOSED; 3 stay UNKNOWN because the static classifier never proved them to emit (UNEXAMINED before and after). New test file: refusal + no program + planner never reached (6 routes), non-vacuity with a permitting record (6), registry pin, coverage-metric control, and 4 strict-xfail repair acceptance tests (coverage >= 95%, stepdown passes, plunge feed, PlanIn rejects unknown names). 41 existing route-behaviour tests marked xfail(strict=True) per owner ruling, unchanged otherwise. Readiness key-set pins and three CF2 live-ungoverned counts (12 -> 9) updated as the headstock precedent did.",
     "why_not_redundant": "No pocket route was in the readiness registry. Prior work checked 2026-12-07: no unmerged branch or worktree edits on these files; Lab Inv-016 WP-MFG-4 (inlay governance) and WP-MFG-6 (dxf-to-grbl governance) are unbuilt proposals whose subjects this containment now blocks; RMOS-CONVERGE-001B-B2 already made /adaptive/gcode evaluate risk, and that code is untouched behind the gate."
   },
   "verification": {
@@ -77,6 +79,7 @@
       "py -3.11 -m pytest on the affected files plus the containment family (headstock, CF4, CF2 probe/rosette, inventory, readiness) -> all pass; 45 xfailed.",
       "python -m app.ci.manufacturing_output_inventory --check -> OK candidates=239 live=1157 naive=10.",
       "Full API suite (py -3.11 -m pytest tests): 6 failed, 9968 passed, 62 skipped, 86 xfailed in 8530 s; the same 6 tests fail on main 551d10f2 (translator get_latest x3, sfc027, db_session_driver psycopg, IBG expired session) and none touches a pocket route.",
+      "Second commit (after CI on cc711eca): debt-gates complexity failed (intent-gcode and batch_export at 16 > 15) and proxy-adaptive expected G-code; fixed by the _readiness_gate helper and the workflow step. Locally: every technical_debt.yml step OK (complexity, file sizes, inventory --check without regeneration, bare except, fence v2, duplication, debt report); 244 passed, 45 xfailed across containment, readiness, inventory, CF2, P3 and the 7 xfail-marked files; TestClient run of the proxy request body -> 409 with the reason.",
       "check_all --tier precommit OK; --tier ci OK with the same 5 non-blocking warnings as main; ci/file_size_gate.py OK; ci/router_count_gate.py 1228 = baseline."
     ]
   },
@@ -112,11 +115,12 @@
     {"path": "services/api/tests/cam/test_pocketing_intent_migration.py", "intent": "5 tests xfail(strict).", "risk": "low", "behavior_change": "None."},
     {"path": "services/api/tests/rmos/test_manufacturing_authority_stage2.py", "intent": "1 test xfail(strict).", "risk": "low", "behavior_change": "None."},
     {"path": "services/api/tests/rmos/test_rmos_sibling_output_convergence.py", "intent": "3 tests xfail(strict).", "risk": "low", "behavior_change": "None."},
-    {"path": ".cbsp21/patches/pocket-gcode-containment-001.json", "intent": "Per-PR CBSP21 manifest.", "risk": "low", "behavior_change": "None."}
+    {"path": ".cbsp21/patches/pocket-gcode-containment-001.json", "intent": "Per-PR CBSP21 manifest.", "risk": "low", "behavior_change": "None."},
+    {"path": ".github/workflows/proxy_adaptive.yml", "intent": "Step \"Test adaptive pocket G-code via proxy\" now requires HTTP 409 with reason POCKET_GCODE_NOT_MANUFACTURING_QUALIFIED; old G21/G90/POST=GRBL checks kept as comments for when the route reopens.", "risk": "low", "behavior_change": "CI only."}
   ],
   "architecture_scan": {
     "scan_id": "AS-2026-12-07-POCKET-GCODE-CONTAINMENT-001",
-    "risk_summary": {"critical": 0, "high": 6, "medium": 1, "low": 17},
+    "risk_summary": {"critical": 0, "high": 6, "medium": 1, "low": 18},
     "findings": [],
     "acknowledged": true,
     "acknowledgement_notes": "The six high items are the intended refusals of six G-code routes, owner-authorized 2026-12-07. Existing readiness layer reused; no new authority mechanism."

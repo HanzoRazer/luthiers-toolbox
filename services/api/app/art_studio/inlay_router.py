@@ -43,8 +43,7 @@ except ImportError:
 
 # Import G-code generation for VINE-01
 from ._inlay_gcode_addon import InlayGcodeRequest, generate_inlay_gcode
-from ..cam.generator_readiness import GeneratorReadinessBlocked, require_generator_readiness
-from ..cam.generator_readiness_pocket import pocket_refusal_detail
+from ..cam.generator_readiness_pocket import _readiness_gate
 from ..core.safety import safety_critical
 
 router = APIRouter(
@@ -401,10 +400,7 @@ def export_inlay_gcode(req: InlayGcodeRequest) -> Response:
     Contained: refused with 409 before any shape is planned
     (POCKET-GCODE-CONTAINMENT-001; owner ruling 2026-12-07).
     """
-    try:
-        require_generator_readiness("inlay_pocket_gcode")
-    except GeneratorReadinessBlocked as exc:
-        raise HTTPException(status_code=409, detail=pocket_refusal_detail(exc))
+    _readiness_gate("inlay_pocket_gcode")
     try:
         return generate_inlay_gcode(req, logger)
     except HTTPException:

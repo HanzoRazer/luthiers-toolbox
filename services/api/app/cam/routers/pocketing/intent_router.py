@@ -22,8 +22,7 @@ from typing import Any, Dict, List
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from app.cam.generator_readiness import GeneratorReadinessBlocked, require_generator_readiness
-from app.cam.generator_readiness_pocket import pocket_refusal_detail
+from app.cam.generator_readiness_pocket import _readiness_gate
 from app.rmos.cam.schemas_intent import CamIntentV1, CamModeV1
 from app.rmos.cam.normalize_intent import (
     normalize_cam_intent_v1,
@@ -142,10 +141,7 @@ async def generate_pocketing_intent_gcode(intent: CamIntentV1) -> PocketingInten
     Contained: refused with 409 before any of the above
     (POCKET-GCODE-CONTAINMENT-001; owner ruling 2026-12-07).
     """
-    try:
-        require_generator_readiness("pocketing_intent_gcode")
-    except GeneratorReadinessBlocked as exc:
-        raise HTTPException(status_code=409, detail=pocket_refusal_detail(exc))
+    _readiness_gate("pocketing_intent_gcode")
     if not HAS_FEASIBILITY:
         raise HTTPException(
             status_code=503,
