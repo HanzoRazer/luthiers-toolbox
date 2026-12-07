@@ -11,7 +11,12 @@ import io
 import ezdxf
 from ezdxf import units
 
+from app.instrument_geometry.datum import DatumContractError
 from app.instrument_geometry.headstock.benedetto_datum import (
+    LEGEND_ID,
+    NUT_ID,
+    NUT_SPAN_ID,
+    OUTLINE_ID,
     BenedettoSource,
     ResolvedBenedetto,
     resolve_benedetto,
@@ -56,7 +61,27 @@ def export_benedetto_validation_dxf(source: BenedettoSource) -> bytes:
     return _serialize(resolved)
 
 
+def serialized_feature_ids(resolved: ResolvedBenedetto) -> tuple[str, ...]:
+    """Every LTB_FEATURE value the writer emits, one per entity, in write order."""
+    return (
+        OUTLINE_ID,
+        *(tuner.feature_id for tuner in resolved.tuners),
+        NUT_ID,
+        resolved.fiducial_id,
+        NUT_SPAN_ID,
+        LEGEND_ID,
+    )
+
+
+def _require_unique_feature_ids(resolved: ResolvedBenedetto) -> None:
+    ids = serialized_feature_ids(resolved)
+    repeated = sorted({feature_id for feature_id in ids if ids.count(feature_id) > 1})
+    if repeated or not all(ids):
+        raise DatumContractError("duplicate_feature", ", ".join(repeated) or "empty feature id")
+
+
 def _serialize(resolved: ResolvedBenedetto) -> bytes:
+    _require_unique_feature_ids(resolved)
     assert_dxf_lifecycle_context(LIFECYCLE)
     document = create_document(version=DXF_VERSION, setup=True)
     document.units = units.MM
@@ -67,7 +92,7 @@ def _serialize(resolved: ResolvedBenedetto) -> bytes:
         list(resolved.outline_mm),
         close=True,
         dxfattribs={"layer": LAYER_OUTLINE},
-    ), "outline")
+    ), OUTLINE_ID)
     for tuner in resolved.tuners:
         _tag(model.add_circle(
             center=tuner.center_mm,
@@ -78,7 +103,7 @@ def _serialize(resolved: ResolvedBenedetto) -> bytes:
         resolved.nut_bass_mm,
         resolved.nut_treble_mm,
         dxfattribs={"layer": LAYER_NUT},
-    ), "nut")
+    ), NUT_ID)
     _tag(model.add_point(
         resolved.fiducial_mm,
         dxfattribs={"layer": LAYER_REFERENCE},
@@ -89,13 +114,13 @@ def _serialize(resolved: ResolvedBenedetto) -> bytes:
         dxfattribs={"layer": LAYER_ANNOTATION, "height": 2.5},
     )
     span_note.set_placement((0.0, -5.0))
-    _tag(span_note, "nut-span")
+    _tag(span_note, NUT_SPAN_ID)
     legend = model.add_text(
         _LEGEND,
         dxfattribs={"layer": LAYER_ANNOTATION, "height": 2.0},
     )
     legend.set_placement((0.0, -10.0))
-    _tag(legend, "legend")
+    _tag(legend, LEGEND_ID)
     buffer = io.StringIO()
     document.write(buffer)
     return buffer.getvalue().encode("utf-8")

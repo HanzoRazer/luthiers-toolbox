@@ -26,8 +26,13 @@ from ..datum import (
 
 _PLACEMENT_TOLERANCE_MM = 1e-6
 _ACCEPTED_EVIDENCE = frozenset({EvidenceClass.SYNTHETIC})
-_OUTLINE_ID = "outline"
-_NUT_ID = "nut"
+# Feature ids the validation DXF writes on its own. A source feature may not use one,
+# so every serialized LTB_FEATURE value names exactly one entity.
+OUTLINE_ID = "outline"
+NUT_ID = "nut"
+NUT_SPAN_ID = "nut-span"
+LEGEND_ID = "legend"
+RESERVED_FEATURE_IDS = frozenset({OUTLINE_ID, NUT_ID, NUT_SPAN_ID, LEGEND_ID})
 
 
 @dataclass(frozen=True)
@@ -130,6 +135,8 @@ def _require_identity(source: BenedettoSource) -> None:
         raise DatumContractError(code, source.evidence_class.value)
     if not source.fiducial_id:
         raise DatumContractError("missing_fiducial", "fiducial")
+    if source.fiducial_id in RESERVED_FEATURE_IDS:
+        raise DatumContractError("duplicate_feature", source.fiducial_id)
 
 
 def _compose_export(source: BenedettoSource) -> tuple[DirectedTransform, Frame]:
@@ -219,7 +226,7 @@ def _place_nut(
 def _place_tuners(source: BenedettoSource, transform: DirectedTransform) -> tuple[ResolvedTuner, ...]:
     if len(source.tuners) != 6:
         raise DatumContractError("tuner_count", str(len(source.tuners)))
-    seen_ids: set[str] = {_OUTLINE_ID, _NUT_ID, source.fiducial_id}
+    seen_ids: set[str] = set(RESERVED_FEATURE_IDS) | {source.fiducial_id}
     seen_centers: set[tuple[float, float]] = set()
     resolved: list[ResolvedTuner] = []
     for tuner in source.tuners:
@@ -269,8 +276,8 @@ def _place_fiducial(source: BenedettoSource, transform: DirectedTransform) -> tu
 
 def _provenance(source: BenedettoSource, transform_id: str) -> tuple[Provenance, ...]:
     records = [
-        _feature_provenance(source, _OUTLINE_ID, FeatureRole.HEADSTOCK_OUTLINE, transform_id),
-        _feature_provenance(source, _NUT_ID, FeatureRole.NUT, transform_id),
+        _feature_provenance(source, OUTLINE_ID, FeatureRole.HEADSTOCK_OUTLINE, transform_id),
+        _feature_provenance(source, NUT_ID, FeatureRole.NUT, transform_id),
         _feature_provenance(source, source.fiducial_id, FeatureRole.FIDUCIAL, transform_id),
     ]
     return tuple(records)

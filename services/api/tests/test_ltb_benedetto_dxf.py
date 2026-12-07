@@ -7,6 +7,7 @@ three-decimal display precision against the exported endpoints.
 from __future__ import annotations
 
 import io
+from dataclasses import replace
 from pathlib import Path
 
 import ezdxf
@@ -21,9 +22,12 @@ from app.generators.benedetto_headstock_dxf import (
     LAYER_TUNERS,
     LIFECYCLE,
     VALIDATION_DXF_FILENAME,
+    _serialize,
     export_benedetto_validation_dxf,
+    serialized_feature_ids,
 )
 from app.instrument_geometry.datum import DatumContractError
+from app.instrument_geometry.headstock.benedetto_datum import RESERVED_FEATURE_IDS, resolve_benedetto
 from app.routers.headstock.dxf_export import (
     LAYER_NUTS,
     LAYER_OUTLINE as CANVAS_OUTLINE,
@@ -32,7 +36,7 @@ from app.routers.headstock.dxf_export import (
     ExportRequest,
     build_dxf,
 )
-from tests.test_ltb_benedetto_datum import TOLERANCE_MM, mapped, synthetic_source
+from tests.test_ltb_benedetto_datum import TOLERANCE_MM, TUNER_SOURCES, mapped, synthetic_source
 
 APP = Path(__file__).resolve().parents[1] / "app"
 
@@ -43,8 +47,13 @@ def _feature_id(entity) -> str:
 
 
 def _by_feature(document):
-    entities = list(document.modelspace())
-    return {_feature_id(entity): entity for entity in reversed(entities)}
+    """Feature id -> entity. Refuses a repeated id instead of silently keeping one entity."""
+    found = {}
+    for entity in document.modelspace():
+        feature_id = _feature_id(entity)
+        assert feature_id not in found, f"LTB_FEATURE {feature_id!r} is serialized more than once"
+        found[feature_id] = entity
+    return found
 
 
 def _document():
@@ -140,3 +149,63 @@ def test_legacy_canvas_export_keeps_its_scaled_entities() -> None:
     assert circle.dxf.radius == pytest.approx(4.0 * MM_PER_UNIT, abs=1e-9)
     nut = next(entity for entity in document.modelspace() if entity.dxf.layer == LAYER_NUTS)
     assert (nut.dxf.start.x, nut.dxf.start.y) == pytest.approx((65 * MM_PER_UNIT, 298 * MM_PER_UNIT), abs=1e-9)
+
+
+# --- feature-id namespace (PR #507 review) ----------------------------------
+
+
+def test_serialized_feature_ids_are_the_complete_unique_set() -> None:
+    document = _document()[1]
+    serialized = [_feature_id(entity) for entity in document.modelspace()]
+    tuner_ids = [feature_id for feature_id, _side, _center in TUNER_SOURCES]
+    assert serialized == ["outline", *tuner_ids, "nut", "fiducial", "nut-span", "legend"]
+    assert len(set(serialized)) == len(serialized) == 11
+    assert tuple(serialized) == serialized_feature_ids(resolve_benedetto(synthetic_source()))
+
+
+def test_all_six_tuner_circles_read_back() -> None:
+    found = _by_feature(_document()[1])
+    assert len(TUNER_SOURCES) == 6
+    for feature_id, _side, center in TUNER_SOURCES:
+        circle = found[feature_id]
+        assert circle.dxftype() == "CIRCLE"
+        assert circle.dxf.layer == LAYER_TUNERS
+        assert (circle.dxf.center.x, circle.dxf.center.y) == pytest.approx(mapped(center), abs=TOLERANCE_MM)
+        assert circle.dxf.radius == pytest.approx(0.375 * 25.4 / 2.0, abs=TOLERANCE_MM)
+
+
+@pytest.mark.parametrize("reserved", sorted(RESERVED_FEATURE_IDS))
+def test_tuner_using_a_writer_id_is_refused(reserved: str) -> None:
+    source = synthetic_source()
+    tuners = source.tuners[:-1] + (replace(source.tuners[-1], feature_id=reserved),)
+    with pytest.raises(DatumContractError) as caught:
+        export_benedetto_validation_dxf(replace(source, tuners=tuners))
+    assert caught.value.code == "duplicate_tuner"
+
+
+@pytest.mark.parametrize("reserved", sorted(RESERVED_FEATURE_IDS))
+def test_fiducial_using_a_writer_id_is_refused(reserved: str) -> None:
+    with pytest.raises(DatumContractError) as caught:
+        export_benedetto_validation_dxf(synthetic_source(fiducial_id=reserved))
+    assert caught.value.code == "duplicate_feature"
+
+
+def test_reserved_set_is_what_the_writer_emits_on_its_own() -> None:
+    """The reservation and the writer cannot drift: fixed ids = all ids minus source ids."""
+    resolved = resolve_benedetto(synthetic_source())
+    source_ids = {tuner.feature_id for tuner in resolved.tuners} | {resolved.fiducial_id}
+    assert set(serialized_feature_ids(resolved)) - source_ids == RESERVED_FEATURE_IDS
+
+
+@pytest.mark.parametrize("repeated", ["legend", "bass-1", ""])
+def test_writer_refuses_a_repeated_id_from_a_resolved_record(monkeypatch: pytest.MonkeyPatch, repeated: str) -> None:
+    """Second line of defence: a resolved record built without the resolver still cannot repeat an id."""
+    def refuse_write(*_args, **_kwargs):
+        raise AssertionError("DXF bytes were started")
+
+    resolved = resolve_benedetto(synthetic_source())
+    tuners = resolved.tuners[:-1] + (replace(resolved.tuners[-1], feature_id=repeated),)
+    monkeypatch.setattr("app.generators.benedetto_headstock_dxf.create_document", refuse_write)
+    with pytest.raises(DatumContractError) as caught:
+        _serialize(replace(resolved, tuners=tuners))
+    assert caught.value.code == "duplicate_feature"

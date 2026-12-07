@@ -224,6 +224,19 @@ def test_tuner_identity_and_diameter_are_refused() -> None:
         assert caught.value.code == code
 
 
+@pytest.mark.parametrize("reserved", ["outline", "nut", "nut-span", "legend"])
+def test_resolver_refuses_writer_ids_for_source_features(reserved: str) -> None:
+    """The resolver itself closes the namespace; the writer's check is a second line."""
+    with pytest.raises(DatumContractError) as fiducial:
+        resolve_benedetto(synthetic_source(fiducial_id=reserved))
+    assert fiducial.value.code == "duplicate_feature"
+    source = synthetic_source()
+    tuners = source.tuners[:-1] + (replace(source.tuners[-1], feature_id=reserved),)
+    with pytest.raises(DatumContractError) as tuner:
+        resolve_benedetto(replace(source, tuners=tuners))
+    assert tuner.value.code == "duplicate_tuner"
+
+
 def test_nonfinite_and_overflow_write_no_resolved_point() -> None:
     source = synthetic_source()
     infinite = source.tuners[:-1] + (replace(source.tuners[-1], center=(math.nan, 0.0)),)
