@@ -42,6 +42,10 @@ class FeatureRole(str, Enum):
     FINISHED_OUTSIDE = "finished_outside"
     SOUNDHOLE = "soundhole"
     INSET = "inset"
+    HEADSTOCK_OUTLINE = "headstock_outline"
+    NUT = "nut"
+    TUNER = "tuner"
+    FIDUCIAL = "fiducial"
 
 
 @dataclass(frozen=True)
