@@ -141,6 +141,7 @@ class TestPocketingIntentRouterIntegration:
         body.update(ov)
         return body
 
+    @pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
     def test_valid_request_returns_200(self, client):
         resp = client.post("/api/cam/pocketing/intent-gcode", json=self._req())
         assert resp.status_code == 200, resp.text
@@ -149,6 +150,7 @@ class TestPocketingIntentRouterIntegration:
         assert "G1" in data["gcode"]
         assert data["run_id"]
 
+    @pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
     def test_metadata_and_hashes(self, client):
         data = client.post("/api/cam/pocketing/intent-gcode", json=self._req()).json()
         assert data["metadata"]["pocket_area_mm2"] == 10000.0
@@ -157,10 +159,12 @@ class TestPocketingIntentRouterIntegration:
         for k in ("request_sha256", "feasibility_sha256", "gcode_sha256"):
             assert len(data["hashes"][k]) == 64
 
+    @pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
     def test_issues_list_present(self, client):
         data = client.post("/api/cam/pocketing/intent-gcode", json=self._req()).json()
         assert isinstance(data["issues"], list)
 
+    @pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
     def test_island_outside_blocks_409(self, client):
         bad = self._req()
         bad["design"] = {**_valid_design(), "islands": [{"boundary": [{"x": 200, "y": 200}, {"x": 210, "y": 200}, {"x": 210, "y": 210}]}]}
@@ -172,6 +176,7 @@ class TestPocketingIntentRouterIntegration:
         resp = client.post("/api/cam/pocketing/intent-gcode", json=self._req(mode="mill_4axis"))
         assert resp.status_code == 422
 
+    @pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
     def test_invalid_design_422(self, client):
         bad = self._req()
         bad["design"] = {"boundary": [{"x": 0, "y": 0}, {"x": 1, "y": 0}], "pocket_depth_mm": 6, "tool_diameter_mm": 6}

@@ -11,23 +11,21 @@ Pinned base SHA: `cf3f1c131fbee4586d82780b865eb1d09af8a350`
 - Delegates: 3
 - Non-emitting: 0
 - Unexamined: 189
-- Fail-closed: 38
+- Fail-closed: 41
 - Permitted by authority: 0
-- Live-ungoverned: 12
+- Live-ungoverned: 9
 - Unknown containment: 189
 - Not applicable: 0
 
 ## Authority layers
 
 - `manufacturing_output`: 23
-- `none`: 12
-- `readiness`: 15
-- `unknown`: 189
+- `none`: 9
+- `readiness`: 21
+- `unknown`: 186
 
 ## Live-ungoverned families
 
-- `inline`: 2
-- `app.art_studio._inlay_gcode_addon.generate_inlay_gcode`: 1
 - `app.calculators.fret_slots_cam.generate_fret_slot_toolpaths`: 1
 - `app.rmos.api_contracts.generate_toolpaths_for_design`: 1
 - `app.routers.geometry.bundle_router.export_bundle`: 1

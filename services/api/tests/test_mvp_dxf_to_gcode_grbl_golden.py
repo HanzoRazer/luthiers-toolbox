@@ -39,6 +39,7 @@ def _normalize_gcode(text: str) -> str:
     return "\n".join(lines).strip() + "\n"
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 @pytest.mark.integration
 @pytest.mark.allow_missing_request_id
 def test_mvp_dxf_to_gcode_grbl_golden_snapshot():

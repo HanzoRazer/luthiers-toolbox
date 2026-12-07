@@ -159,6 +159,7 @@ class TestAdaptivePocketPlanning:
 class TestAdaptiveGcodeGeneration:
     """Test G-code export with post-processor integration."""
     
+    @pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
     def test_gcode_export_grbl(self, api_client, sample_pocket_loops):
         """Test G-code export with GRBL post-processor."""
         response = api_client.post(
@@ -189,6 +190,7 @@ class TestAdaptiveGcodeGeneration:
         # Verify metadata
         assert "(POST=GRBL" in gcode
         
+    @pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
     def test_gcode_export_mach4(self, api_client, sample_pocket_loops):
         """Test G-code export with Mach4 post-processor."""
         response = api_client.post(
@@ -212,6 +214,7 @@ class TestAdaptiveGcodeGeneration:
         assert "G21" in gcode or "G20" in gcode
         assert "(POST=Mach4" in gcode
         
+    @pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
     def test_gcode_climb_vs_conventional(self, api_client, sample_pocket_loops):
         """Test climb vs conventional milling direction."""
         climb_resp = api_client.post(
@@ -355,6 +358,7 @@ class TestAdaptiveValidation:
         
         assert response.status_code == 400  # Bad request for invalid strategy
         
+    @pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
     def test_invalid_post_id(self, api_client, sample_pocket_loops):
         """Test error for invalid post-processor ID."""
         response = api_client.post(
@@ -463,6 +467,7 @@ class TestAdaptiveStatistics:
 class TestAdaptiveIntegration:
     """End-to-end integration tests for Module L."""
     
+    @pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
     def test_complete_pocket_workflow(self, api_client, sample_pocket_loops):
         """Test complete adaptive pocket workflow."""
         # 1. Plan toolpath

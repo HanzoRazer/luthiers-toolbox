@@ -21,6 +21,8 @@ from datetime import datetime
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
+from app.cam.generator_readiness import GeneratorReadinessBlocked, require_generator_readiness
+from app.cam.generator_readiness_pocket import pocket_refusal_detail
 from app.schemas.adaptive_schemas import (
     AdaptiveFeedOverride,
     BatchExportIn,
@@ -65,7 +67,14 @@ def batch_export(body: BatchExportIn) -> StreamingResponse:
     Raises:
         HTTPException 400: If loops missing, empty, or invalid geometry
         HTTPException 409: If safety/governance blocks export
+
+    Contained: refused with 409 before validation or planning
+    (POCKET-GCODE-CONTAINMENT-001).
     """
+    try:
+        require_generator_readiness("adaptive_pocket_batch_export")
+    except GeneratorReadinessBlocked as exc:
+        raise HTTPException(status_code=409, detail=pocket_refusal_detail(exc))
     # -------------------------------------------------------------------------
     # Bundle 17: Input validation guards (convert 500 → governed 4xx)
     # -------------------------------------------------------------------------

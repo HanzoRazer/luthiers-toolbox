@@ -220,6 +220,7 @@ def test_mar_019_roughing_and_helical_blocked_by_design(registry, client):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_mar_015_adaptive_authority_and_truthful_persistence(registry, client):
     cap = _by_id(registry)["adaptive"]
     assert cap["authority_disposition"] == "GOVERNED"

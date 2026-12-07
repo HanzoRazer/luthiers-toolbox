@@ -121,6 +121,7 @@ def test_client():
 # =============================================================================
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 @pytest.mark.integration
 @pytest.mark.allow_missing_request_id
 def test_mvp_gcode_golden_GRBL(test_client):
@@ -135,6 +136,7 @@ def test_mvp_gcode_golden_GRBL(test_client):
     _run_golden_test(test_client, "GRBL")
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 @pytest.mark.integration
 @pytest.mark.allow_missing_request_id
 def test_mvp_gcode_golden_Mach4(test_client):
@@ -149,6 +151,7 @@ def test_mvp_gcode_golden_Mach4(test_client):
     _run_golden_test(test_client, "Mach4")
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 @pytest.mark.integration
 @pytest.mark.allow_missing_request_id
 def test_mvp_gcode_golden_LinuxCNC(test_client):
@@ -169,6 +172,7 @@ def test_mvp_gcode_golden_LinuxCNC(test_client):
 # =============================================================================
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 @pytest.mark.integration
 @pytest.mark.allow_missing_request_id
 def test_all_posts_produce_valid_gcode(test_client):
@@ -202,6 +206,7 @@ def test_all_posts_produce_valid_gcode(test_client):
             f"{post_id}: Missing controller comment"
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 @pytest.mark.integration
 @pytest.mark.allow_missing_request_id
 def test_post_specific_features(test_client):

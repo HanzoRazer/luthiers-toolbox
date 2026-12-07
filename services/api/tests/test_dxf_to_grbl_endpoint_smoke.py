@@ -48,6 +48,7 @@ def test_dxf_to_grbl_endpoint_exists(client):
 # Valid Export Cases
 # =============================================================================
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_dxf_to_grbl_returns_200(client):
     """POST /api/rmos/wrap/mvp/dxf-to-grbl returns 200 with valid DXF."""
     files = {"file": ("test.dxf", io.BytesIO(_make_simple_dxf()), "application/dxf")}
@@ -55,6 +56,7 @@ def test_dxf_to_grbl_returns_200(client):
     assert response.status_code == 200
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_dxf_to_grbl_returns_ok_true(client):
     """POST /api/rmos/wrap/mvp/dxf-to-grbl returns ok=True with valid DXF."""
     files = {"file": ("test.dxf", io.BytesIO(_make_simple_dxf()), "application/dxf")}
@@ -63,6 +65,7 @@ def test_dxf_to_grbl_returns_ok_true(client):
     assert data["ok"] is True
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_dxf_to_grbl_returns_run_id(client):
     """POST /api/rmos/wrap/mvp/dxf-to-grbl returns run_id."""
     files = {"file": ("test.dxf", io.BytesIO(_make_simple_dxf()), "application/dxf")}
@@ -73,6 +76,7 @@ def test_dxf_to_grbl_returns_run_id(client):
     assert data["run_id"].startswith("RUN-DXF-")
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_dxf_to_grbl_returns_gcode(client):
     """POST /api/rmos/wrap/mvp/dxf-to-grbl returns G-code."""
     files = {"file": ("test.dxf", io.BytesIO(_make_simple_dxf()), "application/dxf")}
@@ -84,6 +88,7 @@ def test_dxf_to_grbl_returns_gcode(client):
     assert "text" in data["gcode"]
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_dxf_to_grbl_gcode_contains_markers(client):
     """POST /api/rmos/wrap/mvp/dxf-to-grbl G-code contains standard markers."""
     files = {"file": ("test.dxf", io.BytesIO(_make_simple_dxf()), "application/dxf")}
@@ -96,6 +101,7 @@ def test_dxf_to_grbl_gcode_contains_markers(client):
     assert "M30" in gcode  # end program
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_dxf_to_grbl_returns_decision(client):
     """POST /api/rmos/wrap/mvp/dxf-to-grbl returns decision."""
     files = {"file": ("test.dxf", io.BytesIO(_make_simple_dxf()), "application/dxf")}
@@ -105,6 +111,7 @@ def test_dxf_to_grbl_returns_decision(client):
     assert "risk_level" in data["decision"]
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_dxf_to_grbl_returns_attachments(client):
     """POST /api/rmos/wrap/mvp/dxf-to-grbl returns attachments list."""
     files = {"file": ("test.dxf", io.BytesIO(_make_simple_dxf()), "application/dxf")}
@@ -117,6 +124,7 @@ def test_dxf_to_grbl_returns_attachments(client):
     assert "dxf_input" in kinds
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_dxf_to_grbl_returns_hashes(client):
     """POST /api/rmos/wrap/mvp/dxf-to-grbl returns hashes."""
     files = {"file": ("test.dxf", io.BytesIO(_make_simple_dxf()), "application/dxf")}
@@ -130,6 +138,7 @@ def test_dxf_to_grbl_returns_hashes(client):
 # Custom Parameters
 # =============================================================================
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_dxf_to_grbl_accepts_tool_diameter(client):
     """POST /api/rmos/wrap/mvp/dxf-to-grbl accepts tool_d parameter."""
     files = {"file": ("test.dxf", io.BytesIO(_make_simple_dxf()), "application/dxf")}
@@ -140,6 +149,7 @@ def test_dxf_to_grbl_accepts_tool_diameter(client):
     assert result["ok"] is True
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_dxf_to_grbl_accepts_feeds(client):
     """POST /api/rmos/wrap/mvp/dxf-to-grbl accepts feed parameters."""
     files = {"file": ("test.dxf", io.BytesIO(_make_simple_dxf()), "application/dxf")}
@@ -152,6 +162,7 @@ def test_dxf_to_grbl_accepts_feeds(client):
     assert response.status_code == 200
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_dxf_to_grbl_accepts_stepover(client):
     """POST /api/rmos/wrap/mvp/dxf-to-grbl accepts stepover parameter."""
     files = {"file": ("test.dxf", io.BytesIO(_make_simple_dxf()), "application/dxf")}
@@ -160,6 +171,7 @@ def test_dxf_to_grbl_accepts_stepover(client):
     assert response.status_code == 200
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_dxf_to_grbl_accepts_stepdown(client):
     """POST /api/rmos/wrap/mvp/dxf-to-grbl accepts stepdown parameter."""
     files = {"file": ("test.dxf", io.BytesIO(_make_simple_dxf()), "application/dxf")}
@@ -168,6 +180,7 @@ def test_dxf_to_grbl_accepts_stepdown(client):
     assert response.status_code == 200
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_dxf_to_grbl_accepts_strategy(client):
     """POST /api/rmos/wrap/mvp/dxf-to-grbl accepts strategy parameter."""
     files = {"file": ("test.dxf", io.BytesIO(_make_simple_dxf()), "application/dxf")}
@@ -186,6 +199,7 @@ def test_dxf_to_grbl_requires_file(client):
     assert response.status_code == 422
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_dxf_to_grbl_handles_invalid_dxf(client):
     """POST /api/rmos/wrap/mvp/dxf-to-grbl handles invalid DXF gracefully."""
     files = {"file": ("bad.dxf", io.BytesIO(b"not a valid dxf file"), "application/dxf")}
@@ -197,6 +211,7 @@ def test_dxf_to_grbl_handles_invalid_dxf(client):
     assert "message" in data
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_dxf_to_grbl_handles_empty_dxf(client):
     """POST /api/rmos/wrap/mvp/dxf-to-grbl handles empty DXF (no polylines)."""
     # Create a valid DXF with no entities using ezdxf
@@ -225,6 +240,7 @@ def test_dxf_to_grbl_handles_empty_dxf(client):
 # Spindle Command Emission (Sprint A)
 # =============================================================================
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_spindle_default_rpm_emits_m3_s18000(client):
     """Default spindle_rpm=18000 emits M3 S18000 after safe-Z, before first cut."""
     files = {"file": ("test.dxf", io.BytesIO(_make_simple_dxf()), "application/dxf")}
@@ -241,6 +257,7 @@ def test_spindle_default_rpm_emits_m3_s18000(client):
     assert safe_z_idx < spindle_idx < first_g1_idx, "M3 S18000 must be after safe-Z and before first G1"
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_spindle_default_dwell_emits_g4_p2(client):
     """Default spindle_dwell_ms=2000 emits G4 P2.0 after M3 S18000."""
     files = {"file": ("test.dxf", io.BytesIO(_make_simple_dxf()), "application/dxf")}
@@ -255,6 +272,7 @@ def test_spindle_default_dwell_emits_g4_p2(client):
     assert spindle_idx < dwell_idx, "G4 dwell must be after M3 spindle on"
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_spindle_zero_rpm_emits_no_spindle_commands(client):
     """spindle_rpm=0 emits no S, no M3, no G4, no M5 — matches pre-sprint output."""
     import re
@@ -275,6 +293,7 @@ def test_spindle_zero_rpm_emits_no_spindle_commands(client):
     assert "M30" in gcode
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_spindle_custom_rpm_12000(client):
     """Custom spindle_rpm=12000 emits M3 S12000."""
     files = {"file": ("test.dxf", io.BytesIO(_make_simple_dxf()), "application/dxf")}
@@ -287,6 +306,7 @@ def test_spindle_custom_rpm_12000(client):
     assert "M3 S18000" not in gcode  # Not the default
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_spindle_zero_dwell_emits_no_g4(client):
     """spindle_dwell_ms=0 emits M3 S but no G4."""
     files = {"file": ("test.dxf", io.BytesIO(_make_simple_dxf()), "application/dxf")}
@@ -299,6 +319,7 @@ def test_spindle_zero_dwell_emits_no_g4(client):
     assert "G4 P" not in gcode
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_spindle_m5_before_g0_home_and_m30(client):
     """M5 spindle off appears before G0 X0 Y0 and M30."""
     files = {"file": ("test.dxf", io.BytesIO(_make_simple_dxf()), "application/dxf")}

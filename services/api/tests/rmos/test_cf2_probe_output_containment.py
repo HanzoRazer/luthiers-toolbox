@@ -359,4 +359,6 @@ def test_inventory_moves_only_the_ten_probe_rows():
     # CF2-ROSETTE-OUTPUT-CONTAINMENT-001 (Phase A) moved /export-cnc 15 -> 14;
     # CF2-ROSETTE-DESIGN-CONTAINMENT-003R (Phase B) moved /design 14 -> 13;
     # HEADSTOCK-TRANSITION-GCODE-SAFETY-001 moved /api/headstock/transition/gcode 13 -> 12.
-    assert len(ungoverned) == 12
+    # POCKET-GCODE-CONTAINMENT-001 moved dxf-to-grbl, photo-to-gcode and inlay
+    # export-gcode 12 -> 9 (the other three pocket routes were UNEXAMINED, not LIVE).
+    assert len(ungoverned) == 9
