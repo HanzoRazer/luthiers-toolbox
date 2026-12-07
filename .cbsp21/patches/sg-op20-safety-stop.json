@@ -1,0 +1,58 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "SG_OP20_SAFETY_STOP",
+  "title": "fix(smart-guitar): OP20 safety stop - remove the standing 'cut at 4.5deg' instruction (SPRINTS M9 Gate 1)",
+  "intent": "SPRINTS.md Sprint M9 Gate 1 / S1, PR-01 of docs SPRINTS backlog resolution design 2026-12-07. Both Smart Guitar specs said op20_status 'READY - cut at 4.5deg, verify on first article' while no neck angle is accepted (owner confirmed 2026-12-07). This removes the instruction to cut and sets the neck-angle blockers. It selects no angle and changes no number.",
+  "change_type": "safety",
+  "behavior_change": "None at runtime: no Python, TypeScript or Vue code reads op20_status, neck_angle_blocker, neck_angle_note, neck_angle_confirmation, neck_angle_analysis or fret_wire_consumers (repo-wide grep). Record change only: the two specs now read BLOCKED/OPEN instead of READY/RESOLVED.",
+  "risk_level": "low",
+  "risk_notes": "Removes an unsafe instruction; adds none. All neck_angle_deg values (4.5 setup spec, 3.5 v1, 4.5 explorer_baseline) are unchanged, verified by a parsed-JSON leaf diff against origin/main: 0 numeric leaves changed. Lifting the stop needs the M9 Gate 3 owner signoff and must change the new test in the same PR.",
+  "base_sha": "018f1e2296499a09ae57258ddd3b33522a1111ee",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/sg-op20-safety-stop.json",
+      "services/api/app/instrument_geometry/body/specs/smart_guitar_v1.json",
+      "services/api/app/instrument_geometry/body/specs/smart_guitar_setup_spec.json",
+      "services/api/tests/test_smart_guitar_op20_safety_stop.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/sg-op20-safety-stop.json",
+      "services/api/app/instrument_geometry/body/specs/smart_guitar_v1.json",
+      "services/api/app/instrument_geometry/body/specs/smart_guitar_setup_spec.json",
+      "services/api/tests/test_smart_guitar_op20_safety_stop.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "smart_guitar_v1.json: cavities.neck_pocket.op20_status -> 'BLOCKED - neck angle not established, see SPRINTS M9'; neck_angle_blocker -> true. smart_guitar_setup_spec.json: smart_guitar_geometry.op20_status -> same BLOCKED text; neck_angle_blocker -> true; neck_angle_note -> no cut instruction; open_items.neck_angle_confirmation -> OPEN; open_items.neck_angle_analysis.status -> OPEN and .resolution -> none; smart_guitar_geometry.fret_wire_consumers -> one sentence that quoted the old instruction and said it was 'not corrected here' now records the correction (beyond the design's field list, disclosed). New test scans every string in both specs for 'cut at <number>' and checks op20_status BLOCKED, every neck_angle_blocker true, neck_angle_analysis.status OPEN; 5 planted-defect negative controls.",
+    "why_not_redundant": "SPRINTS M9 records that this change is needed and that it has not been done ('First step (NOT STARTED)'). No existing test guards these fields; the sg-fret-wire-medium and sg-geometry-authority-001 patches deliberately left them unchanged."
+  },
+  "verification": {
+    "commands_run": [
+      "py -3.11 -m pytest -q services/api/tests/test_smart_guitar_op20_safety_stop.py -> 8 passed.",
+      "Same scanner run on origin/main's original spec files -> 3 violations in smart_guitar_v1.json and 8 in smart_guitar_setup_spec.json (the test fails on the defect).",
+      "Parsed-JSON leaf diff vs origin/main: key sets identical; v1 2 leaves changed, setup spec 7 leaves changed, 0 numeric leaves changed.",
+      "py -3.11 -m pytest -q on the 9 services/api/tests files that mention smart_guitar -> 149 passed.",
+      "Repo-wide grep for the changed field names in *.py, *.ts, *.vue, *.js: only the specs themselves and earlier CBSP21 manifests."
+    ]
+  },
+  "limitations": [
+    "smart_guitar_v1.json still says neck_angle_source 'Gibson Explorer verified spec - 3.5 deg joint angle confirmed' and neck_angle_note 'Verify on first article, shim'. Neither says to cut at an angle and neither is in the PR-01 field list, so both are left for M9 Gate 2/3.",
+    "smart_guitar_setup_spec.json neck_angle_source still says 'Adjust with pocket shim after first cut'. Left for the same reason.",
+    "Gates 2 and 3 of M9 stay open; this PR does not touch SPRINTS.md."
+  ],
+  "files": [
+    {"path": "services/api/app/instrument_geometry/body/specs/smart_guitar_v1.json", "intent": "OP20 BLOCKED, blocker true.", "risk": "low", "behavior_change": "None - no code reads these fields."},
+    {"path": "services/api/app/instrument_geometry/body/specs/smart_guitar_setup_spec.json", "intent": "OP20 BLOCKED, blocker true, cut instructions removed, analysis OPEN.", "risk": "low", "behavior_change": "None - no code reads these fields."},
+    {"path": "services/api/tests/test_smart_guitar_op20_safety_stop.py", "intent": "Guard against a standing cut instruction, with negative controls.", "risk": "low", "behavior_change": "None."},
+    {"path": ".cbsp21/patches/sg-op20-safety-stop.json", "intent": "Per-PR CBSP21 manifest.", "risk": "low", "behavior_change": "None."}
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-SG-OP20-SAFETY-STOP",
+    "risk_summary": {"critical": 0, "high": 0, "medium": 0, "low": 4},
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Data-record safety change plus one test. No runtime surface."
+  }
+}
