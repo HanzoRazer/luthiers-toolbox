@@ -13,7 +13,10 @@ additional interior features (bracing patterns, sound hole, etc.)
 
 # 30-point outline with bulge data preserved
 # Format: (x_mm, y_mm, start_width, end_width, bulge)
-# Bulge values encode arc curvature between points
+# Bulge on vertex i is the arc from that vertex to vertex i+1.
+# The last vertex closes to vertex 0. The numbers are the extraction,
+# not a verified drawing revision.
+J45_BULGE_SEGMENT = "vertex_to_next_including_close"
 J45_BODY_OUTLINE_WITH_BULGE = [
     (199.23, 504.82, 0, 0, -0.0078),
     (224.57, 504.43, 0, 0, -0.0688),

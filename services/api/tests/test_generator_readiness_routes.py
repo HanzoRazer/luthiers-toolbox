@@ -24,6 +24,9 @@ NECK_ROUTE = "/api/cam/guitar/les_paul/neck/gcode"
 ACOUSTIC_BODY_ROUTE = "/api/cam/guitar/acoustic/dreadnought/body/gcode"
 ACOUSTIC_SOUNDHOLE_ROUTE = "/api/cam/guitar/acoustic/dreadnought/soundhole/gcode"
 ACOUSTIC_BINDING_ROUTE = "/api/cam/guitar/acoustic/dreadnought/binding/gcode"
+J45_BODY_ROUTE = "/api/cam/guitar/acoustic/j45/body/gcode"
+J45_SOUNDHOLE_ROUTE = "/api/cam/guitar/acoustic/j45/soundhole/gcode"
+J45_BINDING_ROUTE = "/api/cam/guitar/acoustic/j45/binding/gcode"
 
 # Bodies that would otherwise produce a real program, so a refusal cannot be
 # mistaken for a validation error on missing fields.
@@ -289,6 +292,9 @@ def test_status_does_not_advertise_contained_routes_cam_ready(authenticated):
         (ACOUSTIC_BODY_ROUTE, "acoustic_body"),
         (ACOUSTIC_SOUNDHOLE_ROUTE, "acoustic_soundhole"),
         (ACOUSTIC_BINDING_ROUTE, "acoustic_binding"),
+        (J45_BODY_ROUTE, "acoustic_body"),
+        (J45_SOUNDHOLE_ROUTE, "acoustic_soundhole"),
+        (J45_BINDING_ROUTE, "acoustic_binding"),
     ],
 )
 def test_acoustic_route_refuses_generation(client, route, route_key):
@@ -309,7 +315,10 @@ def test_acoustic_route_refuses_generation(client, route, route_key):
 
 @pytest.mark.parametrize(
     "route",
-    [ACOUSTIC_BODY_ROUTE, ACOUSTIC_SOUNDHOLE_ROUTE, ACOUSTIC_BINDING_ROUTE],
+    [
+        ACOUSTIC_BODY_ROUTE, ACOUSTIC_SOUNDHOLE_ROUTE, ACOUSTIC_BINDING_ROUTE,
+        J45_BODY_ROUTE, J45_SOUNDHOLE_ROUTE, J45_BINDING_ROUTE,
+    ],
 )
 def test_acoustic_refusal_emits_no_manufacturing_content(client, route):
     """No program reaches the client: no .nc download, no gcode field, no motion lines.
