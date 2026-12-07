@@ -1,0 +1,105 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "LTB-DATUM-001-BENEDETTO",
+  "title": "Add the synthetic Benedetto headstock validation DXF",
+  "intent": "Resolve a synthetic Benedetto headstock face into nut-centered millimetres and return a validation DXF, without mounting a route or changing the canvas export.",
+  "change_type": "feature",
+  "behavior_change": "synthetic-benedetto-validation-dxf",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/ltb-datum-001-benedetto.json",
+      "docs/investigations/ltb-datum-001/README.md",
+      "docs/investigations/ltb-datum-001/BENEDETTO_MEASUREMENT_SHEET.md",
+      "services/api/app/instrument_geometry/datum.py",
+      "services/api/app/instrument_geometry/headstock/__init__.py",
+      "services/api/app/instrument_geometry/headstock/benedetto_datum.py",
+      "services/api/app/generators/benedetto_headstock_dxf.py",
+      "services/api/tests/test_ltb_benedetto_datum.py",
+      "services/api/tests/test_ltb_benedetto_dxf.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/ltb-datum-001-benedetto.json",
+      "docs/investigations/ltb-datum-001/README.md",
+      "docs/investigations/ltb-datum-001/BENEDETTO_MEASUREMENT_SHEET.md",
+      "services/api/app/instrument_geometry/datum.py",
+      "services/api/app/instrument_geometry/headstock/__init__.py",
+      "services/api/app/instrument_geometry/headstock/benedetto_datum.py",
+      "services/api/app/generators/benedetto_headstock_dxf.py",
+      "services/api/tests/test_ltb_benedetto_datum.py",
+      "services/api/tests/test_ltb_benedetto_dxf.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "Adds a scoped Benedetto headstock resolver and an internal R2010 millimetre validation DXF. Synthetic evidence is the only accepted class. The canvas exporter, the parametric outline, and the blocked headstock-transition route are unchanged.",
+    "why_not_redundant": "The parametric Benedetto outline is a mirrored inch candidate with no diameters and no asymmetric point. This patch is the first writer that places a supplied face record in the nut frame and reads the DXF back by feature id."
+  },
+  "verification": {
+    "commands_run": [
+      "services/api: python -m pytest tests/test_ltb_benedetto_datum.py tests/test_ltb_benedetto_dxf.py tests/test_ltb_datum_transforms.py tests/test_headstock_dxf_export_smoke.py tests/test_headstock_transition_gcode_containment.py tests/test_generator_readiness_routes.py tests/test_ltb_datum_001_baseline.py -q --no-cov: 106 passed",
+      "services/api: python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json: OK",
+      "services/api: python -m app.ci.check_file_sizes --baseline app/ci/file_sizes_baseline.json: OK",
+      "repo root: python3 ci/file_size_gate.py: OK",
+      "repo root: python3 ci/router_count_gate.py: 253 files, 1228 decorators, unchanged",
+      "repo root: git diff --check: clean"
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/app/instrument_geometry/datum.py",
+      "intent": "Add headstock outline, nut, tuner, and fiducial roles. Existing J-45 roles stay.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/app/instrument_geometry/headstock/__init__.py",
+      "intent": "Mark the headstock datum package.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/app/instrument_geometry/headstock/benedetto_datum.py",
+      "intent": "Resolve a synthetic face record into the nut-centered millimetre frame and refuse a bad hop before any geometry is emitted.",
+      "risk": "low",
+      "behavior_change": "synthetic-benedetto-validation-dxf"
+    },
+    {
+      "path": "services/api/app/generators/benedetto_headstock_dxf.py",
+      "intent": "Serialize the resolved record as a validation-only R2010 DXF. Not mounted on a route.",
+      "risk": "low",
+      "behavior_change": "synthetic-benedetto-validation-dxf"
+    },
+    {
+      "path": "services/api/tests/test_ltb_benedetto_datum.py",
+      "intent": "Hold the synthetic fixture and the independent absolute map.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_ltb_benedetto_dxf.py",
+      "intent": "Read the DXF back by feature id and keep a legacy canvas entity check.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "docs/investigations/ltb-datum-001/README.md",
+      "intent": "Record the internal callable, layers, and the open drawing and coupon fields.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "docs/investigations/ltb-datum-001/BENEDETTO_MEASUREMENT_SHEET.md",
+      "intent": "Keep the candidate inventory and list the drawing and coupon fields that are still pending.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": ".cbsp21/patches/ltb-datum-001-benedetto.json",
+      "intent": "Declare this patch.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}

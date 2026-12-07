@@ -38,3 +38,15 @@ These are repository fields, not accepted drawing callouts:
 No production router passes `HeadstockStyle.BENEDETTO`. The normal neck-model router draws Stratocaster, Telecaster, and PRS outlines. The Benedetto builder is library-only. Whether a future export should call it is still an open wiring decision.
 
 `POST` of headstock-transition G-code is refused. Readiness key `headstock_transition_gcode` is `BLOCKED`. That refusal is the existing safety containment. It is not evidence that a Benedetto DXF was checked.
+
+## Patch B validation export
+
+The internal callable `export_benedetto_validation_dxf` accepts a synthetic face record and writes a geometry-validation DXF. It does not read `benedetto_17.json` or `generate_headstock_outline`. Those remain candidates. The JSON still has body length, bouts, waist, scale, and neck angle, and still has no tuner centers, diameters, or asymmetric locator. `guitar_models_router.py` still draws Stratocaster, Telecaster, and PRS only.
+
+| Field | Status |
+|---|---|
+| Software | Synthetic fixture only. Readback tolerance is 1e-6 mm. The nut-span note uses three decimal places. |
+| Drawing | Pending. Needs an owner-approved revision, verified face view and units, nut midpoint and endpoints, both banks' absolute centers and diameters, one asymmetric locator, and an approved profile. |
+| Coupon | Not measured. A shop trial still needs the artifact digest, fixture registration, work-zero mapping, and an independent inspection. |
+
+The validation frame is the headstock face in millimetres, origin at the nut midpoint, +X toward treble, +Y toward the tip. That frame is not the machining fixture frame. The DXF legend says the evidence is synthetic.
