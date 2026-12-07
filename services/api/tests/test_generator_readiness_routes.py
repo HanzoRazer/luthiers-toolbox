@@ -246,6 +246,15 @@ def test_current_guitar_manufacturing_routes_have_readiness_records():
         "neck_gcode_generator",
         # HEADSTOCK-TRANSITION-GCODE-SAFETY-001: /api/headstock/transition/gcode
         "headstock_transition_gcode",
+        # POCKET-GCODE-CONTAINMENT-001: /api/rmos/wrap/mvp/dxf-to-grbl,
+        # /api/cam/pocket/adaptive/{gcode,batch_export}, /api/vision/photo-to-gcode,
+        # /api/cam/pocketing/intent-gcode, /api/art-studio/inlay/export-gcode
+        "rmos_mvp_dxf_to_grbl",
+        "adaptive_pocket_gcode",
+        "adaptive_pocket_batch_export",
+        "vision_photo_to_gcode",
+        "pocketing_intent_gcode",
+        "inlay_pocket_gcode",
     }
     assert set(GENERATOR_READINESS) == guitar_surface_records | off_surface_records
     assert guitar_surface_records.isdisjoint(off_surface_records)

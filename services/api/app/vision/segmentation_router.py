@@ -14,6 +14,7 @@ from fastapi import APIRouter, HTTPException, UploadFile, File, Form, Request
 from app.middleware.rate_limit import limiter, rate_limit_tier
 
 from app.ai.transport import get_vision_client
+from app.cam.generator_readiness_pocket import _readiness_gate
 from app.rmos.runs_v2.attachments import put_bytes_attachment
 from app.vision.schemas import (
     SegmentResponse,
@@ -150,7 +151,12 @@ async def photo_to_gcode(
     feed_rate_mm_min: float = Form(1200.0, description="Feed rate mm/min"),
     post_processor: str = Form("GRBL", description="Post processor"),
 ) -> PhotoToGcodeResponse:
-    """Complete pipeline: Photo → AI Segmentation → DXF → G-code"""
+    """Complete pipeline: Photo → AI Segmentation → DXF → G-code
+
+    Contained: refused with 409 before the upload is read or segmented
+    (POCKET-GCODE-CONTAINMENT-001).
+    """
+    _readiness_gate("vision_photo_to_gcode")
     from app.schemas.adaptive_schemas import Loop, PlanIn
     from app.routers.adaptive.plan_router import plan
 

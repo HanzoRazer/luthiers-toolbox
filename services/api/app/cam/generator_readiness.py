@@ -126,12 +126,8 @@ from enum import Enum
 from typing import Any, Dict, Mapping, Optional, Tuple
 
 __all__ = [
-    "GeneratorReadiness",
-    "GeneratorReadinessRecord",
-    "GeneratorReadinessBlocked",
-    "GENERATOR_READINESS",
-    "resolve_generator_readiness",
-    "require_generator_readiness",
+    "GeneratorReadiness", "GeneratorReadinessRecord", "GeneratorReadinessBlocked",
+    "GENERATOR_READINESS", "resolve_generator_readiness", "require_generator_readiness",
 ]
 
 
@@ -458,6 +454,9 @@ GENERATOR_READINESS: Mapping[str, GeneratorReadinessRecord] = {
         ),
     ),
 }
+# POCKET-GCODE-CONTAINMENT-001: six pocket-clearing routes, all BLOCKED (own module: file-size limit).
+from .generator_readiness_pocket import build_pocket_records  # noqa: E402
+GENERATOR_READINESS = {**GENERATOR_READINESS, **build_pocket_records(GeneratorReadinessRecord, GeneratorReadiness)}
 
 
 def resolve_generator_readiness(

@@ -74,6 +74,13 @@ def test_all_exposed_routes_are_represented():
         "acoustic_binding",
         # HEADSTOCK-TRANSITION-GCODE-SAFETY-001: /api/headstock/transition/gcode
         "headstock_transition_gcode",
+        # POCKET-GCODE-CONTAINMENT-001: six pocket-clearing routes, all BLOCKED
+        "rmos_mvp_dxf_to_grbl",
+        "adaptive_pocket_gcode",
+        "adaptive_pocket_batch_export",
+        "vision_photo_to_gcode",
+        "pocketing_intent_gcode",
+        "inlay_pocket_gcode",
     }
 
 
