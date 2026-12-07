@@ -86,6 +86,12 @@ def _finite(value: float) -> bool:
     return isinstance(value, (int, float)) and math.isfinite(value)
 
 
+def _finite_result(what: str, *values: float) -> None:
+    """Finite inputs can still overflow; refuse a non-finite result."""
+    if not all(_finite(value) for value in values):
+        raise DatumContractError("nonfinite", f"{what} result")
+
+
 def _require_finite(transform: DirectedTransform) -> None:
     numbers = (
         transform.a11, transform.a12, transform.a21, transform.a22,
@@ -163,6 +169,7 @@ def apply_point(transform: DirectedTransform, point: tuple[float, float]) -> tup
         raise DatumContractError("nonfinite", "point")
     x_out = transform.a11 * x_in + transform.a12 * y_in + transform.tx
     y_out = transform.a21 * x_in + transform.a22 * y_in + transform.ty
+    _finite_result("point", x_out, y_out)
     return (x_out, y_out)
 
 
@@ -172,17 +179,19 @@ def apply_vector(transform: DirectedTransform, vector: tuple[float, float]) -> t
     x_in, y_in = vector
     if not _finite(x_in) or not _finite(y_in):
         raise DatumContractError("nonfinite", "vector")
-    return (
-        transform.a11 * x_in + transform.a12 * y_in,
-        transform.a21 * x_in + transform.a22 * y_in,
-    )
+    x_out = transform.a11 * x_in + transform.a12 * y_in
+    y_out = transform.a21 * x_in + transform.a22 * y_in
+    _finite_result("vector", x_out, y_out)
+    return (x_out, y_out)
 
 
 def apply_length(transform: DirectedTransform, length: float) -> float:
     require_valid(transform)
     if not _finite(length):
         raise DatumContractError("nonfinite", "length")
-    return uniform_scale(transform) * length
+    scaled = uniform_scale(transform) * length
+    _finite_result("length", scaled)
+    return scaled
 
 
 def transformed_bulge(bulge: float, transform: DirectedTransform) -> float:

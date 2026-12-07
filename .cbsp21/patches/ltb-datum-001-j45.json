@@ -49,12 +49,12 @@
     ]
   },
   "diff_articulation": {
-    "what_changed": "Adds a directed frame transform and a scoped J-45 resolver. Legacy get_body_outline stays the chord list. A J-45 preview without a resolved fixture is marked provisional and still uses the bounding-box soundhole. Public acoustic G-code routes still return 422. Review fixes: the perimeter, soundhole, and binding G-code methods refuse a synthetic or provisional J-45 on direct call; the scoped preview samples finished arcs and reports exact arc-extent bounds; frames are compared by full metadata. Second review round: the scoped resolver refuses a self-intersecting or self-touching perimeter (exact line/arc intersection, checked before the winding sign) and a soundhole that is not wholly inside it; the closure check, which could not fail because segments are built modulo n, is removed; the acoustic G-code routes map a datum-contract refusal to 422 instead of an unhandled 500. Third round: the containment winding count uses a +X ray with a half-open rule on Y-monotone pieces (arcs split at their top and bottom), so a vertex on the ray is counted once and an edge along the ray is not counted; the prior vertical-ray count accepted a center at (0, -10) under a 40 x 30 rectangle.",
+    "what_changed": "Adds a directed frame transform and a scoped J-45 resolver. Legacy get_body_outline stays the chord list. A J-45 preview without a resolved fixture is marked provisional and still uses the bounding-box soundhole. Public acoustic G-code routes still return 422. Review fixes: the perimeter, soundhole, and binding G-code methods refuse a synthetic or provisional J-45 on direct call; the scoped preview samples finished arcs and reports exact arc-extent bounds; frames are compared by full metadata. Second review round: the scoped resolver refuses a self-intersecting or self-touching perimeter (exact line/arc intersection, checked before the winding sign) and a soundhole that is not wholly inside it; the closure check, which could not fail because segments are built modulo n, is removed; the acoustic G-code routes map a datum-contract refusal to 422 instead of an unhandled 500. Third round: the containment winding count uses a +X ray with a half-open rule on Y-monotone pieces (arcs split at their top and bottom), so a vertex on the ray is counted once and an edge along the ray is not counted; the prior vertical-ray count accepted a center at (0, -10) under a 40 x 30 rectangle. Hardening: apply_point, apply_vector, apply_length, and offset_line_point refuse a non-finite result from finite inputs (overflow), as offset_circle already did.",
     "why_not_redundant": "The merged baseline only inventoried the consumers. This patch is the first software path that can reject a provisional J-45 fixture and carry a resolved soundhole center past the bounding-box rule."
   },
   "verification": {
     "commands_run": [
-      "services/api: py -3.11 -m pytest tests/test_ltb_j45_shape_checks.py tests/test_ltb_j45_emission_gate.py tests/test_ltb_datum_transforms.py tests/test_ltb_j45_datum.py tests/test_ltb_datum_001_baseline.py tests/test_acoustic_body_generator_smoke.py tests/test_generator_readiness_routes.py -q --no-cov: 160 passed",
+      "services/api: py -3.11 -m pytest tests/test_ltb_j45_shape_checks.py tests/test_ltb_j45_emission_gate.py tests/test_ltb_datum_transforms.py tests/test_ltb_j45_datum.py tests/test_ltb_datum_001_baseline.py tests/test_acoustic_body_generator_smoke.py tests/test_generator_readiness_routes.py -q --no-cov: 166 passed",
       "services/api: python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json: OK",
       "services/api: python -m app.ci.check_file_sizes --baseline app/ci/file_sizes_baseline.json: OK",
       "repo root: python ci/file_size_gate.py: generator 718 (baseline 732)",
@@ -62,13 +62,14 @@
       "repo root: python scripts/governance/check_all.py --tier ci: passed",
       "repo root: git diff --check: clean",
       "mutation check: with each fix reverted, its tests fail (router 3/3, self-intersection 3/3, containment 5/5)",
-      "round 3: tests/test_ltb_j45_shape_checks.py against 40e28218's j45_checks.py fails the reviewer fixture (0, -10) and its mirror (40, -10); a closed-interval vertex mutant fails the arc/line vertex case"
+      "round 3: tests/test_ltb_j45_shape_checks.py against 40e28218's j45_checks.py fails the reviewer fixture (0, -10) and its mirror (40, -10); a closed-interval vertex mutant fails the arc/line vertex case",
+      "hardening: the five overflow tests fail against 8c874e67's datum.py and j45_output.py"
     ]
   },
   "files": [
     {
       "path": "services/api/app/instrument_geometry/datum.py",
-      "intent": "Directed frames, provenance, and length-safe transforms. A chain rejects a frame id reused with other units, origin, or axes.",
+      "intent": "Directed frames, provenance, and length-safe transforms. A chain rejects a frame id reused with other units, origin, or axes. Point, vector, and length results are checked for overflow.",
       "risk": "low",
       "behavior_change": "new module"
     },
@@ -104,7 +105,7 @@
     },
     {
       "path": "services/api/tests/test_ltb_datum_transforms.py",
-      "intent": "Literal transform, chain, and bulge checks.",
+      "intent": "Literal transform, chain, and bulge checks. Overflowing point, vector, and length results are refused.",
       "risk": "low",
       "behavior_change": "none"
     },
@@ -128,7 +129,7 @@
     },
     {
       "path": "services/api/app/instrument_geometry/body/j45_output.py",
-      "intent": "Scoped preview payload (arcs sampled within 0.05 mm chord error, exact arc-extent bounds, area centroid), finite-checked offset helpers, and the J-45 G-code evidence gate (no evidence class emittable yet).",
+      "intent": "Scoped preview payload (arcs sampled within 0.05 mm chord error, exact arc-extent bounds, area centroid), finite-checked offset helpers (inputs and results), and the J-45 G-code evidence gate (no evidence class emittable yet).",
       "risk": "low",
       "behavior_change": "j45-gcode-refused-at-emission-boundary"
     },
@@ -140,7 +141,7 @@
     },
     {
       "path": "services/api/tests/test_ltb_j45_emission_gate.py",
-      "intent": "PR #506 review regressions: direct-call G-code refusal for synthetic and provisional J-45, arc-extent preview bounds, frame-metadata rejection, non-finite offset rejection.",
+      "intent": "PR #506 review regressions: direct-call G-code refusal for synthetic and provisional J-45, arc-extent preview bounds, frame-metadata rejection, non-finite and overflowing offset rejection.",
       "risk": "low",
       "behavior_change": "none"
     },

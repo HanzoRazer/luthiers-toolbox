@@ -131,3 +131,33 @@ def test_a_shear_cannot_carry_a_length_or_a_bulge() -> None:
     with pytest.raises(DatumContractError) as bulge_error:
         transformed_bulge(0.2, shear)
     assert bulge_error.value.code == "nonuniform"
+
+
+# --- finite inputs that overflow (PR #506 hardening) ------------------------
+
+MM = LinearUnits.MILLIMETRE
+
+
+@pytest.mark.parametrize(
+    ("label", "call"),
+    [
+        # 1e308 + 1e308 overflows to inf.
+        ("point", lambda: apply_point(translation(_frame("a", MM), _frame("b", MM), 1e308, 0.0, "t"), (1e308, 0.0))),
+        # A 45-degree turn of (1.5e308, 1.5e308) has x-component 0 and y-component 2.12e308 > max float.
+        ("vector", lambda: apply_vector(rotation(_frame("a", MM), _frame("b", MM), 45.0, "r"), (1.5e308, 1.5e308))),
+        # 25.4 * 1e307 = 2.54e308 > max float.
+        ("length", lambda: apply_length(unit_change(_frame("a", LinearUnits.INCH), _frame("b", MM), "in-mm"), 1e307)),
+    ],
+)
+def test_finite_input_that_overflows_is_refused(label: str, call) -> None:
+    with pytest.raises(DatumContractError) as caught:
+        call()
+    assert caught.value.code == "nonfinite"
+    assert f"{label} result" in str(caught.value)
+
+
+def test_large_finite_results_still_pass() -> None:
+    """Control: the result check refuses only non-finite values."""
+    moved = apply_point(translation(_frame("a", MM), _frame("b", MM), 1e307, 0.0, "t"), (1e307, 0.0))
+    assert moved == (2e307, 0.0)
+    assert apply_length(unit_change(_frame("a", LinearUnits.INCH), _frame("b", MM), "in-mm"), 1e306) == pytest.approx(2.54e307)

@@ -251,3 +251,19 @@ def test_offset_line_point_rejects_a_nonfinite_point() -> None:
         offset_line_point((0.0, 0.0), (10.0, 0.0), (math.nan, 0.0), 1.0, "outside")
     assert caught.value.code == "nonfinite"
 
+
+@pytest.mark.parametrize(
+    ("args", "detail"),
+    [
+        # Edge length 2e308 overflows; the old code returned (0.0, nan).
+        (((-1e308, 0.0), (1e308, 0.0), (0.0, 0.0), 1.0), "offset line length"),
+        # Normal (0, -1) for a +X edge; -1e308 - 1e308 overflows.
+        (((0.0, 0.0), (10.0, 0.0), (0.0, -1e308), 1e308), "line offset result"),
+    ],
+)
+def test_offset_line_point_rejects_an_overflowing_result(args, detail: str) -> None:
+    start, end, point, distance = args
+    with pytest.raises(DatumContractError) as caught:
+        offset_line_point(start, end, point, distance, "outside")
+    assert caught.value.code == "nonfinite"
+    assert detail in str(caught.value)

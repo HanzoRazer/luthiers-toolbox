@@ -121,6 +121,8 @@ def offset_line_point(
     if distance <= 0.0:
         raise DatumContractError("bad_diameter", "offset distance")
     length = math.hypot(end[0] - start[0], end[1] - start[1])
+    if not math.isfinite(length):
+        raise DatumContractError("nonfinite", "offset line length")
     if length <= 1e-12:
         raise DatumContractError("open_profile", "offset line")
     right = ((end[1] - start[1]) / length, (start[0] - end[0]) / length)
@@ -130,7 +132,10 @@ def offset_line_point(
         normal = (-right[0], -right[1])
     else:
         raise DatumContractError("bad_frame", side)
-    return (point[0] + normal[0] * distance, point[1] + normal[1] * distance)
+    moved = (point[0] + normal[0] * distance, point[1] + normal[1] * distance)
+    if not all(math.isfinite(value) for value in moved):
+        raise DatumContractError("nonfinite", "line offset result")
+    return moved
 
 
 def offset_circle(
