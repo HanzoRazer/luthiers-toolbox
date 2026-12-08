@@ -4,6 +4,7 @@ RunArtifact authority gate — Makefile step [5/7] / FENCE_REGISTRY artifact_aut
 
 Scans services/api for direct RunArtifact construction/imports outside authorized
 modules. Uses brownfield baseline from app/ci/fence_baseline.json (fail only on NEW).
+POCKET-R5b: compared by count per file and symbol; the line is not identity.
 
 Usage (repo root):
   python ci/rmos/check_no_direct_runartifact.py
@@ -27,6 +28,7 @@ def main() -> int:
     from app.ci.boundary_imports.baseline import load_baseline, symbol_key
     from app.ci.boundary_imports.fences import check_artifact_authority
     from app.ci.boundary_imports.parser import iter_python_files, parse_imports_and_symbols, repo_root_from_cwd
+    from app.ci.fence_counts import count_delta
 
     root = repo_root_from_cwd()
     app_dir = root / "app"
@@ -46,7 +48,8 @@ def main() -> int:
     baseline_artifact = {
         key for key in baseline.get("symbols", []) if key.startswith("artifact_authority|")
     }
-    new_violations = sorted(artifact_keys - baseline_artifact)
+    delta = count_delta(artifact_keys, baseline_artifact)
+    new_violations = delta.over_keys
 
     print(
         f"RunArtifact authority: {len(artifact_keys)} current, "
@@ -54,7 +57,7 @@ def main() -> int:
     )
 
     if new_violations:
-        print(f"FAIL: {len(new_violations)} NEW violation(s):")
+        print(f"FAIL: {sum(delta.new.values())} NEW violation(s), lines now:")
         for key in new_violations[:10]:
             print(f"  {key}")
         if len(new_violations) > 10:

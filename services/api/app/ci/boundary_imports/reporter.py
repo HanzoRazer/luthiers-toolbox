@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import List
 
+from ..fence_counts import CountDelta, unlined
 from .models import ImportRef, SymbolRef
 from .parser import to_relpath_str
 
@@ -71,21 +72,14 @@ def print_report(import_violations: List[ImportRef], symbol_violations: List[Sym
 
 
 def print_baseline_delta(
-    baseline: dict,
-    current: dict,
+    imports: "CountDelta",
+    symbols: "CountDelta",
     *,
     baseline_path: Path,
 ) -> None:
-    """Print delta between baseline and current violations."""
-    b_imports = set(baseline.get("imports", []))
-    b_symbols = set(baseline.get("symbols", []))
-    c_imports = set(current.get("imports", []))
-    c_symbols = set(current.get("symbols", []))
-
-    new_imports = sorted(c_imports - b_imports)
-    new_symbols = sorted(c_symbols - b_symbols)
-    resolved_imports = sorted(b_imports - c_imports)
-    resolved_symbols = sorted(b_symbols - c_symbols)
+    """Print groups over their baseline count, with their current lines (POCKET-R5b)."""
+    new_imports = [f"{k}  (+{imports.new[unlined(k)]} over baseline)" for k in imports.over_keys]
+    new_symbols = [f"{k}  (+{symbols.new[unlined(k)]} over baseline)" for k in symbols.over_keys]
 
     if new_imports or new_symbols:
         print("\n" + "=" * 60)
@@ -104,12 +98,12 @@ def print_baseline_delta(
         print()
 
     # Show resolved summary (progress indicator)
-    if resolved_imports or resolved_symbols:
+    if imports.resolved or symbols.resolved:
         print("\n" + "-" * 60)
         print("RESOLVED VIOLATIONS (no longer present)")
         print("-" * 60)
-        print(f"  imports: {len(resolved_imports)}")
-        print(f"  symbols: {len(resolved_symbols)}")
+        print(f"  imports: {imports.resolved}")
+        print(f"  symbols: {symbols.resolved}")
         print()
 
     print(f"Baseline file: {baseline_path}")

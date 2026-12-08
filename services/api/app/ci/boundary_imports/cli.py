@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 from typing import List
 
+from ..fence_counts import count_delta
 from .baseline import load_baseline, serialize
 from .core import check_boundaries
 from .reporter import has_violations, print_baseline_delta, print_report, sort_imports, sort_symbols
@@ -78,21 +79,18 @@ def main() -> int:
             print(f"Failed to read baseline {bpath}: {e}", file=sys.stderr)
             return 3
 
-        b_imports = set(baseline.get("imports", []))
-        b_symbols = set(baseline.get("symbols", []))
-        c_imports = set(current.get("imports", []))
-        c_symbols = set(current.get("symbols", []))
+        # POCKET-R5b: counts per fence|file|module-or-symbol|reason; the line is
+        # not part of a violation's identity, so shifting code cannot fail this.
+        imports = count_delta(current["imports"], baseline.get("imports", []))
+        symbols = count_delta(current["symbols"], baseline.get("symbols", []))
 
-        new_imports = c_imports - b_imports
-        new_symbols = c_symbols - b_symbols
-
-        if new_imports or new_symbols:
-            print_baseline_delta(baseline, current, baseline_path=bpath)
+        if imports.has_new or symbols.has_new:
+            print_baseline_delta(imports, symbols, baseline_path=bpath)
             return 2
 
         # All good: no NEW violations (resolved ones are fine)
-        resolved_imports = len(b_imports - c_imports)
-        resolved_symbols = len(b_symbols - c_symbols)
+        resolved_imports = imports.resolved
+        resolved_symbols = symbols.resolved
         print("Boundary import check: OK (baseline mode)")
         if resolved_imports or resolved_symbols:
             print(f"  resolved since baseline: imports={resolved_imports} symbols={resolved_symbols}")
