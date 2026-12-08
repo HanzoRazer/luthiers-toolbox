@@ -9,7 +9,7 @@
   "behavior_change": "Island 100x60 with (40,20)-(60,40), 6 mm tool: 6 retracts; outside 398.25 -> 3.09 mm2 (the offset rings' own, R2c). U-shape: 4 retracts; 670.09 -> 0.55 mm2. L.1 Lanes no longer cuts straight between rings. Rectangle unchanged (all links clear).",
   "risk_level": "medium",
   "risk_notes": "New BREAK (None) entries in planner paths; every consumer updated: to_toolpath, adaptive_respace, inject_min_fillet, analyze_overloads, plan_router tessellation and slowdown alignment, intent_router time estimate. Legacy app/cam/adaptive_core.py has its own planner with the same fault but no live caller.",
-  "base_sha": "6572301ba1915bf28afb71ac820f0e16e83e0538",
+  "base_sha": "766c43ba90437bcbe759afd9929da0d5eb94fe6b",
   "scope": {
     "paths_in_scope": [
       ".cbsp21/patches/pocket-r2b-safe-links.json",
@@ -18,7 +18,6 @@
       "services/api/app/cam/adaptive_spiralizer_utils.py",
       "services/api/app/cam/pocket_links.py",
       "services/api/app/cam/routers/pocketing/intent_router.py",
-      "services/api/app/ci/fence_baseline.json",
       "services/api/app/routers/adaptive/plan_router.py",
       "services/api/tests/test_pocket_r1_adaptive_respace.py",
       "services/api/tests/test_pocket_r2b_links.py"
@@ -30,14 +29,13 @@
       "services/api/app/cam/adaptive_spiralizer_utils.py",
       "services/api/app/cam/pocket_links.py",
       "services/api/app/cam/routers/pocketing/intent_router.py",
-      "services/api/app/ci/fence_baseline.json",
       "services/api/app/routers/adaptive/plan_router.py",
       "services/api/tests/test_pocket_r1_adaptive_respace.py",
       "services/api/tests/test_pocket_r2b_links.py"
     ]
   },
   "diff_articulation": {
-    "what_changed": "New app/cam/pocket_links.py (BREAK, split_runs/join_runs, exact segment distances, LinkClearance). L1: spiralize_linked and Lanes link through LinkClearance; to_toolpath splits runs at BREAK (G0 safe Z, G0 XY, G1 plunge). L2: true_spiral_from_rings takes LinkClearance; inject_min_fillet and analyze_overloads work run by run. adaptive_respace respaces run by run. plan_router: _tessellate_arcs passes BREAK; slowdown factors computed per run (helper _slowdown_factors keeps complexity at 15). intent_router._estimate_time skips BREAK. New tests/test_pocket_r2b_links.py. app/ci/fence_baseline.json: three existing plan_router RunArtifact keys moved to their new line numbers (46->47, 114->115, 313->328); no new violation.",
+    "what_changed": "New app/cam/pocket_links.py (BREAK, split_runs/join_runs, exact segment distances, LinkClearance). L1: spiralize_linked and Lanes link through LinkClearance; to_toolpath splits runs at BREAK (G0 safe Z, G0 XY, G1 plunge). L2: true_spiral_from_rings takes LinkClearance; inject_min_fillet and analyze_overloads work run by run. adaptive_respace respaces run by run. plan_router: _tessellate_arcs passes BREAK; slowdown factors computed per run by _per_run_factors at the end of the module, laid out so the three baselined RunArtifact lines keep their line numbers (fence baseline unchanged). intent_router._estimate_time skips BREAK. New tests/test_pocket_r2b_links.py.",
     "why_not_redundant": "Prior-work check (R1, 2026-12-07) found no unmerged work on these planners; 2a (#516) is the base."
   },
   "verification": {
@@ -92,12 +90,6 @@
       "behavior_change": "Island 100x60 with (40,20)-(60,40), 6 mm tool: 6 retracts; outside 398.25 -> 3.09 mm2 (the offset rings' own, R2c). U-shape: 4 retracts; 670.09 -> 0.55 mm2. L.1 Lanes no longer cuts straight between r"
     },
     {
-      "path": "services/api/app/ci/fence_baseline.json",
-      "intent": "See what_changed.",
-      "risk": "medium",
-      "behavior_change": "Island 100x60 with (40,20)-(60,40), 6 mm tool: 6 retracts; outside 398.25 -> 3.09 mm2 (the offset rings' own, R2c). U-shape: 4 retracts; 670.09 -> 0.55 mm2. L.1 Lanes no longer cuts straight between r"
-    },
-    {
       "path": "services/api/app/routers/adaptive/plan_router.py",
       "intent": "See what_changed.",
       "risk": "medium",
@@ -121,7 +113,7 @@
     "risk_summary": {
       "critical": 0,
       "high": 0,
-      "medium": 7,
+      "medium": 6,
       "low": 3
     },
     "findings": [],

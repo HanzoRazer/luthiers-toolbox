@@ -32,7 +32,6 @@ from ...cam.adaptive_core_l1 import (
     to_toolpath,
 )
 from ...cam.adaptive_core_l2 import plan_adaptive_l2
-from ...cam.pocket_links import split_runs
 from ...cam.feedtime import estimate_time
 from ...cam.feedtime_l3 import (
     jerk_aware_time,
@@ -175,9 +174,7 @@ def _tessellate_arcs(
     """Convert mixed path (points + arc dicts) to a linear point list."""
     pts_only: List[Tuple[float, float]] = []
     for item in path_pts_or_arcs:
-        if item is None:  # POCKET-R2b: retract marker passes through
-            pts_only.append(None)
-        elif isinstance(item, dict) and item.get("type") == "arc":
+        if isinstance(item, dict) and item.get("type") == "arc":
             cx, cy, r = item["cx"], item["cy"], abs(item["r"])
             start_rad = math.radians(item["start"])
             end_rad = math.radians(item["end"])
@@ -188,28 +185,8 @@ def _tessellate_arcs(
             )
             pts_only.extend(arc_pts)
         else:
-            pts_only.append(tuple(item))
+            pts_only.append(None if item is None else tuple(item))  # POCKET-R2b: BREAK passes
     return pts_only
-
-
-def _slowdown_factors(pts: List[Any], body: PlanIn) -> List[float]:
-    """One factor per G1 cutting move, run by run.
-
-    POCKET-R2b: a run starts after a retract; its first point is reached by a
-    rapid, not a cut, so each run contributes len(run) - 1 factors.
-    """
-    from ...cam.adaptive_spiralizer_utils import compute_slowdown_factors
-
-    factors: List[float] = []
-    for run in split_runs(pts):
-        run_factors = compute_slowdown_factors(
-            run,
-            body.tool_d,
-            k_threshold=1.0 / max(1.0, 3.0 * body.tool_d),
-            slowdown_range=(body.slowdown_feed_pct / 100.0, 1.0),
-        )
-        factors.extend(run_factors[: max(0, len(run) - 1)])
-    return factors
 
 
 def _build_moves_with_slowdown(
@@ -217,7 +194,15 @@ def _build_moves_with_slowdown(
     body: PlanIn,
 ) -> List[Dict[str, Any]]:
     """Generate toolpath moves with slowdown factors, session overrides, and trochoids."""
-    slowdown_factors = _slowdown_factors(pts, body)
+    # Lazy import to avoid circular dependency at module level
+    from ...cam.adaptive_spiralizer_utils import compute_slowdown_factors
+
+    slowdown_factors = _per_run_factors(  # POCKET-R2b: one factor per G1 cut
+        compute_slowdown_factors, pts,
+        body.tool_d,
+        k_threshold=1.0 / max(1.0, 3.0 * body.tool_d),
+        slowdown_range=(body.slowdown_feed_pct / 100.0, 1.0),
+    )
 
     moves = to_toolpath(
         pts, body.feed_xy, body.z_rough, body.safe_z, lead_r=0.5,
@@ -474,3 +459,17 @@ def simulate(body: PlanIn) -> Dict[str, Any]:
         "stats": plan_out["stats"],
         "moves": plan_out["moves"][:10]
     }
+
+
+def _per_run_factors(factor_fn: Any, pts: List[Any], *args: Any, **kwargs: Any) -> List[float]:
+    """Slowdown factors computed run by run, one per G1 cutting move (POCKET-R2b).
+
+    A run starts after a retract; its first point is reached by a rapid, not a
+    cut, so each run contributes len(run) - 1 factors.
+    """
+    from ...cam.pocket_links import split_runs
+
+    factors: List[float] = []
+    for run in split_runs(pts):
+        factors.extend(factor_fn(run, *args, **kwargs)[: max(0, len(run) - 1)])
+    return factors
