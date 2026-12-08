@@ -1,0 +1,201 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POCKET-R5A",
+  "title": "fix(cam): block polygon_offset.nc and polygon_offset_n17.nc -- both cut outside the pocket (POCKET-R5a)",
+  "intent": "Handoff rev2 step 5a, owner GO 2026-12-08: block two live polygon-offset G-code routes that POCKET-GCODE-CONTAINMENT-001 (#514) missed. Measured on main d1e974ae from the program text, 100x60 rectangle, 6 mm tool: polygon_offset.nc cuts 141.6 mm2 outside (stepover 0.4, linear; first ring inset by stepover x diameter, not the tool radius; rings not closed) and its default arc links end up to 93.2 mm off their circle (9,183.7 mm2 outside if run); polygon_offset_n17.nc cuts 249.9 mm2 outside at its default stepover and 696.8 mm2 at 0.4 (first ring inset by stepover in mm). Block only; repair or retirement is open item 3 (Ross picks).",
+  "change_type": "bugfix",
+  "behavior_change": "POST /api/cam/polygon_offset.nc and POST /api/cam/polygon_offset_n17.nc return 409 POCKET_GCODE_NOT_MANUFACTURING_QUALIFIED with the readiness detail, before any program is built. The Polygon Offset screen's G-code download stops working. /polygon_offset (JSON echo), /polygon_offset.preview and /polygon_offset_governed.nc are unchanged.",
+  "risk_level": "low",
+  "risk_notes": "Containment only. The shipped Polygon Offset screen (PolygonOffsetLab.vue) now shows 'API error: 409 Conflict'; AdaptivePoly via n17_n18.ts shows '[object Object]' (open item 22). The governed sibling shares the generator but already fails closed (open item 21).",
+  "base_sha": "d1e974ae05b1779ee953dfbca756f5711bdfd2f0",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r5a-block-polygon-offset.json",
+      ".github/workflows/adaptive_pocket.yml",
+      "services/api/app/cam/generator_readiness.py",
+      "services/api/app/cam/generator_readiness_pocket.py",
+      "services/api/app/cam/routers/utility/polygon_router.py",
+      "services/api/app/routers/polygon_offset_router.py",
+      "services/api/governance/manufacturing_output_inventory.json",
+      "services/api/governance/manufacturing_output_inventory.md",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/rmos/test_cf2_probe_output_containment.py",
+      "services/api/tests/rmos/test_cf2_rosette_design_containment.py",
+      "services/api/tests/rmos/test_cf2_rosette_output_containment.py",
+      "services/api/tests/rmos/test_p3_governed_route_refusals.py",
+      "services/api/tests/test_generator_readiness.py",
+      "services/api/tests/test_generator_readiness_routes.py",
+      "services/api/tests/test_legacy_wiring_035_regressions.py",
+      "services/api/tests/test_manufacturing_output_inventory_rows.py",
+      "services/api/tests/test_pocket_gcode_containment.py",
+      "services/api/tests/test_polygon_offset_endpoint_smoke.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r5a-block-polygon-offset.json",
+      ".github/workflows/adaptive_pocket.yml",
+      "services/api/app/cam/generator_readiness.py",
+      "services/api/app/cam/generator_readiness_pocket.py",
+      "services/api/app/cam/routers/utility/polygon_router.py",
+      "services/api/app/routers/polygon_offset_router.py",
+      "services/api/governance/manufacturing_output_inventory.json",
+      "services/api/governance/manufacturing_output_inventory.md",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/rmos/test_cf2_probe_output_containment.py",
+      "services/api/tests/rmos/test_cf2_rosette_design_containment.py",
+      "services/api/tests/rmos/test_cf2_rosette_output_containment.py",
+      "services/api/tests/rmos/test_p3_governed_route_refusals.py",
+      "services/api/tests/test_generator_readiness.py",
+      "services/api/tests/test_generator_readiness_routes.py",
+      "services/api/tests/test_legacy_wiring_035_regressions.py",
+      "services/api/tests/test_manufacturing_output_inventory_rows.py",
+      "services/api/tests/test_pocket_gcode_containment.py",
+      "services/api/tests/test_polygon_offset_endpoint_smoke.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "generator_readiness_pocket.py: two BLOCKED records (polygon_offset_nc, polygon_offset_n17_nc) with measured evidence PO-01/PO-02 and their own exit condition. _readiness_gate first in both handlers. Inventory regenerated (polygon_offset.nc LIVE_UNGOVERNED -> FAIL_CLOSED; live-ungoverned 9 -> 8). adaptive_pocket.yml N.17 step expects 409. tests/pocket_open_items.json added (handoff section 11, items 7 and 8 closed by Ross's independent check, rows 21-23 new). Existing expectations changed openly: 12 tests needing a program from a blocked route marked xfail(strict=True); registry key sets +2; live-ungoverned counts 9 -> 8; probe/inventory-row tests read FAIL_CLOSED.",
+    "why_not_redundant": "Prior-work check: no branch, open PR, Lab entry or SPRINTS entry blocks these routes. Stacked on main after #523."
+  },
+  "verification": {
+    "commands_run": [
+      "Without the gates: test_route_refuses_with_409_and_no_program[polygon_offset_nc] and [polygon_offset_n17_nc] fail; with them: 4 passed.",
+      "Affected tests: 257 passed, 19 xfailed.",
+      "python -m app.ci.manufacturing_output_inventory --inventory governance/manufacturing_output_inventory.json --check: OK"
+    ]
+  },
+  "limitations": [
+    "Block only. Repair or retirement: open item 3.",
+    "polygon_offset_governed.nc runs the same generator; fails closed today (open item 21).",
+    "The N17 inventory row stays UNEXAMINED (open item 23)."
+  ],
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r5a-block-polygon-offset.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": ".github/workflows/adaptive_pocket.yml",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "POST /api/cam/polygon_offset.nc and POST /api/cam/polygon_offset_n17.nc return 409 POCKET_GCODE_NOT_MANUFACTURING_QUALIFIED with the readiness detail, before any program is built. The Polygon Offset s"
+    },
+    {
+      "path": "services/api/app/cam/generator_readiness.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "POST /api/cam/polygon_offset.nc and POST /api/cam/polygon_offset_n17.nc return 409 POCKET_GCODE_NOT_MANUFACTURING_QUALIFIED with the readiness detail, before any program is built. The Polygon Offset s"
+    },
+    {
+      "path": "services/api/app/cam/generator_readiness_pocket.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "POST /api/cam/polygon_offset.nc and POST /api/cam/polygon_offset_n17.nc return 409 POCKET_GCODE_NOT_MANUFACTURING_QUALIFIED with the readiness detail, before any program is built. The Polygon Offset s"
+    },
+    {
+      "path": "services/api/app/cam/routers/utility/polygon_router.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "POST /api/cam/polygon_offset.nc and POST /api/cam/polygon_offset_n17.nc return 409 POCKET_GCODE_NOT_MANUFACTURING_QUALIFIED with the readiness detail, before any program is built. The Polygon Offset s"
+    },
+    {
+      "path": "services/api/app/routers/polygon_offset_router.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "POST /api/cam/polygon_offset.nc and POST /api/cam/polygon_offset_n17.nc return 409 POCKET_GCODE_NOT_MANUFACTURING_QUALIFIED with the readiness detail, before any program is built. The Polygon Offset s"
+    },
+    {
+      "path": "services/api/governance/manufacturing_output_inventory.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "POST /api/cam/polygon_offset.nc and POST /api/cam/polygon_offset_n17.nc return 409 POCKET_GCODE_NOT_MANUFACTURING_QUALIFIED with the readiness detail, before any program is built. The Polygon Offset s"
+    },
+    {
+      "path": "services/api/governance/manufacturing_output_inventory.md",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "POST /api/cam/polygon_offset.nc and POST /api/cam/polygon_offset_n17.nc return 409 POCKET_GCODE_NOT_MANUFACTURING_QUALIFIED with the readiness detail, before any program is built. The Polygon Offset s"
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/rmos/test_cf2_probe_output_containment.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/rmos/test_cf2_rosette_design_containment.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/rmos/test_cf2_rosette_output_containment.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/rmos/test_p3_governed_route_refusals.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_generator_readiness.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_generator_readiness_routes.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_legacy_wiring_035_regressions.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_manufacturing_output_inventory_rows.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_gcode_containment.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_polygon_offset_endpoint_smoke.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-POCKET-R5A",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 7,
+      "low": 12
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Planner-internal change; no route, authority or schema change."
+  }
+}
