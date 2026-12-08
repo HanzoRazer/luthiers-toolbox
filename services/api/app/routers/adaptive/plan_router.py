@@ -348,8 +348,11 @@ def plan(body: PlanIn) -> PlanOut:
     Raises:
         HTTPException 400: If loops empty or outer loop has < 3 points
         HTTPException 409: If safety policy blocks the operation
+        HTTPException 422: If trochoids are requested (POCKET-R5)
     """
     _validate_plan_inputs(body)
+    from .trochoid_refusal import refuse_trochoids  # POCKET-R5
+    refuse_trochoids(body)
 
     plan_request_dict = body.model_dump(mode="json")
     request_hash = sha256_of_obj(plan_request_dict)
