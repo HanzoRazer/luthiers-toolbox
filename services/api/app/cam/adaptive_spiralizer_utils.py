@@ -82,6 +82,10 @@ def adaptive_respace(
     across corners. On a 100x60 mm pocket with a 6 mm tool it cleared about 10%
     of the pocket.
     """
+    if any(p is None for p in pts):  # POCKET-R2b: respace each run on its own
+        from .pocket_links import join_runs, split_runs
+
+        return join_runs([adaptive_respace(r, ds_min, ds_max, k_threshold) for r in split_runs(pts)])
     if len(pts) < 3:
         return pts
     n = len(pts)

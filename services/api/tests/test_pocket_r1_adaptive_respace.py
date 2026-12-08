@@ -10,10 +10,10 @@ Two parts:
    ``tests/_pocket_cut_metrics.py``: percent of the pocket cleared and area cut
    outside the allowed region, 6 mm tool.
 
-The six pocket G-code routes stay blocked (POCKET-GCODE-CONTAINMENT-001). This
-change does not touch depth, feeds or ring linking. The island and U-shape cases
-cut outside because the ring-linking moves cross the island and the notch; they
-are strict expected failures until R1B. A rectangle with margin 0 and the minimum
+The six pocket G-code routes stay blocked (POCKET-GCODE-CONTAINMENT-001). R2b made
+ring links retract unless proven clear. The island and U-shape cases still cut
+outside through the offset rings themselves (island margin, arc tolerance); they
+are strict expected failures until R2c. A rectangle with margin 0 and the minimum
 fillet radius cuts outside through a separate defect in ``_fillet``, also
 recorded as a strict expected failure.
 """
@@ -133,9 +133,10 @@ def _plan_moves(boundary, islands=(), **overrides):
     return plan(PlanIn(**body))["moves"]
 
 
-R1B = (
-    "POCKET-R1B: ring-linking moves cross the {what}; measured at R1 "
-    "{cleared} cleared, {outside} mm2 cut outside. Remove this marker in R1B."
+R2C = (
+    "POCKET-R2c: the offset rings cut into the {what} (island expanded without the "
+    "margin; arc tolerance up to the smoothing value). Links retract since R2b; "
+    "measured at R2b {cleared} cleared, {outside} mm2 cut outside. Remove this marker in R2c."
 )
 
 FILLET = (
@@ -162,13 +163,13 @@ CASES = [
     ),
     pytest.param(
         RECT_100x60, (ISLAND_40_20_60_40,), {}, id="rectangle_with_island",
-        marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=R1B.format(
-            what="island (40,20)-(60,40)", cleared="92.46%", outside="398.25")),
+        marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=R2C.format(
+            what="island (40,20)-(60,40)", cleared="91.87%", outside="3.09")),
     ),
     pytest.param(
         U_SHAPE, (), {}, id="u_shape",
-        marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=R1B.format(
-            what="notch between the U's arms", cleared="93.10%", outside="670.09")),
+        marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=R2C.format(
+            what="U's inner corners", cleared="92.31%", outside="0.55")),
     ),
 ]
 

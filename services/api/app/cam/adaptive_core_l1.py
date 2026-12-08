@@ -3,6 +3,8 @@ import math
 from typing import List, Tuple, Dict, Any, Optional, Literal
 import pyclipper
 
+from .pocket_links import LinkClearance, split_runs
+
 from app.core.safety import safety_critical
 
 # =============================================================================
@@ -225,8 +227,15 @@ def build_offset_stacks_robust(
 # TOOLPATH LINKING STRATEGIES
 # =============================================================================
 
-def spiralize_linked(rings: List[List[Tuple[float, float]]]) -> List[Tuple[float, float]]:
-    """Connect multiple offset rings into a single continuous toolpath."""
+def spiralize_linked(
+    rings: List[List[Tuple[float, float]]],
+    clear: Optional["LinkClearance"] = None,
+) -> List[Optional[Tuple[float, float]]]:
+    """Connect offset rings into one toolpath.
+
+    POCKET-R2b: with ``clear``, a link is cut only if proven clear of the walls
+    and islands; otherwise a BREAK (retract, rapid, plunge) is inserted.
+    """
     if not rings:
         return []
     
@@ -251,6 +260,8 @@ def spiralize_linked(rings: List[List[Tuple[float, float]]]) -> List[Tuple[float
         
         # Reorder ring to start at closest point
         ordered = ring[start_idx:] + ring[:start_idx]
+        if clear is not None:
+            clear.link(path, ordered[0])
         path.extend(ordered)
         prev = ordered[-1]
     
@@ -279,21 +290,22 @@ def to_toolpath(
         raise ValueError(f"Safe Z must be positive, got: {safe_z}")
     
     moves = []
-    
-    if path_pts:
-        sx, sy = path_pts[0]
-        
+
+    # POCKET-R2b: a BREAK (None) between points is a retract, rapid, plunge.
+    for run in split_runs(path_pts or []):
+        sx, sy = run[0]
+
         # Retract to safe height
         moves.append({"code": "G0", "z": safe_z})
-        
+
         # Rapid to start XY
         moves.append({"code": "G0", "x": sx, "y": sy})
-        
+
         # Plunge to cutting depth
         moves.append({"code": "G1", "z": z_rough, "f": feed_xy})
-        
+
         # Cutting moves
-        for x, y in path_pts[1:]:
+        for x, y in run[1:]:
             moves.append({"code": "G1", "x": x, "y": y, "f": feed_xy})
     
     # Final retract
@@ -358,11 +370,18 @@ def plan_adaptive_l1(
     if not rings:
         raise ValueError("No valid offset rings generated (pocket too small or tool too large)")
     
+    clear = LinkClearance(outer, islands, tool_d / 2.0 + margin)
+
     # Apply strategy: Spiral (continuous) or Lanes (discrete)
     if strategy.lower().startswith("spiral"):
-        path = spiralize_linked(rings)
+        path = spiralize_linked(rings, clear)
     else:
-        # "lanes": Flatten rings (discrete passes with implicit retracts)
-        path = [pt for ring in rings for pt in ring]
+        # "lanes": discrete passes, each ring from its own start; a link is cut
+        # only if proven clear, otherwise retract (POCKET-R2b; this used to
+        # flatten every ring into one continuous cut).
+        path = []
+        for ring in rings:
+            clear.link(path, ring[0])
+            path.extend(ring)
     
     return path
