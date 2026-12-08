@@ -1,0 +1,79 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POCKET_R5_TROCHOIDS",
+  "title": "fix(cam): refuse trochoids with 422 -- the generator emits invalid arcs (POCKET-R5)",
+  "intent": "Stack step 5, trochoids: correct or refused (owner decision 2026-12-08: refuse with a 422). trochoid_l3.insert_trochoids (only live caller: plan_router.plan) ends every G3 at a different radius from its start (4.04 vs 1.68 mm for radius 1.5, pitch 3), runs its G2 arcs at 3.4-4.0 mm instead of the requested radius, and loops past the end of the segment (x 33.75 on a 30 mm segment). GRBL rejects such a G3; other controllers cut something undefined. plan() now refuses use_trochoids=true with HTTP 422, reason TROCHOIDS_NOT_SUPPORTED. Six pocket routes stay blocked.",
+  "change_type": "bugfix",
+  "behavior_change": "POST /api/cam/pocket/adaptive/plan (and every caller of plan(): batch, dxf, gcode, sim, project execution, RMOS mvp, vision segmentation) with use_trochoids=true returns 422 TROCHOIDS_NOT_SUPPORTED instead of moves with malformed arcs. Requests without trochoids unchanged.",
+  "risk_level": "low",
+  "risk_notes": "The client UI's trochoid toggle now gets the 422 with its reason. The nightly adaptive_pocket.yml trochoid checks (already failing since R1) now fail on the 422.",
+  "base_sha": "210cdb35077934f21385e95060f81ab2c4fcbc90",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r5-trochoids.json",
+      "services/api/app/routers/adaptive/plan_router.py",
+      "services/api/app/routers/adaptive/trochoid_refusal.py",
+      "services/api/tests/test_pocket_r5_trochoids.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r5-trochoids.json",
+      "services/api/app/routers/adaptive/plan_router.py",
+      "services/api/app/routers/adaptive/trochoid_refusal.py",
+      "services/api/tests/test_pocket_r5_trochoids.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "New app/routers/adaptive/trochoid_refusal.py (TROCHOIDS_NOT_SUPPORTED, refuse_trochoids). plan_router.plan calls it right after input validation (lazy import inside plan, so the line-keyed fence baseline and the 500-line file gate are unaffected). The unreachable trochoid branch in _build_moves_with_slowdown and trochoid_l3 are left in place. New tests/test_pocket_r5_trochoids.py.",
+    "why_not_redundant": "Owner decision; stacked after #522 (merged)."
+  },
+  "verification": {
+    "commands_run": [
+      "Without fix: tests/test_pocket_r5_trochoids.py 2 failed (plan and route refusal), 2 passed (witness, no-trochoid plan). With fix: 4 passed.",
+      "Witness: every G3 start/end radius differs by > 1 mm; G2 radius > 3 mm for a requested 1.5 mm; loops reach x > 33 on a 30 mm segment."
+    ]
+  },
+  "limitations": [
+    "adaptive_kernel.plan_adaptive accepts use_trochoids and silently ignores it: input validation, R7.",
+    "trochoid_l3 is kept, unreachable, for a future correct generator."
+  ],
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r5-trochoids.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/app/routers/adaptive/plan_router.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "POST /api/cam/pocket/adaptive/plan (and every caller of plan(): batch, dxf, gcode, sim, project execution, RMOS mvp, vision segmentation) with use_trochoids=true returns 422 TROCHOIDS_NOT_SUPPORTED in"
+    },
+    {
+      "path": "services/api/app/routers/adaptive/trochoid_refusal.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "POST /api/cam/pocket/adaptive/plan (and every caller of plan(): batch, dxf, gcode, sim, project execution, RMOS mvp, vision segmentation) with use_trochoids=true returns 422 TROCHOIDS_NOT_SUPPORTED in"
+    },
+    {
+      "path": "services/api/tests/test_pocket_r5_trochoids.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-POCKET_R5_TROCHOIDS",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 2,
+      "low": 2
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Planner-internal change; no route, authority or schema change."
+  }
+}
