@@ -12,9 +12,9 @@ Two parts:
 
 The six pocket G-code routes stay blocked (POCKET-GCODE-CONTAINMENT-001). R2b made
 ring links retract unless proven clear; R2c keeps every ring tool radius + margin
-from every wall; R3 cuts every ring all the way round. All three pockets pass. A rectangle with margin 0 and the minimum
-fillet radius cuts outside through a separate defect in ``_fillet``, also
-recorded as a strict expected failure.
+from every wall; R3 cuts every ring all the way round. All three pockets pass.
+A rectangle with margin 0 and the minimum fillet radius passes since R4 fixed
+``_fillet``.
 """
 from __future__ import annotations
 
@@ -132,21 +132,9 @@ def _plan_moves(boundary, islands=(), **overrides):
     return plan(PlanIn(**body))["moves"]
 
 
-FILLET = (
-    "adaptive_core_l2._fillet places its tangent points past the corner "
-    "(p1 - n1*t instead of p1 + n1*t). With margin 0 the 0.5 mm overshoot "
-    "reaches the wall: measured at R1 4.496 mm2 cut outside (main: 0.058 mm2, "
-    "because the corner-cutting respace rarely kept a corner). Remove this "
-    "marker in the repair that fixes _fillet."
-)
-
 CASES = [
     pytest.param(RECT_100x60, (), {}, id="rectangle_100x60"),
-    pytest.param(
-        RECT_100x60, (), {"margin": 0.0, "corner_radius_min": 0.5},
-        id="rectangle_margin0_fillet0.5",
-        marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=FILLET),
-    ),
+    pytest.param(RECT_100x60, (), {"margin": 0.0, "corner_radius_min": 0.5}, id="rectangle_margin0_fillet0.5"),
     pytest.param(RECT_100x60, (ISLAND_40_20_60_40,), {}, id="rectangle_with_island"),
     pytest.param(U_SHAPE, (), {}, id="u_shape"),
 ]
