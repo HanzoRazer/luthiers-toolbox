@@ -219,7 +219,17 @@ def adaptive_local_stepover(
     target_stepover: float,
     tool_d: float
 ) -> List[List[Tuple[float, float]]]:
-    """Adjust ring spacing based on local geometry complexity."""
+    """Validate the stepover inputs and return the offset rings unchanged.
+
+    POCKET-R2a: this stage used to insert a "mid-ring" averaging point i of two
+    consecutive rings whenever their perimeters were within 8%. Those rings are
+    not offsets of anything (different start points and vertex counts, and on
+    island pockets an outer contour averaged with an island contour); they cut
+    385 mm2 into a 20x20 mm island and 379 mm2 into a U-shape's walls. Rings
+    from build_offset_stacks_robust already overlap at stepover < 1, so no ring
+    is added. target_stepover is still range-checked but no longer changes the
+    geometry; a true half-step offset would need per-level rings.
+    """
     # Validate inputs
     if not (MIN_STEPOVER <= target_stepover <= MAX_STEPOVER):
         raise ValueError(
@@ -233,45 +243,7 @@ def adaptive_local_stepover(
             f"got: {tool_d}"
         )
     
-    if not rings:
-        return rings
-    
-    def calculate_perimeter(ring: List[Tuple[float, float]]) -> float:
-        """Calculate total perimeter of ring"""
-        s = 0.0
-        for i in range(len(ring)):
-            x1, y1 = ring[i]
-            x2, y2 = ring[(i + 1) % len(ring)]
-            s += math.hypot(x2 - x1, y2 - y1)
-        return s
-    
-    out = [rings[0]]  # Always keep first ring
-    
-    for k in range(1, len(rings)):
-        prev = rings[k - 1]
-        cur = rings[k]
-        
-        # Calculate perimeter ratio (curvature heuristic)
-        perim_prev = calculate_perimeter(prev)
-        perim_cur = calculate_perimeter(cur)
-        ratio = perim_cur / (perim_prev + 1e-9)  # Avoid division by zero
-        
-        # Densify if tight zone detected (ratio > 0.92)
-        if ratio > 0.92:
-            out.append(cur)
-            
-            # Insert interpolated mid-ring
-            min_len = min(len(prev), len(cur))
-            mid = [
-                ((prev[i][0] + cur[i][0]) / 2.0, (prev[i][1] + cur[i][1]) / 2.0)
-                for i in range(min_len)
-            ]
-            out.append(mid)
-        else:
-            # Normal spacing, keep current ring
-            out.append(cur)
-    
-    return out
+    return list(rings)
 
 # =============================================================================
 # TRUE SPIRAL STITCHING
