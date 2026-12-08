@@ -1,0 +1,78 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POCKET_R3B_ARC_TOLERANCE",
+  "title": "fix(cam): ring arc tolerance 0.001 mm so pockets clear 99.9% of the reachable area (POCKET-R3b)",
+  "intent": "Coverage fix after stack step 3 (owner order 2026-12-08). R2c offsets every ring by tool radius + margin + the worst-case round-join chord deviation. At OFFSET_ARC_TOL_MM = 0.005 that allowance is about 0.011 mm, which left the U-shape at 99.893% of the reachable area (limit 99.9%). 0.001 mm brings the allowance to about 0.002 mm. Reachable area = the original pocket inset by tool radius + margin, then expanded by tool radius; not the planner's own rings. Six pocket routes stay blocked.",
+  "change_type": "bugfix",
+  "behavior_change": "Reachable area cleared (6 mm tool, stepover 0.45, margin 0.5): rectangle 99.939 -> 99.987%, island 99.916 -> 99.983%, U-shape 99.893 -> 99.978%; 0 mm2 outside. Ring outlines carry more vertices at round joins.",
+  "risk_level": "low",
+  "risk_notes": "More vertices per round join (chord step about 0.05 rad at 3.5 mm).",
+  "base_sha": "8ff16fdaeb243a2e598f3f0b0e4b0ebc4ea0a5dd",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r3b-arc-tolerance.json",
+      "services/api/app/cam/adaptive_core_l1.py",
+      "services/api/tests/_pocket_cut_metrics.py",
+      "services/api/tests/test_pocket_r3b_reachable_coverage.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r3b-arc-tolerance.json",
+      "services/api/app/cam/adaptive_core_l1.py",
+      "services/api/tests/_pocket_cut_metrics.py",
+      "services/api/tests/test_pocket_r3b_reachable_coverage.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "adaptive_core_l1.OFFSET_ARC_TOL_MM 0.005 -> 0.001. tests/_pocket_cut_metrics: reachable_region() and CutReport.percent_reachable_cleared (measure_cut(margin=...)). New tests/test_pocket_r3b_reachable_coverage.py.",
+    "why_not_redundant": "Owner-specified fix; stacked on #519 (R3)."
+  },
+  "verification": {
+    "commands_run": [
+      "Without fix: tests/test_pocket_r3b_reachable_coverage.py 2 failed (U-shape L1 and L2 at 99.893%), 5 passed. With fix: 7 passed.",
+      "Pocket suites r1, r2c, r3, r3b: 130 passed, 1 xfailed (_fillet, R4)."
+    ]
+  },
+  "limitations": [
+    "Stepover above 0.5 leaves a centre ridge: next PR."
+  ],
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r3b-arc-tolerance.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/app/cam/adaptive_core_l1.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "Reachable area cleared (6 mm tool, stepover 0.45, margin 0.5): rectangle 99.939 -> 99.987%, island 99.916 -> 99.983%, U-shape 99.893 -> 99.978%; 0 mm2 outside. Ring outlines carry more vertices at rou"
+    },
+    {
+      "path": "services/api/tests/_pocket_cut_metrics.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r3b_reachable_coverage.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-POCKET_R3B_ARC_TOLERANCE",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 1,
+      "low": 3
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Planner-internal change; no route, authority or schema change."
+  }
+}
