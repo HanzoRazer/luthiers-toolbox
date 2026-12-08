@@ -3,6 +3,13 @@
 CAM Trochoidal Insertion Module (Patch L.3)
 ================================================================================
 
+NOT CALLED (POCKET-R5, R5c). ``plan()`` refuses ``use_trochoids`` with 422
+``TROCHOIDS_NOT_SUPPORTED`` and its call to ``insert_trochoids`` was removed:
+every G3 this module emits ends at a different radius from its start, its G2
+arcs run at 3.4-4.0 mm for a requested 1.5 mm, and its loops overshoot the
+segment end (see ``tests/test_pocket_r5_trochoids.py``). Kept, uncalled, for a
+future correct generator.
+
 PURPOSE:
 --------
 Implements trochoidal milling (circular arc interpolation) for high-engagement 

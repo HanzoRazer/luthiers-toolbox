@@ -32,15 +32,16 @@ from ...cam.adaptive_core_l1 import (
     to_toolpath,
 )
 from ...cam.adaptive_core_l2 import plan_adaptive_l2
+from ...cam.pocket_links import split_runs
 from ...cam.feedtime import estimate_time
 from ...cam.feedtime_l3 import (
     jerk_aware_time,
     jerk_aware_time_with_profile_and_tags,
 )
 from ...cam.stock_ops import rough_mrr_estimate
-from ...cam.trochoid_l3 import insert_trochoids
 from ...services.jobint_artifacts import build_jobint_payload
 from ..machines_consolidated_router import get_profile
+from .trochoid_refusal import refuse_trochoids
 
 # Import run artifact persistence (OPERATION lane requirement)
 from ...rmos.runs_v2 import (
@@ -184,25 +185,40 @@ def _tessellate_arcs(
                 cx, cy, r, start_rad, end_rad, cw, steps,
             )
             pts_only.extend(arc_pts)
+        elif item is None:  # POCKET-R2b: retract marker passes through
+            pts_only.append(None)
         else:
-            pts_only.append(None if item is None else tuple(item))  # POCKET-R2b: BREAK passes
+            pts_only.append(tuple(item))
     return pts_only
+
+
+def _slowdown_factors(pts: List[Any], body: PlanIn) -> List[float]:
+    """One slowdown factor per G1 cutting move, run by run (POCKET-R2b).
+
+    A run starts after a retract; its first point is reached by a rapid, not a
+    cut, so each run contributes len(run) - 1 factors.
+    """
+    # Lazy import to avoid circular dependency at module level
+    from ...cam.adaptive_spiralizer_utils import compute_slowdown_factors
+
+    factors: List[float] = []
+    for run in split_runs(pts):
+        run_factors = compute_slowdown_factors(
+            run,
+            body.tool_d,
+            k_threshold=1.0 / max(1.0, 3.0 * body.tool_d),
+            slowdown_range=(body.slowdown_feed_pct / 100.0, 1.0),
+        )
+        factors.extend(run_factors[: max(0, len(run) - 1)])
+    return factors
 
 
 def _build_moves_with_slowdown(
     pts: List[Tuple[float, float]],
     body: PlanIn,
 ) -> List[Dict[str, Any]]:
-    """Generate toolpath moves with slowdown factors, session overrides, and trochoids."""
-    # Lazy import to avoid circular dependency at module level
-    from ...cam.adaptive_spiralizer_utils import compute_slowdown_factors
-
-    slowdown_factors = _per_run_factors(  # POCKET-R2b: one factor per G1 cut
-        compute_slowdown_factors, pts,
-        body.tool_d,
-        k_threshold=1.0 / max(1.0, 3.0 * body.tool_d),
-        slowdown_range=(body.slowdown_feed_pct / 100.0, 1.0),
-    )
+    """Generate toolpath moves with slowdown factors and session overrides."""
+    slowdown_factors = _slowdown_factors(pts, body)
 
     moves = to_toolpath(
         pts, body.feed_xy, body.z_rough, body.safe_z, lead_r=0.5,
@@ -229,15 +245,6 @@ def _build_moves_with_slowdown(
                     if "meta" not in mv:
                         mv["meta"] = {}
                     mv["meta"]["session_override"] = round(session_f, 3)
-
-    # L.3: Optional trochoids for overload segments
-    if body.use_trochoids:
-        moves = insert_trochoids(
-            moves,
-            trochoid_radius=max(0.3, body.trochoid_radius),
-            trochoid_pitch=max(0.6, body.trochoid_pitch),
-            _curvature_slowdown_threshold=1.0 / max(1.0, 3.0 * body.tool_d),
-        )
 
     return moves
 
@@ -351,8 +358,7 @@ def plan(body: PlanIn) -> PlanOut:
         HTTPException 422: If trochoids are requested (POCKET-R5)
     """
     _validate_plan_inputs(body)
-    from .trochoid_refusal import refuse_trochoids  # POCKET-R5
-    refuse_trochoids(body)
+    refuse_trochoids(body)  # POCKET-R5
 
     plan_request_dict = body.model_dump(mode="json")
     request_hash = sha256_of_obj(plan_request_dict)
@@ -463,16 +469,3 @@ def simulate(body: PlanIn) -> Dict[str, Any]:
         "moves": plan_out["moves"][:10]
     }
 
-
-def _per_run_factors(factor_fn: Any, pts: List[Any], *args: Any, **kwargs: Any) -> List[float]:
-    """Slowdown factors computed run by run, one per G1 cutting move (POCKET-R2b).
-
-    A run starts after a retract; its first point is reached by a rapid, not a
-    cut, so each run contributes len(run) - 1 factors.
-    """
-    from ...cam.pocket_links import split_runs
-
-    factors: List[float] = []
-    for run in split_runs(pts):
-        factors.extend(factor_fn(run, *args, **kwargs)[: max(0, len(run) - 1)])
-    return factors
