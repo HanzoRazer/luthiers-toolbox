@@ -8,7 +8,7 @@ See ADAPTIVE_POCKETING_MODULE_L.md for algorithm details.
 
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 # Canonical CAM geometry contract (CONV-001 / LAB-013 WP-GEOM-3).
 # Re-exported here because existing consumers import ``Loop`` from this module;
@@ -98,6 +98,9 @@ class PlanIn(BaseModel):
         ...     feed_xy=1200.0
         ... )
     """
+    # POCKET-R7a (P-04): an unknown name is refused (422), never silently dropped.
+    model_config = ConfigDict(extra="forbid")
+
     loops: List[Loop]
     units: str = "mm"
     tool_d: float

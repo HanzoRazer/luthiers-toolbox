@@ -236,8 +236,8 @@ def test_plunges_use_the_plunge_feed_and_cuts_use_the_xy_feed():
     assert cuts and max(m["f"] for m in cuts) <= 1200.0
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=CONTAINED + " (P-04, PlanIn drops unknown names)")
 def test_plan_request_rejects_unknown_parameter_names():
+    """P-04 fixed by POCKET-R7a (PlanIn extra="forbid"); marker removed."""
     from pydantic import ValidationError
 
     from app.schemas.adaptive_schemas import PlanIn
