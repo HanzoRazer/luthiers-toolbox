@@ -1,9 +1,10 @@
 {
-  "_doc": "Pocket G-code open items (HANDOFF_POCKET_GCODE_STEPS_5-13 rev2, sections 10-11). Finding something and leaving it alone means adding a row here in that same PR. Closing a row needs a merged PR and a test that exists; an operator item needs Ross's name and date; won't-fix needs Ross's reason and date. The gate test (tests/test_pocket_open_items.py) lands with the G-code judge PR.",
+  "_doc": "Pocket G-code open items (HANDOFF_POCKET_GCODE_STEPS_5-13 rev2, sections 10-11). Finding something and leaving it alone means adding a row here in that same PR. Closing a fault needs a merged PR and a test that exists; a cleanup with no behaviour change can close on before/after proof (amended 2026-12-08); an operator item needs Ross's name and date; won't-fix needs Ross's reason and date. The gate test (tests/test_pocket_open_items.py) lands with the G-code judge PR.",
   "items": [
     {"id": 1, "item": "Fence tracks line numbers (imports, symbols, patterns)", "status": "CLOSED", "due_by": "step 6a", "closes_in": "5b", "added_in": "handoff rev2",
      "closed": {"by": "PR #525 (POCKET-R5b)", "date": "2026-12-08", "test": "services/api/tests/test_fence_counts.py"}},
-    {"id": 2, "item": "Dead trochoid call; #517 layout workarounds", "status": "CONFIRMED", "due_by": "step 6a", "closes_in": "5c", "added_in": "handoff rev2", "closed": null},
+    {"id": 2, "item": "Dead trochoid call; #517 layout workarounds", "status": "CLOSED", "due_by": "step 6a", "closes_in": "5c", "added_in": "handoff rev2",
+     "closed": {"by": "PR #527 (POCKET-R5c)", "date": "2026-12-08", "how": "cleanup, no behaviour change (section 10 as amended 2026-12-08): plan() moves+stats byte-identical before and after over 24 requests (rectangle, island, U-shape; stepover 0.45, 0.7; default, slowdown 60, session override 1.3, fillet 1.0); combined sha256 67ff702cb5616901 both sides"}},
     {"id": 3, "item": "polygon_offset.nc and N17 cut outside: repair or retire (blocked by POCKET-R5a)", "status": "CONFIRMED", "due_by": "sprint close", "closes_in": "new PR; Ross picks", "added_in": "handoff rev2", "closed": null},
     {"id": 4, "item": "Two live drilling faults: G83 sent to GRBL; no spindle start", "status": "CONFIRMED", "due_by": "reopen", "closes_in": "11a, 11b", "added_in": "handoff rev2", "closed": null},
     {"id": 5, "item": "poly_arc_smooth._fillet geometry", "status": "PROPOSED", "due_by": "sprint close", "closes_in": "reproduce first", "added_in": "handoff rev2", "closed": null},

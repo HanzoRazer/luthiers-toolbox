@@ -1,0 +1,78 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POCKET-R5C",
+  "title": "refactor(cam): remove what the line-keyed fence forced on plan_router (POCKET-R5c)",
+  "intent": "Handoff rev2 step 5c, open item 2. With the fence comparing counts (#525), undo #517's layout workarounds and delete the trochoid call that POCKET-R5 made unreachable. No behaviour change.",
+  "change_type": "bugfix",
+  "behavior_change": "None. plan() moves and stats byte-identical before and after over 24 requests (rectangle, island, U-shape; stepover 0.45 and 0.7; default, slowdown 60, session override 1.3, fillet 1.0): combined sha256 67ff702cb5616901 both sides.",
+  "risk_level": "low",
+  "risk_notes": "Pure layout. plan_router's three RunArtifact lines move; the count-based fence passes.",
+  "base_sha": "39503701649e2ac9f6bacb9dad455cb0b3dd6516",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r5c-fence-workarounds.json",
+      "services/api/app/cam/trochoid_l3.py",
+      "services/api/app/routers/adaptive/plan_router.py",
+      "services/api/tests/pocket_open_items.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r5c-fence-workarounds.json",
+      "services/api/app/cam/trochoid_l3.py",
+      "services/api/app/routers/adaptive/plan_router.py",
+      "services/api/tests/pocket_open_items.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "plan_router.py: refuse_trochoids and split_runs imported at module level; _slowdown_factors restored beside _build_moves_with_slowdown (replaces _per_run_factors at the module end); _tessellate_arcs gives the retract marker its own branch; insert_trochoids import and the unreachable use_trochoids block deleted. trochoid_l3.py: header note that it is not called, and why. pocket_open_items.json: item 2 closed on the before/after proof (section 10 as amended 2026-12-08), and the closing rule text amended.",
+    "why_not_redundant": "Follows #525 and #526."
+  },
+  "verification": {
+    "commands_run": [
+      "plan_fingerprint over 24 requests: before 67ff702cb5616901, after 67ff702cb5616901 (deterministic: two runs before agree).",
+      "python -m app.ci.check_all_fences: All fence checks passed"
+    ]
+  },
+  "limitations": [
+    "No new test: owner ruling 2026-12-08, a cleanup with no behaviour change closes on before/after proof."
+  ],
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r5c-fence-workarounds.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/app/cam/trochoid_l3.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None. plan() moves and stats byte-identical before and after over 24 requests (rectangle, island, U-shape; stepover 0.45 and 0.7; default, slowdown 60, session override 1.3, fillet 1.0): combined sha2"
+    },
+    {
+      "path": "services/api/app/routers/adaptive/plan_router.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None. plan() moves and stats byte-identical before and after over 24 requests (rectangle, island, U-shape; stepover 0.45 and 0.7; default, slowdown 60, session override 1.3, fillet 1.0): combined sha2"
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-POCKET-R5C",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 2,
+      "low": 2
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Planner-internal change; no route, authority or schema change."
+  }
+}
