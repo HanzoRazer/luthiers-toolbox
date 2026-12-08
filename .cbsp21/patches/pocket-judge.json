@@ -1,0 +1,86 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POCKET-JUDGE",
+  "title": "test(cam): G-code judge and open-items gate, test-only (POCKET-JUDGE)",
+  "intent": "Handoff rev2 step 13-judge: land the G-code judge and its own tests early, as a test-only PR, so steps 6-9 can use it; and the open-items gate (section 10). The judge reads program text and shares no code with the planners, post-processors or app/util/gcode (D9). Appendix B as written; Appendix A with read_program and judge_pocket split into helpers to meet the complexity gate (69 and 34 > 15; tests/ is scanned), behaviour identical: 0 differences against the original on 3,019 generated + 6 real programs.",
+  "change_type": "bugfix",
+  "behavior_change": "None in app/. New tests only.",
+  "risk_level": "low",
+  "risk_notes": "Test-only. The open-items gate fails if any pocket readiness record stops being BLOCKED while an item due by reopen or earlier is open.",
+  "base_sha": "c2d1cb7a0a988b4def6015933a484ee2febd68dd",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-judge.json",
+      "services/api/tests/_gcode_judge.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_gcode_judge.py",
+      "services/api/tests/test_pocket_open_items.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-judge.json",
+      "services/api/tests/_gcode_judge.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_gcode_judge.py",
+      "services/api/tests/test_pocket_open_items.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "New tests/_gcode_judge.py (Appendix A, split for the complexity gate), tests/test_gcode_judge.py (Appendix B verbatim), tests/test_pocket_open_items.py (gate, closure rules, non-vacuity). pocket_open_items.json gains row 24 (no standing stale-entry check; owner order 2026-12-08).",
+    "why_not_redundant": "Prior-work check: no judge or open-items gate on main, branches, Lab or SPRINTS."
+  },
+  "verification": {
+    "commands_run": [
+      "tests/test_gcode_judge.py: 20 passed (good program passes; 18 mutations each caught; arc bulge swept).",
+      "tests/test_pocket_open_items.py: gate fails with a permitting pocket record (in the test only) and passes once due items are closed."
+    ]
+  },
+  "limitations": [
+    "The judge is not yet run against any route; steps 6-9 and 13-acceptance use it."
+  ],
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-judge.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/_gcode_judge.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_gcode_judge.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_open_items.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-POCKET-JUDGE",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 5
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Planner-internal change; no route, authority or schema change."
+  }
+}
