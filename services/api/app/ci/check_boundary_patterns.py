@@ -300,7 +300,8 @@ def scan_legacy_deprecation(repo_root: Path) -> Tuple[List[PatternViolation], in
 def _violation_key(v: PatternViolation) -> str:
     """Stable identity key for a pattern violation.
 
-    Identity is ``fence|path|line|pattern`` ONLY. The ``reason`` is a
+    Key is ``fence|path|line|pattern`` ONLY; the baseline compare drops the
+    line and counts per ``fence|path|pattern`` (POCKET-R5b). The ``reason`` is a
     human-readable description, NOT part of a violation's identity — including
     it meant that editing a fence's message text re-flagged every baselined
     violation as "new" (the gate would lie on any message improvement; this is
@@ -420,11 +421,11 @@ def main() -> int:
             print(f"Failed to read baseline {bpath}: {e}", file=sys.stderr)
             return 3
 
-        b = set(baseline.get("patterns", []))
-        c = set(current.get("patterns", []))
+        from .fence_counts import count_delta
 
-        new = c - b
-        resolved = b - c
+        delta = count_delta(current.get("patterns", []), baseline.get("patterns", []))
+        new = delta.over_keys
+        resolved = delta.resolved
 
         if new:
             print("\n" + "=" * 60)
@@ -439,7 +440,7 @@ def main() -> int:
 
         print("Boundary pattern check: OK (baseline mode)")
         if resolved:
-            print(f"  resolved since baseline: {len(resolved)}")
+            print(f"  resolved since baseline: {resolved}")
         return 0
 
     # Default strict mode

@@ -1,0 +1,111 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POCKET-R5B",
+  "title": "ci(fence): compare fence baselines by count, not by line number (POCKET-R5b)",
+  "intent": "Handoff rev2 step 5b, open item 1. The three fence gates (boundary imports, RunArtifact authority, boundary patterns) identified a known violation by fence|file|LINE|..., so an edit that only moved code looked like a new violation and failed the ratchet (#517 had to lay plan_router out around it; step 5 used a lazy import for the same reason). The line is now dropped from both sides and violations are counted per fence|file|symbol-or-module-or-pattern|reason; a group fails only when it has more than the baseline. Counts, not sets: 98 baselined symbol violations collapse to 63 groups, so as a set a second violation in a listed file would pass free.",
+  "change_type": "bugfix",
+  "behavior_change": "python -m app.ci.boundary_imports --baseline, ci/rmos/check_no_direct_runartifact.py and python -m app.ci.check_boundary_patterns --baseline no longer fail when baselined violations change line number. They still fail when a file gains a violation of a kind it already has. Baseline files are not edited and keep their format; --write-baseline is unchanged.",
+  "risk_level": "low",
+  "risk_notes": "A violation that moves to a different line AND is replaced by a new one of the same kind in the same file now passes (count unchanged). That is the intended trade: identity is file+kind+count.",
+  "base_sha": "8659a7af0d3297a4db34f4b6cc9f49ec14db3d16",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r5b-fence-counts.json",
+      "ci/rmos/check_no_direct_runartifact.py",
+      "services/api/app/ci/boundary_imports/cli.py",
+      "services/api/app/ci/boundary_imports/reporter.py",
+      "services/api/app/ci/check_boundary_patterns.py",
+      "services/api/app/ci/fence_counts.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_fence_counts.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r5b-fence-counts.json",
+      "ci/rmos/check_no_direct_runartifact.py",
+      "services/api/app/ci/boundary_imports/cli.py",
+      "services/api/app/ci/boundary_imports/reporter.py",
+      "services/api/app/ci/check_boundary_patterns.py",
+      "services/api/app/ci/fence_counts.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_fence_counts.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "New app/ci/fence_counts.py (unlined, count_delta, CountDelta). boundary_imports/cli.py and reporter.print_baseline_delta, ci/rmos/check_no_direct_runartifact.py and check_boundary_patterns.main use it. New tests/test_fence_counts.py drives each real gate entry point against the committed baseline.",
+    "why_not_redundant": "Prior-work check: no branch, open PR, Lab or SPRINTS entry changes the fence comparison. #517's two commits worked around it."
+  },
+  "verification": {
+    "commands_run": [
+      "Without the fix: tests/test_fence_counts.py 3 failed (shift on all three gates), 10 passed. With it: 13 passed.",
+      "python -m app.ci.check_all_fences: All fence checks passed",
+      "python ci/rmos/check_no_direct_runartifact.py: 90 current, 98 baselined, PASS"
+    ]
+  },
+  "limitations": [
+    "scripts/governance/render_fence_baseline_delta.py still diffs baseline files line by line; it is a report on baseline edits, not a gate."
+  ],
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r5b-fence-counts.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "ci/rmos/check_no_direct_runartifact.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "python -m app.ci.boundary_imports --baseline, ci/rmos/check_no_direct_runartifact.py and python -m app.ci.check_boundary_patterns --baseline no longer fail when baselined violations change line number"
+    },
+    {
+      "path": "services/api/app/ci/boundary_imports/cli.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "python -m app.ci.boundary_imports --baseline, ci/rmos/check_no_direct_runartifact.py and python -m app.ci.check_boundary_patterns --baseline no longer fail when baselined violations change line number"
+    },
+    {
+      "path": "services/api/app/ci/boundary_imports/reporter.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "python -m app.ci.boundary_imports --baseline, ci/rmos/check_no_direct_runartifact.py and python -m app.ci.check_boundary_patterns --baseline no longer fail when baselined violations change line number"
+    },
+    {
+      "path": "services/api/app/ci/check_boundary_patterns.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "python -m app.ci.boundary_imports --baseline, ci/rmos/check_no_direct_runartifact.py and python -m app.ci.check_boundary_patterns --baseline no longer fail when baselined violations change line number"
+    },
+    {
+      "path": "services/api/app/ci/fence_counts.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "python -m app.ci.boundary_imports --baseline, ci/rmos/check_no_direct_runartifact.py and python -m app.ci.check_boundary_patterns --baseline no longer fail when baselined violations change line number"
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_fence_counts.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-POCKET-R5B",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 5,
+      "low": 3
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Planner-internal change; no route, authority or schema change."
+  }
+}
