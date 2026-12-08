@@ -103,6 +103,7 @@ async def plan_from_dxf(
     strategy: str = Form("Spiral"),
     smoothing: float = Form(0.5),
     feed_xy: float = Form(1200.0),
+    feed_z: float = Form(300.0, gt=0),  # POCKET-R6b (D2): plunge feed, as on /plan
     safe_z: float = Form(5.0),
     z_rough: float = Form(-1.5),
     corner_radius_min: float = Form(1.0),
@@ -125,6 +126,7 @@ async def plan_from_dxf(
         strategy: "Spiral" or "Lanes" (default: "Spiral")
         smoothing: Arc tolerance for rounded joins (default: 0.5)
         feed_xy: Cutting feed rate (default: 1200.0 mm/min)
+        feed_z: Plunge feed rate (default: 300.0 mm/min)
         safe_z: Retract height (default: 5.0 mm)
         z_rough: Cutting depth (default: -1.5 mm)
         corner_radius_min: Min radius for fillet injection (default: 1.0 mm)
@@ -171,6 +173,7 @@ async def plan_from_dxf(
         smoothing=smoothing,
         climb=True,
         feed_xy=feed_xy,
+        feed_z=feed_z,
         safe_z=safe_z,
         z_rough=z_rough,
         corner_radius_min=corner_radius_min,

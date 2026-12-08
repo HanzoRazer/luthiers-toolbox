@@ -36,7 +36,7 @@ def _rings_outside(boundary, islands, arc_tol):
 
 def _l1_moves(boundary, islands, strategy):
     path = plan_adaptive_l1([boundary, *islands], TOOL, STEPOVER, 2.0, MARGIN, strategy, 0.8)
-    return to_toolpath(path, 1200.0, -2.0, SAFE_Z)
+    return to_toolpath(path, 1200.0, -2.0, SAFE_Z, feed_z=300.0)
 
 
 def _l2_moves(boundary, islands, strategy):
@@ -90,7 +90,7 @@ def test_split_and_join_runs_round_trip():
 
 
 def test_to_toolpath_retracts_rapids_and_replunges_at_a_break():
-    moves = to_toolpath([(0.0, 0.0), (10.0, 0.0), BREAK, (50.0, 50.0), (60.0, 50.0)], 1200.0, -2.0, SAFE_Z)
+    moves = to_toolpath([(0.0, 0.0), (10.0, 0.0), BREAK, (50.0, 50.0), (60.0, 50.0)], 1200.0, -2.0, SAFE_Z, feed_z=300.0)
     codes = [(m["code"], {k: m[k] for k in ("x", "y", "z") if k in m}) for m in moves]
     i = codes.index(("G0", {"x": 50.0, "y": 50.0}))
     assert codes[i - 1] == ("G0", {"z": SAFE_Z})

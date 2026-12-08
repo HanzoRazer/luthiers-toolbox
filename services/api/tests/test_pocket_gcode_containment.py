@@ -45,7 +45,7 @@ def _square_points():
 
 def _adaptive_body():
     return {"loops": [{"pts": RECT}], "tool_d": TOOL, "stepover": 0.4,
-            "stepdown": 2.0, "z_rough": -6.0, "feed_xy": 1200.0, "safe_z": 5.0}
+            "stepdown": 2.0, "z_rough": -6.0, "feed_xy": 1200.0, "feed_z": 300.0, "safe_z": 5.0}
 
 
 #: route key -> (path, request kwargs, [(module, attribute) the handler reaches first])
@@ -227,8 +227,8 @@ def test_plan_cuts_in_stepdown_passes_to_the_requested_depth():
     assert len(depths) == math.ceil(6.0 / 2.0)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=CONTAINED + " (P-03, no plunge feed)")
 def test_plunges_use_the_plunge_feed_and_cuts_use_the_xy_feed():
+    """P-03 fixed by POCKET-R6b (to_toolpath feed_z, PlanIn.feed_z); marker removed."""
     moves = _plan(feed_xy=1200.0, feed_z=100.0)
     plunges = [m for m in moves if m.get("z") is not None and m["z"] < 0 and "x" not in m]
     cuts = [m for m in moves if "x" in m and m.get("code") == "G1"]

@@ -16,6 +16,7 @@ export interface OptimizerConfig {
   stepoverPct: Ref<number>
   stepdown: Ref<number>
   feedXY: Ref<number>
+  feedZ: Ref<number> // plunge feed; /gcode requires feed_z (POCKET-R6b)
   units: Ref<'mm' | 'inch'>
   cornerRadiusMin: Ref<number>
   slowdownFeedPct: Ref<number>
@@ -227,6 +228,7 @@ export function useOptimizer(
         smoothing: 0.8,
         climb: config.climb.value,
         feed_xy: config.feedXY.value,
+        feed_z: config.feedZ.value,
         safe_z: 5,
         z_rough: -config.stepdown.value,
         post_id: config.postId.value,

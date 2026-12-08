@@ -353,11 +353,19 @@ def to_toolpath(
     z_rough: float,
     safe_z: float,
     lead_r: float = 0.0,  # noqa: vulture - reserved for future lead-in/lead-out arcs
+    *,
+    feed_z: float,
 ) -> List[Dict[str, Any]]:
-    """Convert XY path points to G-code move sequence."""
+    """Convert XY path points to G-code move sequence.
+
+    POCKET-R6b (D2): plunges run at ``feed_z``, cuts at ``feed_xy``. ``feed_z``
+    has no default, so no caller can fall back to plunging at the XY feed.
+    """
     # Validate inputs (fail-safe)
     if feed_xy <= 0:
         raise ValueError(f"Feed rate must be positive, got: {feed_xy}")
+    if feed_z <= 0:
+        raise ValueError(f"Plunge feed must be positive, got: {feed_z}")
     if z_rough > 0:
         raise ValueError(f"Cutting depth must be negative, got: {z_rough}")
     if safe_z < 0:
@@ -376,7 +384,7 @@ def to_toolpath(
         moves.append({"code": "G0", "x": sx, "y": sy})
 
         # Plunge to cutting depth
-        moves.append({"code": "G1", "z": z_rough, "f": feed_xy})
+        moves.append({"code": "G1", "z": z_rough, "f": feed_z})
 
         # Cutting moves
         for x, y in run[1:]:

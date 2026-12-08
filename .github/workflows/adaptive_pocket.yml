@@ -130,6 +130,7 @@ jobs:
             "smoothing": 0.8,
             "climb": True,
             "feed_xy": 1200,
+            "feed_z": 300,
             "safe_z": 5,
             "z_rough": -1.5,
             "post_id": "GRBL"
@@ -462,6 +463,7 @@ jobs:
             "smoothing": 0.3,
             "climb": True,
             "feed_xy": 1200,
+            "feed_z": 300,
             "safe_z": 5,
             "z_rough": -1.5,
             "use_trochoids": True,
@@ -536,6 +538,7 @@ jobs:
             "smoothing": 0.3,
             "climb": True,
             "feed_xy": 1200,
+            "feed_z": 300,
             "safe_z": 5,
             "z_rough": -1.5,
             "post_id": "GRBL",
@@ -628,6 +631,7 @@ jobs:
             "smoothing": 0.3,
             "climb": True,
             "feed_xy": 1200,
+            "feed_z": 300,
             "safe_z": 5,
             "z_rough": -1.5,
             "post_id": "GRBL",
@@ -692,6 +696,7 @@ jobs:
             "smoothing": 0.3,
             "climb": True,
             "feed_xy": 1200,
+            "feed_z": 300,
             "safe_z": 5,
             "z_rough": -1.5,
             "post_id": "GRBL",
@@ -1498,6 +1503,7 @@ jobs:
             "loops": [{"pts": [[0,0],[100,0],[100,60],[0,60]]}],
             "tool_d": 6.0,
             "feed_xy": 1200,
+            "feed_z": 300,
             "stepover": 0.45,
             "stepdown": 1.5,
             "post_id": "GRBL"
@@ -1524,9 +1530,16 @@ jobs:
           with urllib.request.urlopen(req_scaled) as r:
             nc_scaled = r.read().decode()
           
-          # Extract F words from both
-          f_base = [float(m.group(1)) for m in re.finditer(r'F([\d.]+)', nc_base)]
-          f_scaled = [float(m.group(1)) for m in re.finditer(r'F([\d.]+)', nc_scaled)]
+          # Extract F words from cut lines (X or Y); POCKET-R6b: plunges stay at feed_z
+          def feeds(nc, cut):
+              out = []
+              for line in nc.splitlines():
+                  m = re.search(r'F([\d.]+)', line)
+                  if m and bool(re.search(r'[XY]-?[\d.]', line)) == cut:
+                      out.append(float(m.group(1)))
+              return out
+          f_base, f_scaled = feeds(nc_base, True), feeds(nc_scaled, True)
+          assert feeds(nc_scaled, False) == feeds(nc_base, False), "session override changed a plunge feed"
           
           assert len(f_base) > 0, "Baseline should have F words"
           assert len(f_scaled) > 0, "Scaled should have F words"

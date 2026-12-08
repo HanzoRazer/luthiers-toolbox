@@ -193,6 +193,7 @@ def generate_inlay_gcode(req: InlayGcodeRequest, logger) -> Response:
                     feed_xy=req.feed_rate_mm_min,
                     z_rough=z_depth,
                     safe_z=req.safe_z_mm,
+                    feed_z=req.plunge_rate_mm_min,
                 )
 
                 # Emit G-code lines

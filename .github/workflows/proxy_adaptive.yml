@@ -151,6 +151,7 @@ jobs:
             "smoothing": 0.8,
             "climb": true,
             "feed_xy": 1200,
+            "feed_z": 300,
             "safe_z": 5,
             "z_rough": -1.5,
             "post_id": "GRBL"

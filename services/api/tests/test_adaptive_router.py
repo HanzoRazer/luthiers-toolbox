@@ -167,6 +167,7 @@ class TestAdaptiveGcodeGeneration:
             json={
                 "loops": [sample_pocket_loops[0]],
                 "tool_d": 6.0,
+                "feed_z": 300,  # POCKET-R6b: required by /gcode
                 "stepover": 0.45,
                 "strategy": "Spiral",
                 "post_id": "GRBL",
@@ -198,6 +199,7 @@ class TestAdaptiveGcodeGeneration:
             json={
                 "loops": [sample_pocket_loops[0]],
                 "tool_d": 6.0,
+                "feed_z": 300,  # POCKET-R6b: required by /gcode
                 "stepover": 0.45,
                 "strategy": "Spiral",
                 "post_id": "Mach4",
@@ -222,6 +224,7 @@ class TestAdaptiveGcodeGeneration:
             json={
                 "loops": [sample_pocket_loops[0]],
                 "tool_d": 6.0,
+                "feed_z": 300,  # POCKET-R6b: required by /gcode
                 "climb": True,
                 "post_id": "GRBL"
             }
@@ -232,6 +235,7 @@ class TestAdaptiveGcodeGeneration:
             json={
                 "loops": [sample_pocket_loops[0]],
                 "tool_d": 6.0,
+                "feed_z": 300,  # POCKET-R6b: required by /gcode
                 "climb": False,
                 "post_id": "GRBL"
             }
@@ -366,6 +370,7 @@ class TestAdaptiveValidation:
             json={
                 "loops": [sample_pocket_loops[0]],
                 "tool_d": 6.0,
+                "feed_z": 300,  # POCKET-R6b: required by /gcode
                 "post_id": "INVALID_POST"
             }
         )
@@ -489,6 +494,7 @@ class TestAdaptiveIntegration:
             json={
                 "loops": sample_pocket_loops,
                 "tool_d": 6.0,
+                "feed_z": 300,  # POCKET-R6b: required by /gcode
                 "stepover": 0.45,
                 "strategy": "Spiral",
                 "post_id": "GRBL"
