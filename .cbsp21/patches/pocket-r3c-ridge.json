@@ -1,0 +1,78 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POCKET_R3C_RIDGE",
+  "title": "fix(cam): cut the uncut core at every stepover; no centre ridge (POCKET-R3c)",
+  "intent": "Ridge fix after the coverage fix (owner order 2026-12-08). Each ring cuts within the tool radius r of itself; the next ring is one step s further in. When s > r (stepover above 0.5), or the next inset ends early, a core deeper than r and farther than r from the next level was never cut. 60 x 15 pocket, 6 mm tool, margin 0.5, stepover 0.7: 88.4% of the reachable area. build_offset_stacks_robust now feeds that core back into the ring loop as its own region, so its outline is cut. Every accepted stepover (0.3-0.7) meets 99.9%. Six pocket routes stay blocked.",
+  "change_type": "bugfix",
+  "behavior_change": "60 x 15 at 0.7: 88.45 -> 99.96%; L-shape at 0.7: 97.14 -> 99.96%; wedge at 0.7: 98.59 -> 99.93%; U-shape at 0.65: 99.75 -> 99.98%. Stepovers up to 0.5 unchanged (no core exists).",
+  "risk_level": "medium",
+  "risk_notes": "Extra rings only where a core was uncut; all lie inside the current region, so wall clearance is unchanged. Two extra Clipper offsets per level.",
+  "base_sha": "72804e037992878028d1e3f78572c990c03f5ef2",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r3c-ridge.json",
+      "services/api/app/cam/adaptive_core_l1.py",
+      "services/api/app/cam/adaptive_core_l2.py",
+      "services/api/tests/test_pocket_r3c_ridge.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r3c-ridge.json",
+      "services/api/app/cam/adaptive_core_l1.py",
+      "services/api/app/cam/adaptive_core_l2.py",
+      "services/api/tests/test_pocket_r3c_ridge.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "adaptive_core_l1: _uncut_core(current, nxt, r) = current inset by r minus nxt dilated by r; _drop_specks drops outer contours below MIN_POLYGON_AREA_MM2 (never holes) so a speck that never becomes a ring cannot mask a core; the ring loop no longer stops when the next inset is empty. adaptive_core_l2.adaptive_local_stepover docstring: the 2a claim that rings 'already overlap at stepover < 1' is corrected. New tests/test_pocket_r3c_ridge.py.",
+    "why_not_redundant": "Owner-specified fix; stacked after #520 (merged)."
+  },
+  "verification": {
+    "commands_run": [
+      "Without fix: tests/test_pocket_r3c_ridge.py 17 failed (60x15, 60x20, L, wedge, rectangle, island, U at stepovers 0.55-0.7, L1 and L2), 39 passed. With fix: 56 passed.",
+      "Extra shapes probed (not in the test): circle 60, triangle, ring with round island: >= 99.96% at 0.3-0.7."
+    ]
+  },
+  "limitations": [
+    "L.2 cuts 4.47 mm2 outside at stepover >= 0.6 on the rectangle: _fillet tangent points past the corner (R4, next)."
+  ],
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r3c-ridge.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/app/cam/adaptive_core_l1.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "60 x 15 at 0.7: 88.45 -> 99.96%; L-shape at 0.7: 97.14 -> 99.96%; wedge at 0.7: 98.59 -> 99.93%; U-shape at 0.65: 99.75 -> 99.98%. Stepovers up to 0.5 unchanged (no core exists)."
+    },
+    {
+      "path": "services/api/app/cam/adaptive_core_l2.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "60 x 15 at 0.7: 88.45 -> 99.96%; L-shape at 0.7: 97.14 -> 99.96%; wedge at 0.7: 98.59 -> 99.93%; U-shape at 0.65: 99.75 -> 99.98%. Stepovers up to 0.5 unchanged (no core exists)."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r3c_ridge.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-POCKET_R3C_RIDGE",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 2,
+      "low": 2
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Planner-internal change; no route, authority or schema change."
+  }
+}
