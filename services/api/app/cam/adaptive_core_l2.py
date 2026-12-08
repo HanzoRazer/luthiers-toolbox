@@ -9,6 +9,7 @@ from .adaptive_core_l1 import (
 from .adaptive_spiralizer_utils import (
     adaptive_respace, compute_slowdown_factors, curvature
 )
+from .pocket_links import LinkClearance, closed_from, has_breaks, join_runs, split_runs
 
 # =============================================================================
 # VALIDATION CONSTANTS
@@ -164,6 +165,9 @@ def inject_min_fillet(
     corner_radius_min: float
 ) -> Tuple[List[Union[Tuple[float, float], Dict[str, Any]]], List[Dict[str, Any]]]:
     """Insert arc fillets at sharp corners to prevent machine jerking."""
+    if has_breaks(path):  # POCKET-R2b: fillet each run on its own
+        done = [inject_min_fillet(run, corner_radius_min) for run in split_runs(path)]
+        return join_runs([m for m, _ in done]), [o for _, notes in done for o in notes]
     # Validate corner radius
     if not (MIN_CORNER_RADIUS_MM <= corner_radius_min <= MAX_CORNER_RADIUS_MM):
         raise ValueError(
@@ -219,7 +223,17 @@ def adaptive_local_stepover(
     target_stepover: float,
     tool_d: float
 ) -> List[List[Tuple[float, float]]]:
-    """Adjust ring spacing based on local geometry complexity."""
+    """Validate the stepover inputs and return the offset rings unchanged.
+
+    POCKET-R2a: this stage used to insert a "mid-ring" averaging point i of two
+    consecutive rings whenever their perimeters were within 8%. Those rings are
+    not offsets of anything (different start points and vertex counts, and on
+    island pockets an outer contour averaged with an island contour); they cut
+    385 mm2 into a 20x20 mm island and 379 mm2 into a U-shape's walls. Rings
+    from build_offset_stacks_robust already overlap at stepover < 1, so no ring
+    is added. target_stepover is still range-checked but no longer changes the
+    geometry; a true half-step offset would need per-level rings.
+    """
     # Validate inputs
     if not (MIN_STEPOVER <= target_stepover <= MAX_STEPOVER):
         raise ValueError(
@@ -233,61 +247,28 @@ def adaptive_local_stepover(
             f"got: {tool_d}"
         )
     
-    if not rings:
-        return rings
-    
-    def calculate_perimeter(ring: List[Tuple[float, float]]) -> float:
-        """Calculate total perimeter of ring"""
-        s = 0.0
-        for i in range(len(ring)):
-            x1, y1 = ring[i]
-            x2, y2 = ring[(i + 1) % len(ring)]
-            s += math.hypot(x2 - x1, y2 - y1)
-        return s
-    
-    out = [rings[0]]  # Always keep first ring
-    
-    for k in range(1, len(rings)):
-        prev = rings[k - 1]
-        cur = rings[k]
-        
-        # Calculate perimeter ratio (curvature heuristic)
-        perim_prev = calculate_perimeter(prev)
-        perim_cur = calculate_perimeter(cur)
-        ratio = perim_cur / (perim_prev + 1e-9)  # Avoid division by zero
-        
-        # Densify if tight zone detected (ratio > 0.92)
-        if ratio > 0.92:
-            out.append(cur)
-            
-            # Insert interpolated mid-ring
-            min_len = min(len(prev), len(cur))
-            mid = [
-                ((prev[i][0] + cur[i][0]) / 2.0, (prev[i][1] + cur[i][1]) / 2.0)
-                for i in range(min_len)
-            ]
-            out.append(mid)
-        else:
-            # Normal spacing, keep current ring
-            out.append(cur)
-    
-    return out
+    return list(rings)
 
 # =============================================================================
 # TRUE SPIRAL STITCHING
 # =============================================================================
 
 def true_spiral_from_rings(
-    rings: List[List[Tuple[float, float]]]
-) -> List[Tuple[float, float]]:
-    """Build continuous spiral toolpath by stitching rings with smooth connectors."""
+    rings: List[List[Tuple[float, float]]],
+    clear: Optional[LinkClearance] = None,
+) -> List[Optional[Tuple[float, float]]]:
+    """Stitch rings into one toolpath.
+
+    POCKET-R2b: with ``clear``, each ring-to-ring link is cut only if proven
+    clear of the walls and islands; otherwise a BREAK (retract, rapid, plunge).
+    """
     if not rings:
         return []
     
     path: List[Tuple[float, float]] = []
     
-    # Start with outermost ring
-    path.extend(rings[0])
+    # Start with outermost ring, cut all the way round (POCKET-R3)
+    path.extend(closed_from(rings[0], 0))
     tail = path[-1]
     
     # Stitch each subsequent ring
@@ -296,14 +277,13 @@ def true_spiral_from_rings(
         
         # Find closest connection point
         i0, j0 = _closest_pair([tail], ring)
-        
-        # Connect with short segment (could add micro-arc for smoothness)
-        connect = [ring[j0]]
-        
-        # Reorder ring to start from connection point
-        ordered = ring[j0:] + ring[:j0]
-        
-        path.extend(connect + ordered)
+
+        # Cut the link only if it is proven clear; otherwise retract.
+        if clear is not None:
+            clear.link(path, ring[j0])
+
+        # Ring from the connection point, all the way round (POCKET-R3)
+        path.extend(closed_from(ring, j0))
         tail = path[-1]
     
     return path
@@ -320,6 +300,9 @@ def analyze_overloads(
     slowdown_feed_pct: float
 ) -> List[Dict[str, Any]]:
     """Generate HUD overlay annotations for tight zones and feed slowdowns."""
+    if has_breaks(path):  # POCKET-R2b: no corner across a retract
+        return [o for run in split_runs(path)
+                for o in analyze_overloads(run, tool_d, corner_radius_min, feed_xy, slowdown_feed_pct)]
     # Validate feed rate
     if not (MIN_FEED_RATE_MM_MIN <= feed_xy <= MAX_FEED_RATE_MM_MIN):
         raise ValueError(
@@ -419,9 +402,10 @@ def plan_adaptive_l2(
 
     # Apply adaptive local stepover (densify near tight zones)
     rings2 = adaptive_local_stepover(rings, target_stepover, tool_d)
-    
-    # Build continuous spiral (true stitching)
-    spiral = true_spiral_from_rings(rings2)
+
+    # Build the spiral; unsafe links become retracts (POCKET-R2b)
+    clear = LinkClearance(loops[0], loops[1:], tool_d / 2.0 + margin)
+    spiral = true_spiral_from_rings(rings2, clear)
 
     # Curvature-based adaptive respacing (MERGED FEATURE)
     # Densify toolpath near tight curves for uniform engagement

@@ -3,6 +3,8 @@ import math
 from typing import List, Tuple, Dict, Any, Optional, Literal
 import pyclipper
 
+from .pocket_links import LinkClearance, closed_from, split_runs
+
 from app.core.safety import safety_critical
 
 # =============================================================================
@@ -22,6 +24,28 @@ MAX_STEPOVER: float = 0.7            # 70% maximum stepover (conservative finish
 
 # Geometry validation
 MIN_POLYGON_AREA_MM2: float = 0.5    # Degenerate polygon threshold (filter tiny rings)
+
+# Arc tolerance used for ring outlines (POCKET-R2c). Clipper approximates a
+# round join by chords whose vertices lie on the true arc, so every chord sits
+# inside it, closer to the wall. Ring outlines use this fine tolerance and add
+# the worst-case chord deviation to the offset distance (see _round_join_deviation).
+OFFSET_ARC_TOL_MM: float = 0.005
+
+
+def _round_join_deviation(delta_mm: float, arc_tol_mm: float) -> float:
+    """Worst-case distance a Clipper 6.4 round-join chord falls inside its arc.
+
+    ``ClipperOffset`` steps the arc by ``phi0 = 2*acos(1 - tol/delta)`` but uses
+    ``max(round(a/phi0), 1)`` steps, so the last chord can span up to 1.5*phi0
+    (a whole 90 degree corner when the tolerance is coarse). Its sagitta is
+    ``delta*(1 - cos(0.75*phi0))``. One integer unit covers coordinate rounding.
+    """
+    if delta_mm <= 0:
+        return 0.0
+    tol = min(arc_tol_mm, delta_mm * 0.25)  # Clipper clamps the same way
+    phi0 = 2.0 * math.acos(1.0 - tol / delta_mm)
+    chord = min(1.5 * phi0, math.pi)
+    return delta_mm * (1.0 - math.cos(chord / 2.0)) + 1.0 / SCALE
 
 # =============================================================================
 # COORDINATE SPACE CONVERSION
@@ -136,7 +160,14 @@ def build_offset_stacks_robust(
     arc_tolerance_mm: float = 0.2,
     miter_limit: float = 2.0,
 ) -> List[List[Tuple[float, float]]]:
-    """Generate inward offset rings from outer boundary while avoiding islands."""
+    """Generate inward offset rings from outer boundary while avoiding islands.
+
+    Every ring keeps at least ``tool_d/2 + margin`` from the boundary and from
+    every island (POCKET-R2c). Round joins use ``min(arc_tolerance_mm,
+    OFFSET_ARC_TOL_MM)``, and the offset distance includes the worst-case chord
+    deviation, so no chord comes closer than that. A coarser ``arc_tolerance_mm``
+    no longer coarsens ring outlines.
+    """
     # Validate inputs (fail-safe)
     if tool_d <= 0:
         raise ValueError(f"Tool diameter must be positive, got: {tool_d}")
@@ -154,10 +185,12 @@ def build_offset_stacks_robust(
 
     # Calculate step distances
     step = max(0.05, min(0.95, stepover)) * tool_d  # Clamp stepover to sane range
-    first_inset = tool_d / 2.0 + margin
+    clearance = tool_d / 2.0 + margin
+    arc_tol = min(arc_tolerance_mm, OFFSET_ARC_TOL_MM)
+    first_inset = clearance + _round_join_deviation(clearance, arc_tol)
 
     # Initialize pyclipper offset engine
-    co = pyclipper.PyclipperOffset(miter_limit, arc_tolerance_mm * SCALE)
+    co = pyclipper.PyclipperOffset(miter_limit, arc_tol * SCALE)
     subj = _scale_up([outer])
     holes = _scale_up(islands)
 
@@ -185,10 +218,12 @@ def build_offset_stacks_robust(
         UserWarning,
         stacklevel=2,
     )
+    hole_expand = []
     if holes:
-        co_hole = pyclipper.PyclipperOffset(miter_limit, arc_tolerance_mm * SCALE)
+        # Islands keep the same clearance as the boundary: tool radius + margin.
+        co_hole = pyclipper.PyclipperOffset(miter_limit, arc_tol * SCALE)
         co_hole.AddPaths(holes, join_type, end_type)
-        hole_expand = co_hole.Execute((tool_d / 2.0) * SCALE)
+        hole_expand = co_hole.Execute(first_inset * SCALE)
         inset = _difference(inset, hole_expand)
 
     rings = []
@@ -211,10 +246,7 @@ def build_offset_stacks_robust(
             break
         
         # Subtract island clearance zones (same expansion every step)
-        if holes:
-            co_hole = pyclipper.PyclipperOffset(miter_limit, arc_tolerance_mm * SCALE)
-            co_hole.AddPaths(holes, join_type, end_type)
-            hole_expand = co_hole.Execute((tool_d / 2.0) * SCALE)
+        if hole_expand:
             nxt = _difference(nxt, hole_expand)
         
         current = nxt
@@ -225,8 +257,16 @@ def build_offset_stacks_robust(
 # TOOLPATH LINKING STRATEGIES
 # =============================================================================
 
-def spiralize_linked(rings: List[List[Tuple[float, float]]]) -> List[Tuple[float, float]]:
-    """Connect multiple offset rings into a single continuous toolpath."""
+def spiralize_linked(
+    rings: List[List[Tuple[float, float]]],
+    clear: Optional["LinkClearance"] = None,
+) -> List[Optional[Tuple[float, float]]]:
+    """Connect offset rings into one toolpath.
+
+    POCKET-R2b: with ``clear``, a link is cut only if proven clear of the walls
+    and islands; otherwise a BREAK (retract, rapid, plunge) is inserted.
+    POCKET-R3: each ring is cut all the way round and ends where it started.
+    """
     if not rings:
         return []
     
@@ -249,8 +289,10 @@ def spiralize_linked(rings: List[List[Tuple[float, float]]]) -> List[Tuple[float
                 key=lambda i: hypot(ring[i][0] - prev[0], ring[i][1] - prev[1])
             )
         
-        # Reorder ring to start at closest point
-        ordered = ring[start_idx:] + ring[:start_idx]
+        # Reorder ring to start at closest point, and close it (POCKET-R3)
+        ordered = closed_from(ring, start_idx)
+        if clear is not None:
+            clear.link(path, ordered[0])
         path.extend(ordered)
         prev = ordered[-1]
     
@@ -279,21 +321,22 @@ def to_toolpath(
         raise ValueError(f"Safe Z must be positive, got: {safe_z}")
     
     moves = []
-    
-    if path_pts:
-        sx, sy = path_pts[0]
-        
+
+    # POCKET-R2b: a BREAK (None) between points is a retract, rapid, plunge.
+    for run in split_runs(path_pts or []):
+        sx, sy = run[0]
+
         # Retract to safe height
         moves.append({"code": "G0", "z": safe_z})
-        
+
         # Rapid to start XY
         moves.append({"code": "G0", "x": sx, "y": sy})
-        
+
         # Plunge to cutting depth
         moves.append({"code": "G1", "z": z_rough, "f": feed_xy})
-        
+
         # Cutting moves
-        for x, y in path_pts[1:]:
+        for x, y in run[1:]:
             moves.append({"code": "G1", "x": x, "y": y, "f": feed_xy})
     
     # Final retract
@@ -358,11 +401,18 @@ def plan_adaptive_l1(
     if not rings:
         raise ValueError("No valid offset rings generated (pocket too small or tool too large)")
     
+    clear = LinkClearance(outer, islands, tool_d / 2.0 + margin)
+
     # Apply strategy: Spiral (continuous) or Lanes (discrete)
     if strategy.lower().startswith("spiral"):
-        path = spiralize_linked(rings)
+        path = spiralize_linked(rings, clear)
     else:
-        # "lanes": Flatten rings (discrete passes with implicit retracts)
-        path = [pt for ring in rings for pt in ring]
+        # "lanes": discrete passes, each ring from its own start; a link is cut
+        # only if proven clear, otherwise retract (POCKET-R2b; this used to
+        # flatten every ring into one continuous cut).
+        path = []
+        for ring in rings:
+            clear.link(path, ring[0])
+            path.extend(closed_from(ring, 0))
     
     return path

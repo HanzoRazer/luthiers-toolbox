@@ -1,0 +1,80 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POCKET_R2C_RING_OUTLINES",
+  "title": "fix(cam): offset rings keep tool radius + margin from every wall (POCKET-R2c)",
+  "intent": "Stack step 2c (owner order 2026-12-07). build_offset_stacks_robust, used by both pocket planners, expanded islands by tool radius only (no margin) and passed smoothing (0.05-1.0 mm) as Clipper's arc tolerance. Round-join chords lie inside the true offset arc, and Clipper can draw one chord across a whole 90 degree corner, so rings came up to 1.26 mm closer to the wall than tool radius + margin. Rings now keep at least tool radius + margin from the boundary and every island. Six pocket G-code routes stay blocked.",
+  "change_type": "bugfix",
+  "behavior_change": "Island pocket: 3.09 -> 0 mm2 cut outside; U-shape: 0.55 -> 0 mm2 (L1 and L2). Rings sit at most ~0.011 mm further from the wall than before at straight edges. smoothing no longer coarsens ring outlines (arc tolerance capped at 0.005 mm).",
+  "risk_level": "medium",
+  "risk_notes": "Ring outlines carry more vertices at round joins (0.005 mm arc tolerance). The smoothing parameter is still accepted but no longer coarsens offsets; whether to reject or remove it is a question for the input-validation step (R7).",
+  "base_sha": "6baf3de2440931e1ca9002340e17d7d512fc2906",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r2c-ring-outlines.json",
+      "services/api/app/cam/adaptive_core_l1.py",
+      "services/api/tests/test_pocket_r1_adaptive_respace.py",
+      "services/api/tests/test_pocket_r2c_ring_outlines.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r2c-ring-outlines.json",
+      "services/api/app/cam/adaptive_core_l1.py",
+      "services/api/tests/test_pocket_r1_adaptive_respace.py",
+      "services/api/tests/test_pocket_r2c_ring_outlines.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "adaptive_core_l1: OFFSET_ARC_TOL_MM = 0.005; _round_join_deviation(delta, tol) gives the worst-case Clipper 6.4 round-join chord sagitta (last chord up to 1.5 steps); build_offset_stacks_robust insets the boundary and expands islands by tool radius + margin + that deviation, computes the island expansion once. tests/test_pocket_r2c_ring_outlines.py new; R1 xfail reasons for rectangle, island and U now point at R3 (closing edges).",
+    "why_not_redundant": "Prior-work check (2026-12-07) found no unmerged work on these planners; stacked on #517 (2b)."
+  },
+  "verification": {
+    "commands_run": [
+      "Without fix: tests/test_pocket_r2c_ring_outlines.py 84 failed (16 ring-to-wall distance, 4 L1 outside, 4 L2 outside, 60 bound tests by ImportError), 18 passed. With fix: 102 passed.",
+      "Measured after fix (6 mm tool, stepover 0.45, union swept area): rectangle 94.31% / 0 mm2; island 93.88% / 0 mm2, 4 retracts; U 92.16% / 0 mm2, 4 retracts; L1 identical."
+    ]
+  },
+  "limitations": [
+    "Coverage below 95% until R3 (closing edges).",
+    "_fillet still cuts 4.35 mm2 outside at margin 0 (R4).",
+    "Other Clipper round-join offsetters (profiling, binding, polygon utility, V-carve) not examined here: PROPOSED, separate."
+  ],
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r2c-ring-outlines.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/app/cam/adaptive_core_l1.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Island pocket: 3.09 -> 0 mm2 cut outside; U-shape: 0.55 -> 0 mm2 (L1 and L2). Rings sit at most ~0.011 mm further from the wall than before at straight edges. smoothing no longer coarsens ring outline"
+    },
+    {
+      "path": "services/api/tests/test_pocket_r1_adaptive_respace.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r2c_ring_outlines.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-POCKET_R2C_RING_OUTLINES",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 1,
+      "low": 3
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Planner-internal change; no route, authority or schema change."
+  }
+}
