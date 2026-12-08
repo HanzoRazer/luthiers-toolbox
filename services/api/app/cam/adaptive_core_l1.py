@@ -29,7 +29,9 @@ MIN_POLYGON_AREA_MM2: float = 0.5    # Degenerate polygon threshold (filter tiny
 # round join by chords whose vertices lie on the true arc, so every chord sits
 # inside it, closer to the wall. Ring outlines use this fine tolerance and add
 # the worst-case chord deviation to the offset distance (see _round_join_deviation).
-OFFSET_ARC_TOL_MM: float = 0.005
+# POCKET-R3b: 0.001 mm keeps that allowance near 0.002 mm, so the outermost ring
+# clears 99.9% of the reachable area (0.005 mm left the U-shape at 99.893%).
+OFFSET_ARC_TOL_MM: float = 0.001
 
 
 def _round_join_deviation(delta_mm: float, arc_tol_mm: float) -> float:
