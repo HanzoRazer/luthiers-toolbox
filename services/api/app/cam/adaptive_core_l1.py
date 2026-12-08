@@ -25,6 +25,28 @@ MAX_STEPOVER: float = 0.7            # 70% maximum stepover (conservative finish
 # Geometry validation
 MIN_POLYGON_AREA_MM2: float = 0.5    # Degenerate polygon threshold (filter tiny rings)
 
+# Arc tolerance used for ring outlines (POCKET-R2c). Clipper approximates a
+# round join by chords whose vertices lie on the true arc, so every chord sits
+# inside it, closer to the wall. Ring outlines use this fine tolerance and add
+# the worst-case chord deviation to the offset distance (see _round_join_deviation).
+OFFSET_ARC_TOL_MM: float = 0.005
+
+
+def _round_join_deviation(delta_mm: float, arc_tol_mm: float) -> float:
+    """Worst-case distance a Clipper 6.4 round-join chord falls inside its arc.
+
+    ``ClipperOffset`` steps the arc by ``phi0 = 2*acos(1 - tol/delta)`` but uses
+    ``max(round(a/phi0), 1)`` steps, so the last chord can span up to 1.5*phi0
+    (a whole 90 degree corner when the tolerance is coarse). Its sagitta is
+    ``delta*(1 - cos(0.75*phi0))``. One integer unit covers coordinate rounding.
+    """
+    if delta_mm <= 0:
+        return 0.0
+    tol = min(arc_tol_mm, delta_mm * 0.25)  # Clipper clamps the same way
+    phi0 = 2.0 * math.acos(1.0 - tol / delta_mm)
+    chord = min(1.5 * phi0, math.pi)
+    return delta_mm * (1.0 - math.cos(chord / 2.0)) + 1.0 / SCALE
+
 # =============================================================================
 # COORDINATE SPACE CONVERSION
 # =============================================================================
@@ -138,7 +160,14 @@ def build_offset_stacks_robust(
     arc_tolerance_mm: float = 0.2,
     miter_limit: float = 2.0,
 ) -> List[List[Tuple[float, float]]]:
-    """Generate inward offset rings from outer boundary while avoiding islands."""
+    """Generate inward offset rings from outer boundary while avoiding islands.
+
+    Every ring keeps at least ``tool_d/2 + margin`` from the boundary and from
+    every island (POCKET-R2c). Round joins use ``min(arc_tolerance_mm,
+    OFFSET_ARC_TOL_MM)``, and the offset distance includes the worst-case chord
+    deviation, so no chord comes closer than that. A coarser ``arc_tolerance_mm``
+    no longer coarsens ring outlines.
+    """
     # Validate inputs (fail-safe)
     if tool_d <= 0:
         raise ValueError(f"Tool diameter must be positive, got: {tool_d}")
@@ -156,10 +185,12 @@ def build_offset_stacks_robust(
 
     # Calculate step distances
     step = max(0.05, min(0.95, stepover)) * tool_d  # Clamp stepover to sane range
-    first_inset = tool_d / 2.0 + margin
+    clearance = tool_d / 2.0 + margin
+    arc_tol = min(arc_tolerance_mm, OFFSET_ARC_TOL_MM)
+    first_inset = clearance + _round_join_deviation(clearance, arc_tol)
 
     # Initialize pyclipper offset engine
-    co = pyclipper.PyclipperOffset(miter_limit, arc_tolerance_mm * SCALE)
+    co = pyclipper.PyclipperOffset(miter_limit, arc_tol * SCALE)
     subj = _scale_up([outer])
     holes = _scale_up(islands)
 
@@ -187,10 +218,12 @@ def build_offset_stacks_robust(
         UserWarning,
         stacklevel=2,
     )
+    hole_expand = []
     if holes:
-        co_hole = pyclipper.PyclipperOffset(miter_limit, arc_tolerance_mm * SCALE)
+        # Islands keep the same clearance as the boundary: tool radius + margin.
+        co_hole = pyclipper.PyclipperOffset(miter_limit, arc_tol * SCALE)
         co_hole.AddPaths(holes, join_type, end_type)
-        hole_expand = co_hole.Execute((tool_d / 2.0) * SCALE)
+        hole_expand = co_hole.Execute(first_inset * SCALE)
         inset = _difference(inset, hole_expand)
 
     rings = []
@@ -213,10 +246,7 @@ def build_offset_stacks_robust(
             break
         
         # Subtract island clearance zones (same expansion every step)
-        if holes:
-            co_hole = pyclipper.PyclipperOffset(miter_limit, arc_tolerance_mm * SCALE)
-            co_hole.AddPaths(holes, join_type, end_type)
-            hole_expand = co_hole.Execute((tool_d / 2.0) * SCALE)
+        if hole_expand:
             nxt = _difference(nxt, hole_expand)
         
         current = nxt
