@@ -332,7 +332,10 @@ def test_polygon_and_geometry_drafts_stay_outside_the_governed_lane():
     draft = _row("POST", "/api/cam/polygon_offset.nc")
     assert governed["authority_key"] == "cam_polygon_offset_nc"
     assert governed["containment"] == "FAIL_CLOSED"
-    assert draft["containment"] == "LIVE_UNGOVERNED"
+    # POCKET-R5a: the draft is refused by the pocket readiness gate, not governed.
+    assert draft["containment"] == "FAIL_CLOSED"
+    assert draft["authority_layer"] == "readiness"
+    assert draft["authority_key"] == "polygon_offset_nc"
     assert draft["implementation_symbol"] == governed["implementation_symbol"]
     export = _row("POST", "/api/geometry/export_gcode_governed")
     export_draft = _row("POST", "/api/geometry/export_gcode")

@@ -454,7 +454,7 @@ GENERATOR_READINESS: Mapping[str, GeneratorReadinessRecord] = {
         ),
     ),
 }
-# POCKET-GCODE-CONTAINMENT-001: six pocket-clearing routes, all BLOCKED (own module: file-size limit).
+# POCKET-GCODE-CONTAINMENT-001 + POCKET-R5a: eight pocket-clearing routes, all BLOCKED (own module: file-size limit).
 from .generator_readiness_pocket import build_pocket_records  # noqa: E402
 GENERATOR_READINESS = {**GENERATOR_READINESS, **build_pocket_records(GeneratorReadinessRecord, GeneratorReadiness)}
 

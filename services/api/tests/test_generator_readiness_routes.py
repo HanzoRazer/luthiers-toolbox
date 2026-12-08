@@ -255,6 +255,9 @@ def test_current_guitar_manufacturing_routes_have_readiness_records():
         "vision_photo_to_gcode",
         "pocketing_intent_gcode",
         "inlay_pocket_gcode",
+        # POCKET-R5a: /api/cam/polygon_offset.nc, /api/cam/polygon_offset_n17.nc
+        "polygon_offset_nc",
+        "polygon_offset_n17_nc",
     }
     assert set(GENERATOR_READINESS) == guitar_surface_records | off_surface_records
     assert guitar_surface_records.isdisjoint(off_surface_records)

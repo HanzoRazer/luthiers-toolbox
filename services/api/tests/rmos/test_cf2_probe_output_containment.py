@@ -353,7 +353,8 @@ def test_inventory_moves_only_the_ten_probe_rows():
             assert row["authority_key"] == tool_id
             assert row["authority_layer"] == "manufacturing_output"
     assert all(row["containment"] != "PERMITTED_BY_AUTHORITY" for row in rows.values())
-    assert rows[("POST", "/api/cam/polygon_offset.nc")]["containment"] == "LIVE_UNGOVERNED"
+    # POCKET-R5a: polygon_offset.nc is now refused by the pocket readiness gate.
+    assert rows[("POST", "/api/cam/polygon_offset.nc")]["containment"] == "FAIL_CLOSED"
     assert rows[("POST", "/api/geometry/export_gcode")]["containment"] == "LIVE_UNGOVERNED"
     ungoverned = [row for row in rows.values() if row["containment"] == "LIVE_UNGOVERNED"]
     # CF2-ROSETTE-OUTPUT-CONTAINMENT-001 (Phase A) moved /export-cnc 15 -> 14;
@@ -361,4 +362,6 @@ def test_inventory_moves_only_the_ten_probe_rows():
     # HEADSTOCK-TRANSITION-GCODE-SAFETY-001 moved /api/headstock/transition/gcode 13 -> 12.
     # POCKET-GCODE-CONTAINMENT-001 moved dxf-to-grbl, photo-to-gcode and inlay
     # export-gcode 12 -> 9 (the other three pocket routes were UNEXAMINED, not LIVE).
-    assert len(ungoverned) == 9
+    # POCKET-R5a moved /api/cam/polygon_offset.nc 9 -> 8 (polygon_offset_n17.nc
+    # was UNEXAMINED, not LIVE).
+    assert len(ungoverned) == 8

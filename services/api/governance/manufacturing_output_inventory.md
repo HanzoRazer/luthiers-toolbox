@@ -11,18 +11,18 @@ Pinned base SHA: `cf3f1c131fbee4586d82780b865eb1d09af8a350`
 - Delegates: 3
 - Non-emitting: 0
 - Unexamined: 189
-- Fail-closed: 41
+- Fail-closed: 42
 - Permitted by authority: 0
-- Live-ungoverned: 9
+- Live-ungoverned: 8
 - Unknown containment: 189
 - Not applicable: 0
 
 ## Authority layers
 
 - `manufacturing_output`: 23
-- `none`: 9
-- `readiness`: 21
-- `unknown`: 186
+- `none`: 8
+- `readiness`: 23
+- `unknown`: 185
 
 ## Live-ungoverned families
 
@@ -31,7 +31,6 @@ Pinned base SHA: `cf3f1c131fbee4586d82780b865eb1d09af8a350`
 - `app.routers.geometry.bundle_router.export_bundle`: 1
 - `app.routers.geometry.bundle_router.export_bundle_multi`: 1
 - `app.routers.geometry.export_router.export_gcode`: 1
-- `app.routers.polygon_offset_router.generate_polygon_offset_nc_program`: 1
 - `app.routers.radius_dish_router.generate_radius_dish_gcode`: 1
 - `app.services.saw_lab_toolpaths_from_decision_service.generate_toolpaths_from_decision`: 1
 - `generate_toolpaths_from_decision`: 1

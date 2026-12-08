@@ -1,0 +1,30 @@
+{
+  "_doc": "Pocket G-code open items (HANDOFF_POCKET_GCODE_STEPS_5-13 rev2, sections 10-11). Finding something and leaving it alone means adding a row here in that same PR. Closing a row needs a merged PR and a test that exists; an operator item needs Ross's name and date; won't-fix needs Ross's reason and date. The gate test (tests/test_pocket_open_items.py) lands with the G-code judge PR.",
+  "items": [
+    {"id": 1, "item": "Fence tracks line numbers (imports, symbols, patterns)", "status": "CONFIRMED", "due_by": "step 6a", "closes_in": "5b", "added_in": "handoff rev2", "closed": null},
+    {"id": 2, "item": "Dead trochoid call; #517 layout workarounds", "status": "CONFIRMED", "due_by": "step 6a", "closes_in": "5c", "added_in": "handoff rev2", "closed": null},
+    {"id": 3, "item": "polygon_offset.nc and N17 cut outside: repair or retire (blocked by POCKET-R5a)", "status": "CONFIRMED", "due_by": "sprint close", "closes_in": "new PR; Ross picks", "added_in": "handoff rev2", "closed": null},
+    {"id": 4, "item": "Two live drilling faults: G83 sent to GRBL; no spindle start", "status": "CONFIRMED", "due_by": "reopen", "closes_in": "11a, 11b", "added_in": "handoff rev2", "closed": null},
+    {"id": 5, "item": "poly_arc_smooth._fillet geometry", "status": "PROPOSED", "due_by": "sprint close", "closes_in": "reproduce first", "added_in": "handoff rev2", "closed": null},
+    {"id": 6, "item": "Other Clipper offsetters: chords cut inside the arc", "status": "PROPOSED", "due_by": "sprint close", "closes_in": "reproduce first", "added_in": "handoff rev2", "closed": null},
+    {"id": 7, "item": "Step 4's guard on coarse rings: too cautious, or allowed a bad corner?", "status": "CLOSED", "due_by": "reopen", "closes_in": "reviewer", "added_in": "handoff rev2",
+     "closed": {"by": "Ross Echols", "date": "2026-12-08", "how": "independent check: 144 runs, at least 99.91% of reachable, 0 mm2 outside"}},
+    {"id": 8, "item": "50x50 pocket at 0.9 stepover sits at the 99.9% limit", "status": "CLOSED", "due_by": "reopen", "closes_in": "13; meet it or cap stepover", "added_in": "handoff rev2",
+     "closed": {"by": "Ross Echols", "date": "2026-12-08", "how": "independent check: 144 runs, at least 99.91% of reachable, 0 mm2 outside"}},
+    {"id": 9, "item": "adaptive_kernel ignores use_trochoids", "status": "CONFIRMED", "due_by": "step 8a", "closes_in": "7d", "added_in": "handoff rev2", "closed": null},
+    {"id": 10, "item": "/plan_from_dxf and Blueprint readers share the DXF faults", "status": "CONFIRMED by reading", "due_by": "reopen", "closes_in": "8c or follow-up", "added_in": "handoff rev2", "closed": null},
+    {"id": 11, "item": "About 60 other \"[object Object]\" message sites", "status": "CONFIRMED by reading", "due_by": "sprint close", "closes_in": "PR-16", "added_in": "handoff rev2", "closed": null},
+    {"id": 12, "item": "Old planner adaptive_core.py, no callers, same faults", "status": "CONFIRMED", "due_by": "sprint close", "closes_in": "PR-16", "added_in": "handoff rev2", "closed": null},
+    {"id": 13, "item": "route_registered fixture error on main", "status": "CONFIRMED by terminal", "due_by": "sprint close", "closes_in": "PR-13", "added_in": "handoff rev2", "closed": null},
+    {"id": 14, "item": "Unshipped Drilling Lab and Adaptive Pocket Lab are broken", "status": "CONFIRMED by reading", "due_by": "sprint close", "closes_in": "PR-16 archives", "added_in": "handoff rev2", "closed": null},
+    {"id": 15, "item": "Other live G-code routes not yet checked from their output", "status": "PROPOSED", "due_by": "reopen", "closes_in": "reviewer, read-only", "added_in": "handoff rev2", "closed": null},
+    {"id": 16, "item": "Inv-037 bundles exist only on C:", "status": "CONFIRMED", "due_by": "now", "closes_in": "Ross: copy off C:", "added_in": "handoff rev2", "closed": null},
+    {"id": 17, "item": "Live site may predate the route blocks", "status": "PROPOSED", "due_by": "now", "closes_in": "Ross: redeploy, then check for 409", "added_in": "handoff rev2", "closed": null},
+    {"id": 18, "item": "Unclean worktree C:/tmp/ltb-pocket-r2", "status": "CONFIRMED", "due_by": "sprint close", "closes_in": "Ross approves removal", "added_in": "handoff rev2", "closed": null},
+    {"id": 19, "item": "Duplicate-system check is not blocking", "status": "CONFIRMED", "due_by": "sprint close", "closes_in": "small PR after PR-03", "added_in": "handoff rev2", "closed": null},
+    {"id": 20, "item": "OM acoustic outline is a 10-point clipped rectangle", "status": "CONFIRMED", "due_by": "sprint close", "closes_in": "Ross: real outline data", "added_in": "handoff rev2", "closed": null},
+    {"id": 21, "item": "/api/cam/polygon_offset_governed.nc builds its program with the same generate_polygon_offset_nc_program as PO-01. Today it fails closed (409, FEASIBILITY_ENGINE_UNAVAILABLE); if its authority ever resolves it emits the program that cuts outside. Not gated by POCKET-R5a (not named in the order)", "status": "CONFIRMED (409 run + reading)", "due_by": "sprint close", "closes_in": "with item 3", "added_in": "POCKET-R5a", "closed": null},
+    {"id": 22, "item": "Polygon Offset screens after the R5a block: PolygonOffsetLab.vue shows 'API error: 409 Conflict', not the server's reason; n17_n18.ts generatePolygonOffsetGcode (AdaptivePoly in ArtStudioCAM) throws new Error(detail) with an object detail, so '[object Object]'. No program or file either way", "status": "CONFIRMED by reading", "due_by": "sprint close", "closes_in": "12a class / item 11", "added_in": "POCKET-R5a", "closed": null},
+    {"id": 23, "item": "manufacturing_output_inventory row for /api/cam/polygon_offset_n17.nc stays classification UNEXAMINED / containment UNKNOWN although the handler is a confirmed emitter (mechanical classifier does not follow emit_xy_with_arcs / emit_xy_polyline_nc)", "status": "CONFIRMED", "due_by": "sprint close", "closes_in": "inventory classifier follow-up", "added_in": "POCKET-R5a", "closed": null}
+  ]
+}

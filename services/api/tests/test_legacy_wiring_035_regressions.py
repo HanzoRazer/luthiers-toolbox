@@ -43,6 +43,7 @@ def _first_pass_step(gcode):
 # plausible-looking G-code. Machining path.
 # ---------------------------------------------------------------------------
 
+@pytest.mark.xfail(strict=True, reason="POCKET-R5a: route refused with 409 (cuts outside the pocket) until it is repaired or retired (open item 3); remove this marker then (strict: an unexpected pass fails)")
 def test_s3_polygon_offset_nc_applies_stepover_as_fraction_of_tool_dia(client):
     """The headline guard: stepover 0.4 with a 6 mm tool must step 2.4 mm."""
     response = client.post(
@@ -60,6 +61,7 @@ def test_s3_polygon_offset_nc_applies_stepover_as_fraction_of_tool_dia(client):
     )
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-R5a: route refused with 409 (cuts outside the pocket) until it is repaired or retired (open item 3); remove this marker then (strict: an unexpected pass fails)")
 def test_s3_polygon_offset_nc_is_served_by_the_governed_draft_lane(client):
     """Ownership, stated directly. Only the governed router sets this header."""
     response = client.post(
@@ -71,6 +73,7 @@ def test_s3_polygon_offset_nc_is_served_by_the_governed_draft_lane(client):
     assert "N17 Polygon Offset" not in response.text
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-R5a: route refused with 409 (cuts outside the pocket) until it is repaired or retired (open item 3); remove this marker then (strict: an unexpected pass fails)")
 def test_s3_preview_and_nc_agree_on_the_step(client):
     """The user-visible defect: OffsetLab previewed one path, downloaded another.
 
@@ -84,6 +87,7 @@ def test_s3_preview_and_nc_agree_on_the_step(client):
     assert preview.json()["step"] == pytest.approx(_first_pass_step(nc.text), abs=0.01)
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-R5a: route refused with 409 (cuts outside the pocket) until it is repaired or retired (open item 3); remove this marker then (strict: an unexpected pass fails)")
 def test_s3_n17_utility_engine_is_still_reachable(client):
     """The N17 implementation was renamed, not deleted."""
     response = client.post(

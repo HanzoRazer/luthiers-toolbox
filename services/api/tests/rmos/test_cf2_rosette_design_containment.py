@@ -483,7 +483,9 @@ def test_rds33_37_inventory_design_moves_only():
     # HEADSTOCK-TRANSITION-GCODE-SAFETY-001 moved /api/headstock/transition/gcode 13 -> 12.
     # POCKET-GCODE-CONTAINMENT-001 moved dxf-to-grbl, photo-to-gcode and inlay
     # export-gcode 12 -> 9 (the other three pocket routes were UNEXAMINED, not LIVE).
-    assert len(ung) == 9
+    # POCKET-R5a moved /api/cam/polygon_offset.nc 9 -> 8 (polygon_offset_n17.nc
+    # was UNEXAMINED, not LIVE).
+    assert len(ung) == 8
     assert all(r["containment"] != "PERMITTED_BY_AUTHORITY" for r in doc["rows"])
 
 
