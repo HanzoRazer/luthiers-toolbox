@@ -122,6 +122,8 @@ def _estimate_time(
         return 0.0
     xy = 0.0
     for i in range(1, len(path_pts)):
+        if path_pts[i] is None or path_pts[i - 1] is None:  # retract (POCKET-R2b)
+            continue
         xy += math.hypot(path_pts[i][0] - path_pts[i - 1][0], path_pts[i][1] - path_pts[i - 1][1])
     passes = max(1, math.ceil(pocket_depth / stepdown)) if stepdown > 0 else 1
     cut_time = (xy / feed_xy) * 60 * passes if feed_xy > 0 else 0.0

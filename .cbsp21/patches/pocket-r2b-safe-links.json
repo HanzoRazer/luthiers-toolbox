@@ -1,0 +1,123 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POCKET_R2B_SAFE_LINKS",
+  "title": "fix(cam): ring links cut only when proven clear, else retract (POCKET-R2b)",
+  "intent": "Stack step 2b (owner order 2026-12-07). Both pocket planners joined each offset ring to the next with a straight cut at depth, through islands and across a U's notch: L.2 true_spiral_from_rings (/adaptive routes), L.1 spiralize_linked and L.1 Lanes (pocketing intent, inlay, blueprint, kernel). A link is now cut only if its exact distance to every boundary and island edge is at least tool radius + margin - 0.05 mm; otherwise the path carries a BREAK and to_toolpath emits retract, rapid at safe Z, plunge. The six pocket G-code routes stay blocked.",
+  "change_type": "bugfix",
+  "behavior_change": "Island 100x60 with (40,20)-(60,40), 6 mm tool: 6 retracts; outside 398.25 -> 3.09 mm2 (the offset rings' own, R2c). U-shape: 4 retracts; 670.09 -> 0.55 mm2. L.1 Lanes no longer cuts straight between rings. Rectangle unchanged (all links clear).",
+  "risk_level": "medium",
+  "risk_notes": "New BREAK (None) entries in planner paths; every consumer updated: to_toolpath, adaptive_respace, inject_min_fillet, analyze_overloads, plan_router tessellation and slowdown alignment, intent_router time estimate. Legacy app/cam/adaptive_core.py has its own planner with the same fault but no live caller.",
+  "base_sha": "766c43ba90437bcbe759afd9929da0d5eb94fe6b",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r2b-safe-links.json",
+      "services/api/app/cam/adaptive_core_l1.py",
+      "services/api/app/cam/adaptive_core_l2.py",
+      "services/api/app/cam/adaptive_spiralizer_utils.py",
+      "services/api/app/cam/pocket_links.py",
+      "services/api/app/cam/routers/pocketing/intent_router.py",
+      "services/api/app/routers/adaptive/plan_router.py",
+      "services/api/tests/test_pocket_r1_adaptive_respace.py",
+      "services/api/tests/test_pocket_r2b_links.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r2b-safe-links.json",
+      "services/api/app/cam/adaptive_core_l1.py",
+      "services/api/app/cam/adaptive_core_l2.py",
+      "services/api/app/cam/adaptive_spiralizer_utils.py",
+      "services/api/app/cam/pocket_links.py",
+      "services/api/app/cam/routers/pocketing/intent_router.py",
+      "services/api/app/routers/adaptive/plan_router.py",
+      "services/api/tests/test_pocket_r1_adaptive_respace.py",
+      "services/api/tests/test_pocket_r2b_links.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "New app/cam/pocket_links.py (BREAK, split_runs/join_runs, exact segment distances, LinkClearance). L1: spiralize_linked and Lanes link through LinkClearance; to_toolpath splits runs at BREAK (G0 safe Z, G0 XY, G1 plunge). L2: true_spiral_from_rings takes LinkClearance; inject_min_fillet and analyze_overloads work run by run. adaptive_respace respaces run by run. plan_router: _tessellate_arcs passes BREAK; slowdown factors computed per run by _per_run_factors at the end of the module, laid out so the three baselined RunArtifact lines keep their line numbers (fence baseline unchanged). intent_router._estimate_time skips BREAK. New tests/test_pocket_r2b_links.py.",
+    "why_not_redundant": "Prior-work check (R1, 2026-12-07) found no unmerged work on these planners; 2a (#516) is the base."
+  },
+  "verification": {
+    "commands_run": [
+      "Without fix: tests/test_pocket_r2b_links.py 9 failed (island and U across L1 Spiral, L1 Lanes, L2 Spiral, L2 Lanes; to_toolpath break), 18 passed. With fix: 27 passed.",
+      "Measured after fix (6 mm, stepover 0.45): rectangle 94.35% / 0 mm2; island 91.87% / 3.09 mm2 with 6 rapids; U 92.31% / 0.55 mm2 with 4 rapids; L1 identical.",
+      "Affected tests: 315 passed, 47 xfailed, 1 error (route_registered, same on main).",
+      "technical_debt.yml steps all OK after moving slowdown factors into a helper (complexity 16 -> 15); file_size_gate OK; router_count 1228; check_all precommit and ci OK; ruff F-findings on changed files: none new versus main.",
+      "Workflow replay: all planner checks pass except nightly trochoid (R5)."
+    ]
+  },
+  "limitations": [
+    "Offset rings still cut 3.09 / 0.55 mm2 (island margin, arc tolerance: R2c).",
+    "Ring closing edges not cut (R3).",
+    "Legacy app/cam/adaptive_core.py planner not changed: no live caller."
+  ],
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r2b-safe-links.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/app/cam/adaptive_core_l1.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Island 100x60 with (40,20)-(60,40), 6 mm tool: 6 retracts; outside 398.25 -> 3.09 mm2 (the offset rings' own, R2c). U-shape: 4 retracts; 670.09 -> 0.55 mm2. L.1 Lanes no longer cuts straight between r"
+    },
+    {
+      "path": "services/api/app/cam/adaptive_core_l2.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Island 100x60 with (40,20)-(60,40), 6 mm tool: 6 retracts; outside 398.25 -> 3.09 mm2 (the offset rings' own, R2c). U-shape: 4 retracts; 670.09 -> 0.55 mm2. L.1 Lanes no longer cuts straight between r"
+    },
+    {
+      "path": "services/api/app/cam/adaptive_spiralizer_utils.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Island 100x60 with (40,20)-(60,40), 6 mm tool: 6 retracts; outside 398.25 -> 3.09 mm2 (the offset rings' own, R2c). U-shape: 4 retracts; 670.09 -> 0.55 mm2. L.1 Lanes no longer cuts straight between r"
+    },
+    {
+      "path": "services/api/app/cam/pocket_links.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Island 100x60 with (40,20)-(60,40), 6 mm tool: 6 retracts; outside 398.25 -> 3.09 mm2 (the offset rings' own, R2c). U-shape: 4 retracts; 670.09 -> 0.55 mm2. L.1 Lanes no longer cuts straight between r"
+    },
+    {
+      "path": "services/api/app/cam/routers/pocketing/intent_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Island 100x60 with (40,20)-(60,40), 6 mm tool: 6 retracts; outside 398.25 -> 3.09 mm2 (the offset rings' own, R2c). U-shape: 4 retracts; 670.09 -> 0.55 mm2. L.1 Lanes no longer cuts straight between r"
+    },
+    {
+      "path": "services/api/app/routers/adaptive/plan_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Island 100x60 with (40,20)-(60,40), 6 mm tool: 6 retracts; outside 398.25 -> 3.09 mm2 (the offset rings' own, R2c). U-shape: 4 retracts; 670.09 -> 0.55 mm2. L.1 Lanes no longer cuts straight between r"
+    },
+    {
+      "path": "services/api/tests/test_pocket_r1_adaptive_respace.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r2b_links.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-POCKET_R2B_SAFE_LINKS",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 6,
+      "low": 3
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Planner-internal change; no route, authority or schema change."
+  }
+}

@@ -9,6 +9,7 @@ from .adaptive_core_l1 import (
 from .adaptive_spiralizer_utils import (
     adaptive_respace, compute_slowdown_factors, curvature
 )
+from .pocket_links import LinkClearance, has_breaks, join_runs, split_runs
 
 # =============================================================================
 # VALIDATION CONSTANTS
@@ -164,6 +165,9 @@ def inject_min_fillet(
     corner_radius_min: float
 ) -> Tuple[List[Union[Tuple[float, float], Dict[str, Any]]], List[Dict[str, Any]]]:
     """Insert arc fillets at sharp corners to prevent machine jerking."""
+    if has_breaks(path):  # POCKET-R2b: fillet each run on its own
+        done = [inject_min_fillet(run, corner_radius_min) for run in split_runs(path)]
+        return join_runs([m for m, _ in done]), [o for _, notes in done for o in notes]
     # Validate corner radius
     if not (MIN_CORNER_RADIUS_MM <= corner_radius_min <= MAX_CORNER_RADIUS_MM):
         raise ValueError(
@@ -250,9 +254,14 @@ def adaptive_local_stepover(
 # =============================================================================
 
 def true_spiral_from_rings(
-    rings: List[List[Tuple[float, float]]]
-) -> List[Tuple[float, float]]:
-    """Build continuous spiral toolpath by stitching rings with smooth connectors."""
+    rings: List[List[Tuple[float, float]]],
+    clear: Optional[LinkClearance] = None,
+) -> List[Optional[Tuple[float, float]]]:
+    """Stitch rings into one toolpath.
+
+    POCKET-R2b: with ``clear``, each ring-to-ring link is cut only if proven
+    clear of the walls and islands; otherwise a BREAK (retract, rapid, plunge).
+    """
     if not rings:
         return []
     
@@ -268,7 +277,11 @@ def true_spiral_from_rings(
         
         # Find closest connection point
         i0, j0 = _closest_pair([tail], ring)
-        
+
+        # Cut the link only if it is proven clear; otherwise retract.
+        if clear is not None:
+            clear.link(path, ring[j0])
+
         # Connect with short segment (could add micro-arc for smoothness)
         connect = [ring[j0]]
         
@@ -292,6 +305,9 @@ def analyze_overloads(
     slowdown_feed_pct: float
 ) -> List[Dict[str, Any]]:
     """Generate HUD overlay annotations for tight zones and feed slowdowns."""
+    if has_breaks(path):  # POCKET-R2b: no corner across a retract
+        return [o for run in split_runs(path)
+                for o in analyze_overloads(run, tool_d, corner_radius_min, feed_xy, slowdown_feed_pct)]
     # Validate feed rate
     if not (MIN_FEED_RATE_MM_MIN <= feed_xy <= MAX_FEED_RATE_MM_MIN):
         raise ValueError(
@@ -391,9 +407,10 @@ def plan_adaptive_l2(
 
     # Apply adaptive local stepover (densify near tight zones)
     rings2 = adaptive_local_stepover(rings, target_stepover, tool_d)
-    
-    # Build continuous spiral (true stitching)
-    spiral = true_spiral_from_rings(rings2)
+
+    # Build the spiral; unsafe links become retracts (POCKET-R2b)
+    clear = LinkClearance(loops[0], loops[1:], tool_d / 2.0 + margin)
+    spiral = true_spiral_from_rings(rings2, clear)
 
     # Curvature-based adaptive respacing (MERGED FEATURE)
     # Densify toolpath near tight curves for uniform engagement
