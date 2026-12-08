@@ -40,16 +40,16 @@
     "fret_wire_slot_width_mm": 0.58,
     "fret_wire_slot_width_source": "FretboardInput.slot_width_mm default in app/instrument_geometry/neck/fretboard_ecosphere.py. Confirmed correct for medium wire by fret_wire_physics.py, which gives slot_width_in 0.023 in = 0.584mm for five of its six profiles including medium; only 'jumbo' needs a wider 0.025 in / 0.635mm slot.",
     "fret_wire_note": "Slot width and tang width are different quantities and must not be compared. fret_wire_calc.py tang_width_mm is 0.53 for medium and 0.58 for jumbo; those are tangs, not slots. Every fretboard already generated at slot 0.58 is correct for medium wire and none needs regenerating. Documentation nit, not a blocker: the ecosphere docstring cites 'Jescar 47104 / Stewart-MacDonald 0148 medium fret wire tang', but in fret_wire_physics.py StewMac 148 is the 'vintage_medium' profile (crown 1.067mm) and StewMac 150 is 'medium'.",
-    "fret_wire_consumers": "String plane at the neck joint = -neck_pocket_depth + neck_and_board_stack + crown_height + action_at_12th_fret. At the 15.90mm pocket in smart_guitar_v1.json that is 13.86mm. CONSTRAINT EVIDENCE, NOT A RULING: measured against the one verified candidate part, the Hipshot Headless Solo (published string height 10.7-15.0mm), the currently recorded pocket and stack leave a geometric ceiling near 0.19 deg at that part's 15.0mm maximum. That figure describes the configuration as presently recorded. It is NOT a neck angle requirement, NOT a design basis, and does NOT supersede or replace the owner ruling. CURRENT NECK ANGLE AUTHORITY: the owner ruling of 1.5-2.5 deg. SUPERSEDED, NOT CORRECTED HERE: open_items.neck_angle_analysis still reads status RESOLVED with resolution 'Cut at 4.5deg (Explorer reference)', and 4.5 deg still appears elsewhere in this file including op20_status. Those 4.5 deg conclusions are superseded by the 1.5-2.5 deg ruling. This patch deliberately does not amend them; that is a separate, authorized change. BINDING UNKNOWN: the neck-and-board stack at the heel, which is where the pocket is actually cut and which determines whether the upper end of the ruled 1.5-2.5 deg range is physically reachable. The record carries the 1st- and 12th-fret stack figures only, so the heel remains unmeasured and no neck angle can be finalised from this field.",
+    "fret_wire_consumers": "String plane at the neck joint = -neck_pocket_depth + neck_and_board_stack + crown_height + action_at_12th_fret. At the 15.90mm pocket in smart_guitar_v1.json that is 13.86mm. CONSTRAINT EVIDENCE, NOT A RULING: measured against the one verified candidate part, the Hipshot Headless Solo (published string height 10.7-15.0mm), the currently recorded pocket and stack leave a geometric ceiling near 0.19 deg at that part's 15.0mm maximum. That figure describes the configuration as presently recorded. It is NOT a neck angle requirement, NOT a design basis, and does NOT supersede or replace the owner ruling. CURRENT NECK ANGLE AUTHORITY: the owner ruling of 1.5-2.5 deg. SUPERSEDED, CORRECTED 2026-12-07 (SPRINTS M9 Gate 1): open_items.neck_angle_analysis, open_items.neck_angle_confirmation and op20_status, which named the 4.5 deg Explorer reference as the cut angle, now read OPEN and BLOCKED. Those 4.5 deg conclusions are superseded by the 1.5-2.5 deg ruling. That correction removed an instruction and selected no angle; neck_angle_deg values were left unchanged. BINDING UNKNOWN: the neck-and-board stack at the heel, which is where the pocket is actually cut and which determines whether the upper end of the ruled 1.5-2.5 deg range is physically reachable. The record carries the 1st- and 12th-fret stack figures only, so the heel remains unmeasured and no neck angle can be finalised from this field.",
     "neck_angle_deg": 4.5,
     "neck_angle_source": "Explorer reference - conservative starting point for bolt-on headless. Adjust with pocket shim after first cut and string-up.",
     "neck_joint": "bolt_on",
     "neck_joint_source": "Klein (LP/Explorer are set-neck)",
     "nut_type": "locking_clamp",
     "bridge_type": "headless_fixed_fine_tuners",
-    "neck_angle_note": "Bolt-on joint allows post-cut correction. Cut at 4.5deg, measure action on first article, shim 0.25-0.5deg if needed. Headless saddles provide additional +/-2mm action adjustment range.",
-    "neck_angle_blocker": false,
-    "op20_status": "READY - cut at 4.5deg, verify on first article"
+    "neck_angle_note": "BLOCKED - no neck angle is established. Do not cut the neck pocket (OP20) at any angle until the CAD model is accepted and the SPRINTS.md Sprint M9 owner signoff is filled in. neck_angle_deg above is the Explorer reference value, not a cut instruction. A bolt-on joint and headless saddles allow some correction after a cut; that does not make a cut safe.",
+    "neck_angle_blocker": true,
+    "op20_status": "BLOCKED - neck angle not established, see SPRINTS M9"
   },
   "neck_relief": {
     "_inherited_from": "gibson_les_paul",
@@ -151,7 +151,7 @@
     "fretboard_radius": "Must be specified before neck build. Recommend 304.8mm (12\") from LP/Explorer lineage. Klein is 254mm — compound 254-305mm is an option.",
     "pickup_models": "Not yet selected. Heights above are starting points. Each model has its own optimal range.",
     "bridge_model": "Headless bridge model not yet selected. Hipshot, ABM, Steinberger all have different saddle height ranges.",
-    "neck_angle_confirmation": "RESOLVED - Cut at 4.5deg (Explorer reference). Bolt-on joint + headless saddles allow post-cut adjustment. First article measurement drives any shim decision.",
+    "neck_angle_confirmation": "OPEN - no neck angle is established. The earlier RESOLVED entry, which named the Explorer reference angle as the cut angle, was withdrawn on 2026-12-07 (SPRINTS.md Sprint M9, Gate 1). The angle is settled by the accepted CAD model, not by this record.",
     "neck_angle_analysis": {
       "date": "2026-03-23",
       "reference_model": "gibson_explorer",
@@ -228,8 +228,8 @@
       },
       "blocker": "bridge_model_selection",
       "action_required": "Select headless bridge model (Hipshot/ABM/Steinberger). Measure actual saddle height above body. Re-run solver with correct bridge_height_mm.",
-      "status": "RESOLVED",
-      "resolution": "Cut at 4.5deg (Explorer reference). Bolt-on allows shimming. First article validates."
+      "status": "OPEN",
+      "resolution": "None. No neck angle is established; see SPRINTS.md Sprint M9. The Explorer reference value in explorer_baseline is a comparison figure, not a cut instruction."
     }
   },
   "source_derivation": {

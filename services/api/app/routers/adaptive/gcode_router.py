@@ -18,6 +18,7 @@ from fastapi.responses import StreamingResponse
 
 from app.middleware.rate_limit import limiter, rate_limit_tier
 
+from app.cam.generator_readiness_pocket import _readiness_gate
 from app.schemas.adaptive_schemas import GcodeIn
 from ..geometry_schemas import GcodeExportIn
 from ..geometry.export_router import export_gcode
@@ -68,7 +69,11 @@ def gcode(request: Request, body: GcodeIn) -> StreamingResponse:
     Raises:
         HTTPException 400: If loops invalid or post_id not found
         HTTPException 409: If safety policy blocks the operation
+
+    Contained: refused with 409 before validation, feasibility or planning
+    (POCKET-GCODE-CONTAINMENT-001).
     """
+    _readiness_gate("adaptive_pocket_gcode")
     # Validate post_id if provided
     post_profiles = _load_post_profiles()
     if body.post_id:

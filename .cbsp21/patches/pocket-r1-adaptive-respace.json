@@ -1,0 +1,63 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POCKET_R1_ADAPTIVE_RESPACE",
+  "title": "fix(cam): adaptive_respace traces its input; pocket cleared (POCKET-R1)",
+  "intent": "R1 of the pocket repair, owner GO 2026-12-07. adaptive_respace emitted one sample per segment and then skipped the next input vertex, so samples were measured as chords across corners and the plan cleared about 6-11% of a rectangular pocket. It now keeps every input vertex in order and only inserts points on the segment between two consecutive vertices, so the path follows its input exactly. Adds a reusable cut measurement (percent of pocket cleared, area cut outside the allowed region) on the tool's actual path. The six pocket G-code routes stay blocked; depth, feeds and ring linking are unchanged.",
+  "change_type": "bugfix",
+  "behavior_change": "plan_adaptive_l2 output (used by /api/cam/pocket/adaptive/plan, /sim, /plan_from_dxf and the other L.2 callers) now follows the offset rings: 100x60 mm pocket, 6 mm tool, stepover 0.45: path 110 mm -> 1928 mm, 151 -> 1288 moves, cleared 5.84% -> 95.41%, 0 mm2 outside. Island and U-shape still cut outside through ring-linking moves (R1B). Trochoid insertion no longer fires on the nightly workflow's island request (its trigger relied on the long corner-cutting chords). No G-code route is reopened.",
+  "risk_level": "medium",
+  "risk_notes": "Preview routes return about 8x more moves for the same pocket. With margin 0 and corner_radius_min 0.5 a rectangle now cuts 4.50 mm2 into the wall (main 0.06) through a pre-existing _fillet defect that kept corners expose; recorded as a strict xfail. All six G-code routes remain refused by POCKET-GCODE-CONTAINMENT-001.",
+  "base_sha": "fdd702613e7d108b031aee86f1955fb31e93f2b2",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r1-adaptive-respace.json",
+      "services/api/app/cam/adaptive_spiralizer_utils.py",
+      "services/api/tests/_pocket_cut_metrics.py",
+      "services/api/tests/test_pocket_r1_adaptive_respace.py",
+      "services/api/tests/test_pocket_gcode_containment.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r1-adaptive-respace.json",
+      "services/api/app/cam/adaptive_spiralizer_utils.py",
+      "services/api/tests/_pocket_cut_metrics.py",
+      "services/api/tests/test_pocket_r1_adaptive_respace.py",
+      "services/api/tests/test_pocket_gcode_containment.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "adaptive_respace rewritten as a per-segment densifier: for each input segment, spacing ds from curvature at its two ends (same ds_min/ds_max/k_threshold mapping as before), ceil(len/ds) equal steps, then the input vertex itself. Zero-length repeats are dropped. New tests/_pocket_cut_metrics.py measures the swept area of every below-Z0 move (disc of the tool radius) against boundary minus islands. New tests/test_pocket_r1_adaptive_respace.py: vertex/segment/spacing/length properties, metric controls, and cut acceptance on rectangle 100x60 (passes), rectangle with island (40,20)-(60,40) and U-shape (strict xfail, R1B), rectangle margin 0 fillet 0.5 (strict xfail, _fillet). The containment file's P-01 acceptance test now passes, so its strict xfail marker is removed and its coverage helper delegates to the shared metric.",
+    "why_not_redundant": "Prior-work check 2026-12-07: no unmerged branch, stash, worktree, open PR or Lab branch changes adaptive_respace; off-main commits on the file are the pre-rewrite import and two stashes that only change a type hint."
+  },
+  "verification": {
+    "commands_run": [
+      "Cut measurement, 6 mm tool, stepover 0.45, via plan(): main fdd70261 rectangle 5.84% / 0 mm2, island 8.71% / 294.74 mm2, U 9.01% / 249.30 mm2; R1 rectangle 95.41% / 0 mm2, island 92.46% / 398.25 mm2, U 93.10% / 670.09 mm2. Spiral and Lanes identical.",
+      "Outside-cut location: island and U leaks are ring-linking moves across the island and the U's notch; the offset rings alone cut 0.43 mm2 (island) and 0 mm2 (U) outside.",
+      "pytest tests/test_pocket_r1_adaptive_respace.py tests/test_pocket_gcode_containment.py -> 25 passed, 6 xfailed. Against main's adaptive_respace: 6 R1 tests fail, including the rectangle acceptance.",
+      "16 planner and containment test files (adaptive router, blueprint CAM, DXF plan, consolidated CAM, MVP golden, RMOS governed/sibling, project CAM, readiness, inventory, debt gates, dxf-to-grbl smoke, pocketing intent): 256 passed, 40 xfailed, 1 error; identical on main's tree (route_registered fixture missing in that combination).",
+      "Workflow replay through TestClient of every planner request in proxy_adaptive.yml, cam_essentials.yml N1 and adaptive_pocket.yml: all pass on R1 except the nightly trochoid assertions (no trochoid arcs), which pass on main.",
+      "technical_debt.yml steps: complexity, file sizes, inventory --check, bare except, fence v2, duplication, debt report -> all OK. ci/file_size_gate OK; ci/router_count_gate 1228 = baseline; check_all precommit OK, ci OK with the 5 warnings main has."
+    ]
+  },
+  "limitations": [
+    "Island and U-shape cut outside through ring linking (R1B).",
+    "Rectangle with margin 0 and corner_radius_min 0.5 cuts 4.50 mm2 outside through _fillet placing tangent points past the corner; not fixed here.",
+    "Trochoid insertion (trochoid_l3) needs a long overloaded segment; on the traced path straight runs have no slowdown and corner segments are short, so the nightly adaptive_pocket.yml trochoid check will fail. That workflow already fails on the blocked G-code routes.",
+    "Depth, feeds and ring linking unchanged; the six G-code routes stay blocked."
+  ],
+  "files": [
+    {"path": "services/api/app/cam/adaptive_spiralizer_utils.py", "intent": "adaptive_respace keeps every vertex; points only on segments.", "risk": "medium", "behavior_change": "L.2 paths follow the offset rings."},
+    {"path": "services/api/tests/_pocket_cut_metrics.py", "intent": "Reusable cut measurement and reference pockets.", "risk": "low", "behavior_change": "None."},
+    {"path": "services/api/tests/test_pocket_r1_adaptive_respace.py", "intent": "R1 properties and cut acceptance.", "risk": "low", "behavior_change": "None."},
+    {"path": "services/api/tests/test_pocket_gcode_containment.py", "intent": "P-01 marker removed; helper uses shared metric.", "risk": "low", "behavior_change": "None."},
+    {"path": ".cbsp21/patches/pocket-r1-adaptive-respace.json", "intent": "Per-PR CBSP21 manifest.", "risk": "low", "behavior_change": "None."}
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-POCKET-R1",
+    "risk_summary": {"critical": 0, "high": 0, "medium": 1, "low": 4},
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Single planner utility change; no route, authority or schema change."
+  }
+}

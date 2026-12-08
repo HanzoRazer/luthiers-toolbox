@@ -53,3 +53,9 @@ The inventory above is the historical snapshot from the merged baseline. The sha
 Drawing acceptance and coupon acceptance stay open. Commit `3910e405` is still not in this repository. The public body, soundhole, and binding routes still refuse. A scoped preview that has no resolved fixture stays marked provisional and keeps the bounding-box soundhole. The 101.6 mm spec and the 98 mm preset are still both on record and are not reconciled here.
 
 The scoped resolver also refuses a perimeter that crosses or touches itself and a soundhole that is not wholly inside the perimeter. Both checks use the true arcs. Closure is by construction, because the last segment ends on the first vertex, so it is no longer reported as a check. If the readiness gate on the acoustic G-code routes is lifted, a J-45 datum refusal returns 422.
+
+## Benedetto validation export
+
+`export_benedetto_validation_dxf` is an internal callable. It resolves a synthetic headstock-face record and returns R2010 DXF bytes in millimetres. The sample name is `benedetto-headstock-validation-synthetic.dxf`. Layers are `HS_VAL_OUTLINE`, `HS_VAL_TUNERS`, `HS_VAL_NUT`, `HS_VAL_REFERENCE`, and `HS_VAL_ANNOTATION`. Feature ids ride on `LTB_FEATURE` xdata. The lifecycle context is `R_AND_D_EXCLUDED`, `script_only`, `preview_only`.
+
+The canvas download, preview, and cost paths are unchanged. `headstock_transition_gcode` stays blocked. No route calls the new writer. The parametric Benedetto outline and `benedetto_17.json` remain source candidates: they still do not supply signed hole centers, diameters, or an asymmetric point. Drawing acceptance and coupon acceptance stay open, and commit `3910e405` is still absent.

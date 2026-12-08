@@ -157,18 +157,36 @@ jobs:
           }
           JSON
 
-          echo "Testing /api/cam/pocket/adaptive/gcode via proxy..."
-          curl -s -X POST "http://127.0.0.1:${FRONT_PORT}/api/cam/pocket/adaptive/gcode" \
+          # POCKET-GCODE-CONTAINMENT-001: this route is contained and must
+          # refuse with 409 until the pocket repair reopens it. Anything else
+          # (a program, a 200, a 5xx, a different refusal) fails this step.
+          echo "Testing /api/cam/pocket/adaptive/gcode via proxy (expect containment refusal)..."
+          status=$(curl -s -X POST "http://127.0.0.1:${FRONT_PORT}/api/cam/pocket/adaptive/gcode" \
             -H 'Content-Type: application/json' \
             --data-binary @pocket_gcode.json \
-            -o pocket_adaptive.nc
+            -o pocket_adaptive.nc -w '%{http_code}')
 
-          echo "G-code content (first 10 lines):"
-          head -n 10 pocket_adaptive.nc | cat
+          echo "HTTP status: ${status}"
+          echo "Response body:"
+          cat pocket_adaptive.nc; echo
 
-          grep -q "G21" pocket_adaptive.nc && echo "G21 (mm units) found"
-          grep -q "G90" pocket_adaptive.nc && echo "G90 (absolute mode) found"
-          grep -q "POST=GRBL" pocket_adaptive.nc && echo "GRBL metadata found"
+          if [ "${status}" != "409" ]; then
+            echo "::error::expected HTTP 409 (pocket G-code contained), got ${status}"
+            exit 1
+          fi
+          if ! grep -q '"POCKET_GCODE_NOT_MANUFACTURING_QUALIFIED"' pocket_adaptive.nc; then
+            echo "::error::409 did not carry reason POCKET_GCODE_NOT_MANUFACTURING_QUALIFIED"
+            exit 1
+          fi
+          echo "Adaptive pocket G-code correctly refused (POCKET-GCODE-CONTAINMENT-001)"
+
+          # Restore these checks (and remove the refusal checks above) when
+          # the pocket repair reopens /api/cam/pocket/adaptive/gcode:
+          # echo "G-code content (first 10 lines):"
+          # head -n 10 pocket_adaptive.nc | cat
+          # grep -q "G21" pocket_adaptive.nc && echo "G21 (mm units) found"
+          # grep -q "G90" pocket_adaptive.nc && echo "G90 (absolute mode) found"
+          # grep -q "POST=GRBL" pocket_adaptive.nc && echo "GRBL metadata found"
 
       - name: Test adaptive pocket simulation via proxy
         run: |

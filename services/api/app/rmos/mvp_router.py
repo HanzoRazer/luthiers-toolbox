@@ -14,6 +14,7 @@ from typing import Any, Dict, List
 
 from fastapi import APIRouter, File, Form, Query, UploadFile
 
+from ..cam.generator_readiness_pocket import _readiness_gate
 from .runs_v2.attachments import put_bytes_attachment, put_json_attachment
 from .runs_v2.schemas import RunAttachment
 
@@ -51,7 +52,11 @@ async def dxf_to_grbl(
                      Set to 0 to omit spindle commands entirely (dry run mode).
         spindle_dwell_ms: Post-spindle dwell in milliseconds (default 2000).
                           Allows spindle to reach target RPM before cutting.
+
+    Contained: refused with 409 before the upload is read
+    (POCKET-GCODE-CONTAINMENT-001).
     """
+    _readiness_gate("rmos_mvp_dxf_to_grbl")
     import ezdxf
     from ..routers.adaptive.plan_router import plan as compute_plan
     from app.schemas.adaptive_schemas import Loop, PlanIn

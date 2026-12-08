@@ -246,8 +246,8 @@
       "neck_angle_deg": 3.5,
       "neck_angle_note": "Corrected from 4.5 to 3.5 deg. Source: verified Gibson Explorer spec sheet. Explorer is flat-top, Smart Guitar is flat-top \u2014 same geometry applies. Headless bridge saddle height provides additional \u00b12mm action range. Verify on first article, shim \u00b10.25 deg if needed.",
       "neck_angle_source": "Gibson Explorer verified spec \u2014 3.5 deg joint angle confirmed",
-      "neck_angle_blocker": false,
-      "op20_status": "READY - cut at 4.5deg, verify on first article"
+      "neck_angle_blocker": true,
+      "op20_status": "BLOCKED - neck angle not established, see SPRINTS M9"
     },
     "neck_pickup_route": {
       "type": "humbucker",

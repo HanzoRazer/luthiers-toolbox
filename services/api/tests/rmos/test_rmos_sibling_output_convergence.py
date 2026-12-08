@@ -82,6 +82,7 @@ def _gcode_router():
 # B2-09 / B2-10 — canonical and sibling share one authority outcome
 # ---------------------------------------------------------------------------
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_b2_09_valid_plan_produces_governed_output_on_both_paths(client):
     """B2-09. A plan the evaluator allows works through canonical and sibling."""
     canonical = client.post(ADAPTIVE_PLAN, json=SANE_PLAN)
@@ -93,6 +94,7 @@ def test_b2_09_valid_plan_produces_governed_output_on_both_paths(client):
     assert sibling.headers.get("X-GCode-SHA256")
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_b2_10_blocked_plan_blocks_identically_on_both_paths(client):
     """
     B2-10. A plan the evaluator refuses is refused by both, and the sibling
@@ -146,6 +148,7 @@ def test_b2_11_no_route_local_green_construction():
     assert not offenders, f"literal RunDecision(risk_level=...) at {offenders}"
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-GCODE-CONTAINMENT-001: route refused with 409 until the pocket repair reopens it; remove this marker then (strict: an unexpected pass fails)")
 def test_persisted_sibling_run_carries_the_evaluator_decision(client):
     """
     The recorded risk and feasibility hash come from the gate, not from a
