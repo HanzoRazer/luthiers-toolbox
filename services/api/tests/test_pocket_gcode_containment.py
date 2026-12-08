@@ -175,28 +175,11 @@ def test_gate_is_what_stops_the_route(client, spies, monkeypatch, key):
 
 # ----------------------------------------------------------------- repair acceptance
 
-def _cutting_segments(moves):
-    pos: dict = {}
-    for m in moves:
-        nxt = dict(pos)
-        nxt.update({k: m[k] for k in ("x", "y", "z") if m.get(k) is not None})
-        if pos.get("z", 1.0) < 0 and nxt.get("z", 1.0) < 0 and "x" in pos and "x" in nxt:
-            yield (pos["x"], pos["y"]), (nxt["x"], nxt["y"])
-        pos = nxt
-
-
 def _percent_cleared(moves, tool_d=TOOL):
-    from shapely.geometry import LineString, Point, Polygon
-    from shapely.ops import unary_union
+    """Delegates to the shared cut measurement (POCKET-R1, tests/_pocket_cut_metrics.py)."""
+    from _pocket_cut_metrics import measure_cut
 
-    pocket = Polygon(RECT)
-    swept = [
-        (LineString([a, b]) if a != b else Point(a)).buffer(tool_d / 2)
-        for a, b in _cutting_segments(moves)
-    ]
-    if not swept:
-        return 0.0
-    return 100.0 * unary_union(swept).intersection(pocket).area / pocket.area
+    return measure_cut(moves, RECT, (), tool_d).percent_cleared
 
 
 def _plan(**overrides):
@@ -217,8 +200,8 @@ def test_witness_coverage_metric_is_not_vacuous():
     assert _percent_cleared(moves) > 95.0
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=CONTAINED + " (P-01, adaptive_respace)")
 def test_plan_clears_at_least_95_percent_of_the_pocket():
+    """P-01 fixed by POCKET-R1 (adaptive_respace keeps every vertex); marker removed."""
     assert _percent_cleared(_plan()) >= 95.0
 
 
