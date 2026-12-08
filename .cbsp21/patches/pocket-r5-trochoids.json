@@ -12,29 +12,15 @@
   "base_sha": "210cdb35077934f21385e95060f81ab2c4fcbc90",
   "scope": {
     "paths_in_scope": [
-      ".cbsp21/patches/konva-10.12.0-bump.json",
-      ".cbsp21/patches/pocket-r2b-safe-links.json",
       ".cbsp21/patches/pocket-r5-trochoids.json",
-      ".cbsp21/patches/types-node-26.6.11-bump.json",
-      "packages/client/package-lock.json",
-      "packages/client/package.json",
-      "services/api/app/ci/fence_baseline.json",
       "services/api/app/routers/adaptive/plan_router.py",
       "services/api/app/routers/adaptive/trochoid_refusal.py",
-      "services/api/metrics/debt_history.json",
       "services/api/tests/test_pocket_r5_trochoids.py"
     ],
     "files_expected_to_change": [
-      ".cbsp21/patches/konva-10.12.0-bump.json",
-      ".cbsp21/patches/pocket-r2b-safe-links.json",
       ".cbsp21/patches/pocket-r5-trochoids.json",
-      ".cbsp21/patches/types-node-26.6.11-bump.json",
-      "packages/client/package-lock.json",
-      "packages/client/package.json",
-      "services/api/app/ci/fence_baseline.json",
       "services/api/app/routers/adaptive/plan_router.py",
       "services/api/app/routers/adaptive/trochoid_refusal.py",
-      "services/api/metrics/debt_history.json",
       "services/api/tests/test_pocket_r5_trochoids.py"
     ]
   },
@@ -54,46 +40,10 @@
   ],
   "files": [
     {
-      "path": ".cbsp21/patches/konva-10.12.0-bump.json",
-      "intent": "See what_changed.",
-      "risk": "low",
-      "behavior_change": "None."
-    },
-    {
-      "path": ".cbsp21/patches/pocket-r2b-safe-links.json",
-      "intent": "See what_changed.",
-      "risk": "low",
-      "behavior_change": "None."
-    },
-    {
       "path": ".cbsp21/patches/pocket-r5-trochoids.json",
       "intent": "See what_changed.",
       "risk": "low",
       "behavior_change": "None."
-    },
-    {
-      "path": ".cbsp21/patches/types-node-26.6.11-bump.json",
-      "intent": "See what_changed.",
-      "risk": "low",
-      "behavior_change": "None."
-    },
-    {
-      "path": "packages/client/package-lock.json",
-      "intent": "See what_changed.",
-      "risk": "low",
-      "behavior_change": "POST /api/cam/pocket/adaptive/plan (and every caller of plan(): batch, dxf, gcode, sim, project execution, RMOS mvp, vision segmentation) with use_trochoids=true returns 422 TROCHOIDS_NOT_SUPPORTED in"
-    },
-    {
-      "path": "packages/client/package.json",
-      "intent": "See what_changed.",
-      "risk": "low",
-      "behavior_change": "POST /api/cam/pocket/adaptive/plan (and every caller of plan(): batch, dxf, gcode, sim, project execution, RMOS mvp, vision segmentation) with use_trochoids=true returns 422 TROCHOIDS_NOT_SUPPORTED in"
-    },
-    {
-      "path": "services/api/app/ci/fence_baseline.json",
-      "intent": "See what_changed.",
-      "risk": "low",
-      "behavior_change": "POST /api/cam/pocket/adaptive/plan (and every caller of plan(): batch, dxf, gcode, sim, project execution, RMOS mvp, vision segmentation) with use_trochoids=true returns 422 TROCHOIDS_NOT_SUPPORTED in"
     },
     {
       "path": "services/api/app/routers/adaptive/plan_router.py",
@@ -103,12 +53,6 @@
     },
     {
       "path": "services/api/app/routers/adaptive/trochoid_refusal.py",
-      "intent": "See what_changed.",
-      "risk": "low",
-      "behavior_change": "POST /api/cam/pocket/adaptive/plan (and every caller of plan(): batch, dxf, gcode, sim, project execution, RMOS mvp, vision segmentation) with use_trochoids=true returns 422 TROCHOIDS_NOT_SUPPORTED in"
-    },
-    {
-      "path": "services/api/metrics/debt_history.json",
       "intent": "See what_changed.",
       "risk": "low",
       "behavior_change": "POST /api/cam/pocket/adaptive/plan (and every caller of plan(): batch, dxf, gcode, sim, project execution, RMOS mvp, vision segmentation) with use_trochoids=true returns 422 TROCHOIDS_NOT_SUPPORTED in"
@@ -125,8 +69,8 @@
     "risk_summary": {
       "critical": 0,
       "high": 0,
-      "medium": 6,
-      "low": 5
+      "medium": 2,
+      "low": 2
     },
     "findings": [],
     "acknowledged": true,
