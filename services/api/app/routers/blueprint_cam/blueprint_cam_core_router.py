@@ -30,6 +30,7 @@ from pydantic import BaseModel
 from ..blueprint_cam_bridge_schemas import BlueprintToAdaptiveResponse
 from ...cam.adaptive_core_l1 import plan_adaptive_l1, to_toolpath
 from ...cam.contour_reconstructor import reconstruct_contours_from_dxf
+from ...cam.pocket_links import depth_passes
 from ...cam.dxf_preflight import DXFPreflight, generate_html_report
 from ...services.pipeline_cam_adapter import adapt_dict_to_cam, CamReadySpec
 
@@ -263,7 +264,14 @@ async def blueprint_to_adaptive(
     except (ValueError, KeyError, TypeError, ZeroDivisionError) as e:
         raise HTTPException(status_code=500, detail=f"Adaptive planner error: {str(e)}")
 
-    moves = to_toolpath(path_pts=path_pts, z_rough=z_rough, safe_z=safe_z, feed_xy=feed_xy, lead_r=0.0)
+    # POCKET-R6a: one pass per depth (stepdown was accepted and ignored).
+    try:
+        depths = depth_passes(z_rough, stepdown)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    moves = []
+    for z in depths:
+        moves.extend(to_toolpath(path_pts=path_pts, z_rough=z, safe_z=safe_z, feed_xy=feed_xy, lead_r=0.0))
 
     # Calculate statistics
     total_length = 0.0

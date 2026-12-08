@@ -516,12 +516,10 @@ class TestAdaptiveIntegration:
         assert response.status_code == 200
         moves = response.json()["moves"]
         
-        # Current implementation uses z_rough as the single cutting depth
-        # Multi-pass depth is controlled by external toolpath generation
-        z_depths = [m["z"] for m in moves if "z" in m and m["z"] < 0]
-        assert len(z_depths) > 0  # At least one cutting move at depth
-        # All cutting moves should be at z_rough level
-        assert all(abs(z - (-4.5)) < 0.01 for z in z_depths)
+        # POCKET-R6a (P-02): /plan cuts in stepdown passes. This test used to
+        # pin the fault (every cut at z_rough in one pass); expectation changed.
+        z_depths = [round(m["z"], 3) for m in moves if "z" in m and m["z"] < 0]
+        assert list(dict.fromkeys(z_depths)) == [-1.5, -3.0, -4.5]
 
 
 if __name__ == "__main__":

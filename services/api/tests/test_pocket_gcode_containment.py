@@ -216,9 +216,13 @@ def test_plan_clears_at_least_95_percent_of_the_pocket():
     assert _percent_cleared(_plan()) >= 95.0
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=CONTAINED + " (P-02, to_toolpath single depth)")
 def test_plan_cuts_in_stepdown_passes_to_the_requested_depth():
-    depths = sorted({round(m["z"], 3) for m in _plan() if m.get("z") is not None and m["z"] < 0})
+    """P-02 fixed by POCKET-R6a (depth_passes in every caller); marker removed.
+
+    Depths in the order first cut. The #514 version used ascending sorted(),
+    giving [-6, -4, -2], so it could never pass; the strict xfail hid that.
+    """
+    depths = list(dict.fromkeys(round(m["z"], 3) for m in _plan() if m.get("z") is not None and m["z"] < 0))
     assert depths == [-2.0, -4.0, -6.0], depths
     assert len(depths) == math.ceil(6.0 / 2.0)
 

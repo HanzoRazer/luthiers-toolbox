@@ -225,6 +225,7 @@ PATCH HISTORY:
 
 from typing import List, Tuple, Dict, Any
 from ..cam.adaptive_core_l1 import plan_adaptive_l1, to_toolpath
+from ..cam.pocket_links import depth_passes
 
 
 # =============================================================================
@@ -346,14 +347,16 @@ def plan_adaptive(
         smoothing_radius=smoothing_radius
     )
     
-    # Convert path points to G-code moves
-    moves_list = to_toolpath(
-        path_pts=path_pts,
-        z_rough=z_rough,
-        safe_z=safe_z,
-        feed_xy=feed_xy,
-        lead_r=0.0  # No lead-in for now
-    )
+    # Convert path points to G-code moves, one pass per depth (POCKET-R6a)
+    moves_list = []
+    for z in depth_passes(z_rough, stepdown):
+        moves_list.extend(to_toolpath(
+            path_pts=path_pts,
+            z_rough=z,
+            safe_z=safe_z,
+            feed_xy=feed_xy,
+            lead_r=0.0  # No lead-in for now
+        ))
     
     # Calculate statistics
     total_length = 0.0

@@ -17,6 +17,8 @@ from typing import Any, Dict, List, Tuple
 from shapely.geometry import Polygon
 from shapely.validation import explain_validity
 
+from app.cam.pocket_links import depth_passes
+
 
 @dataclass
 class PocketFeasibilityResult:
@@ -197,7 +199,7 @@ def compute_pocket_feasibility(
 
     # Pass count
     if stepdown_mm > 0 and pocket_depth_mm > 0:
-        pass_count = max(1, int((pocket_depth_mm + stepdown_mm - 0.001) / stepdown_mm))
+        pass_count = len(depth_passes(-pocket_depth_mm, stepdown_mm))  # POCKET-R6a
     else:
         pass_count = 1
     if pass_count > 50:
