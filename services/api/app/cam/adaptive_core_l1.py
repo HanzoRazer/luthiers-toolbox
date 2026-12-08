@@ -244,16 +244,57 @@ def build_offset_stacks_robust(
         co.Clear()
         co.AddPaths(current, join_type, end_type)
         nxt = co.Execute(-step * SCALE)
-        if not nxt:
-            break
-        
+
         # Subtract island clearance zones (same expansion every step)
-        if hole_expand:
+        if hole_expand and nxt:
             nxt = _difference(nxt, hole_expand)
-        
-        current = nxt
+
+        # POCKET-R3c: specks too small to become rings cut nothing; keep what
+        # this ring and the next level cannot reach as a region of its own.
+        nxt = _drop_specks(nxt)
+        current = nxt + _uncut_core(current, nxt, tool_d / 2.0, arc_tol, miter_limit)
 
     return rings
+
+
+def _uncut_core(
+    current: List[List[Tuple[int, int]]],
+    nxt: List[List[Tuple[int, int]]],
+    radius: float,
+    arc_tol: float,
+    miter_limit: float,
+) -> List[List[Tuple[int, int]]]:
+    """Parts of ``current`` that neither its own ring nor the next level reaches (POCKET-R3c).
+
+    The ring on the outline of ``current`` cuts everything within the tool
+    radius of it. The next level (``nxt``, ``current`` inset by one step) cuts
+    its own region and everything within the tool radius of it. When the step
+    is larger than the tool radius (stepover above 0.5), or ``nxt`` ends early,
+    a core deeper than the radius and farther than the radius from ``nxt`` is
+    left: a 60 x 15 pocket at stepover 0.7 kept an uncut ridge 2 mm wide down
+    its centre. That core goes back into the loop as its own region, so its
+    outline is cut too. It lies inside ``current``, so it keeps the clearance.
+    """
+    co = pyclipper.PyclipperOffset(miter_limit, arc_tol * SCALE)
+    co.AddPaths(current, pyclipper.JT_ROUND, pyclipper.ET_CLOSEDPOLYGON)
+    deep = co.Execute(-radius * SCALE)
+    if not deep:
+        return []
+    if nxt:
+        co.Clear()
+        co.AddPaths(nxt, pyclipper.JT_ROUND, pyclipper.ET_CLOSEDPOLYGON)
+        deep = _difference(deep, co.Execute(radius * SCALE))
+    return _drop_specks(deep)
+
+
+def _drop_specks(paths: List[List[Tuple[int, int]]]) -> List[List[Tuple[int, int]]]:
+    """Drop outer contours too small to become rings (MIN_POLYGON_AREA_MM2).
+
+    Hole contours (negative area: island clearance) are always kept, so a
+    region never loses a hole it must avoid.
+    """
+    min_area = MIN_POLYGON_AREA_MM2 * SCALE * SCALE
+    return [p for p in paths if pyclipper.Area(p) <= 0 or pyclipper.Area(p) > min_area]
 
 # =============================================================================
 # TOOLPATH LINKING STRATEGIES

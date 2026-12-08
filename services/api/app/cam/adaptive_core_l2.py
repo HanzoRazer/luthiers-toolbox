@@ -229,10 +229,11 @@ def adaptive_local_stepover(
     consecutive rings whenever their perimeters were within 8%. Those rings are
     not offsets of anything (different start points and vertex counts, and on
     island pockets an outer contour averaged with an island contour); they cut
-    385 mm2 into a 20x20 mm island and 379 mm2 into a U-shape's walls. Rings
-    from build_offset_stacks_robust already overlap at stepover < 1, so no ring
-    is added. target_stepover is still range-checked but no longer changes the
-    geometry; a true half-step offset would need per-level rings.
+    385 mm2 into a 20x20 mm island and 379 mm2 into a U-shape's walls. No ring
+    is added here. Consecutive rings alone do not clear the pocket once the step
+    exceeds the tool radius (stepover above 0.5): a core deeper than the radius
+    is left. build_offset_stacks_robust cuts that core (POCKET-R3c).
+    target_stepover is still range-checked but no longer changes the geometry.
     """
     # Validate inputs
     if not (MIN_STEPOVER <= target_stepover <= MAX_STEPOVER):
