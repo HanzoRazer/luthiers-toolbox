@@ -12,9 +12,7 @@ Two parts:
 
 The six pocket G-code routes stay blocked (POCKET-GCODE-CONTAINMENT-001). R2b made
 ring links retract unless proven clear; R2c keeps every ring tool radius + margin
-from every wall. All three pockets now cut nothing outside but stay below 95%
-cleared because ring closing edges are never cut; they are strict expected
-failures until R3. A rectangle with margin 0 and the minimum
+from every wall; R3 cuts every ring all the way round. All three pockets pass. A rectangle with margin 0 and the minimum
 fillet radius cuts outside through a separate defect in ``_fillet``, also
 recorded as a strict expected failure.
 """
@@ -134,11 +132,6 @@ def _plan_moves(boundary, islands=(), **overrides):
     return plan(PlanIn(**body))["moves"]
 
 
-R3 = (
-    "POCKET-R3: ring closing edges are never cut. Nothing cut outside since R2c; "
-    "measured at R2c {cleared} cleared, 0 mm2 outside. Remove this marker in R3."
-)
-
 FILLET = (
     "adaptive_core_l2._fillet places its tangent points past the corner "
     "(p1 - n1*t instead of p1 + n1*t). With margin 0 the 0.5 mm overshoot "
@@ -148,27 +141,14 @@ FILLET = (
 )
 
 CASES = [
-    pytest.param(
-        RECT_100x60, (), {}, id="rectangle_100x60",
-        marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-            "POCKET-R3: ring closing edges are never cut. R2a removed the point-averaged "
-            "mid-rings that had masked this: measured at R2c 94.31% cleared, 0 mm2 outside "
-            "(R2a, rings closed: 97.22%). Remove this marker in R3."
-        )),
-    ),
+    pytest.param(RECT_100x60, (), {}, id="rectangle_100x60"),
     pytest.param(
         RECT_100x60, (), {"margin": 0.0, "corner_radius_min": 0.5},
         id="rectangle_margin0_fillet0.5",
         marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=FILLET),
     ),
-    pytest.param(
-        RECT_100x60, (ISLAND_40_20_60_40,), {}, id="rectangle_with_island",
-        marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=R3.format(cleared="93.88%")),
-    ),
-    pytest.param(
-        U_SHAPE, (), {}, id="u_shape",
-        marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=R3.format(cleared="92.16%")),
-    ),
+    pytest.param(RECT_100x60, (ISLAND_40_20_60_40,), {}, id="rectangle_with_island"),
+    pytest.param(U_SHAPE, (), {}, id="u_shape"),
 ]
 
 

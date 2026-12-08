@@ -3,7 +3,7 @@ import math
 from typing import List, Tuple, Dict, Any, Optional, Literal
 import pyclipper
 
-from .pocket_links import LinkClearance, split_runs
+from .pocket_links import LinkClearance, closed_from, split_runs
 
 from app.core.safety import safety_critical
 
@@ -265,6 +265,7 @@ def spiralize_linked(
 
     POCKET-R2b: with ``clear``, a link is cut only if proven clear of the walls
     and islands; otherwise a BREAK (retract, rapid, plunge) is inserted.
+    POCKET-R3: each ring is cut all the way round and ends where it started.
     """
     if not rings:
         return []
@@ -288,8 +289,8 @@ def spiralize_linked(
                 key=lambda i: hypot(ring[i][0] - prev[0], ring[i][1] - prev[1])
             )
         
-        # Reorder ring to start at closest point
-        ordered = ring[start_idx:] + ring[:start_idx]
+        # Reorder ring to start at closest point, and close it (POCKET-R3)
+        ordered = closed_from(ring, start_idx)
         if clear is not None:
             clear.link(path, ordered[0])
         path.extend(ordered)
@@ -412,6 +413,6 @@ def plan_adaptive_l1(
         path = []
         for ring in rings:
             clear.link(path, ring[0])
-            path.extend(ring)
+            path.extend(closed_from(ring, 0))
     
     return path

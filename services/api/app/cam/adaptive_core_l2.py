@@ -9,7 +9,7 @@ from .adaptive_core_l1 import (
 from .adaptive_spiralizer_utils import (
     adaptive_respace, compute_slowdown_factors, curvature
 )
-from .pocket_links import LinkClearance, has_breaks, join_runs, split_runs
+from .pocket_links import LinkClearance, closed_from, has_breaks, join_runs, split_runs
 
 # =============================================================================
 # VALIDATION CONSTANTS
@@ -267,8 +267,8 @@ def true_spiral_from_rings(
     
     path: List[Tuple[float, float]] = []
     
-    # Start with outermost ring
-    path.extend(rings[0])
+    # Start with outermost ring, cut all the way round (POCKET-R3)
+    path.extend(closed_from(rings[0], 0))
     tail = path[-1]
     
     # Stitch each subsequent ring
@@ -282,13 +282,8 @@ def true_spiral_from_rings(
         if clear is not None:
             clear.link(path, ring[j0])
 
-        # Connect with short segment (could add micro-arc for smoothness)
-        connect = [ring[j0]]
-        
-        # Reorder ring to start from connection point
-        ordered = ring[j0:] + ring[:j0]
-        
-        path.extend(connect + ordered)
+        # Ring from the connection point, all the way round (POCKET-R3)
+        path.extend(closed_from(ring, j0))
         tail = path[-1]
     
     return path

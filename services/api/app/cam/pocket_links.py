@@ -45,6 +45,16 @@ def join_runs(runs: Iterable[Sequence[Point]]) -> List[Optional[Point]]:
     return out
 
 
+def closed_from(ring: Sequence[Point], start: int) -> List[Point]:
+    """The ring traversed from ``start`` all the way round, back to ``start`` (POCKET-R3).
+
+    Rings are stored as closed polygons without a repeated first point; a path
+    that stops at the last vertex leaves the closing edge uncut.
+    """
+    ordered = list(ring[start:]) + list(ring[:start])
+    return ordered + [ordered[0]] if len(ordered) > 1 else ordered
+
+
 def has_breaks(path: Sequence[Optional[Point]]) -> bool:
     return any(p is BREAK for p in path)
 
