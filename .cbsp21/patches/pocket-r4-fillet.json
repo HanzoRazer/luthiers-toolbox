@@ -1,0 +1,87 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POCKET_R4_FILLET",
+  "title": "fix(cam): fillets stay on their legs and only where another pass cuts what they skip (POCKET-R4)",
+  "intent": "Stack step 4 (owner order 2026-12-07; fillet ruling 2026-12-08). _fillet placed its tangent points at p1 - n*t, past the corner, so every filleted corner overshot: margin 0 + 0.5 mm fillet cut 6.70 mm2 outside the rectangle; default margin at stepover 0.6-0.7 cut 4.47-6.70 mm2. inject_min_fillet wrapped round open paths (filleting the endpoints against each other) and gave zero-length legs a direction. Owner ruling: the 99.9% reachable-area limit holds for every accepted corner_radius_min, so a fillet is kept only where the wood it skips is cut by another pass; otherwise the corner stays sharp. Six pocket routes stay blocked.",
+  "change_type": "bugfix",
+  "behavior_change": "0 mm2 cut outside for every tested radius, margin and stepover. Reachable area >= 99.9% for corner_radius_min 0.5-5 at stepover 0.45 and 0.7, identical at 0.5x, 1x and 2x point spacing. Wall- and island-ring corners stay sharp.",
+  "risk_level": "medium",
+  "risk_notes": "Fewer fillets than before (only where covered). One shapely coverage check per candidate corner (tens per plan).",
+  "base_sha": "51e9a01d39435aeca82cefec77a2ea2fc06af939",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r4-fillet.json",
+      "services/api/app/cam/adaptive_core_l2.py",
+      "services/api/app/cam/pocket_fillet_guard.py",
+      "services/api/tests/test_pocket_r1_adaptive_respace.py",
+      "services/api/tests/test_pocket_r4_fillet.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r4-fillet.json",
+      "services/api/app/cam/adaptive_core_l2.py",
+      "services/api/app/cam/pocket_fillet_guard.py",
+      "services/api/tests/test_pocket_r1_adaptive_respace.py",
+      "services/api/tests/test_pocket_r4_fillet.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "adaptive_core_l2._fillet: tangent points p1 + n*t; zero-length legs refused. inject_min_fillet: interior vertices only; new guard argument, without a guard every corner stays sharp. New app/cam/pocket_fillet_guard.py (FilletGuard: the sharp corner's swept legs must stay swept by the filleted corner plus other cutting segments, excluding legs of any sharp vertex). plan_adaptive_l2 builds the guard from the respaced path. New tests/test_pocket_r4_fillet.py; R1's margin-0/fillet-0.5 strict xfail removed (passes).",
+    "why_not_redundant": "Prior-work check (2026-12-07) found no unmerged work on these planners; stacked after #521 (merged)."
+  },
+  "verification": {
+    "commands_run": [
+      "Without fix: tests/test_pocket_r4_fillet.py + R1: 27 failed (tangent points, open-path endpoints, zero-length leg, 15 plan cases cutting outside, R1 fillet case), 30 passed (before the guard tests were added).",
+      "Guard bypassed (allows -> True, sign fix kept): 9 of 72 radius/stepover/spacing cases below 99.9%, worst 99.791%. With the guard: all pass.",
+      "With fix: R4 + R1 131 passed."
+    ]
+  },
+  "limitations": [
+    "util/poly_arc_smooth._fillet (N18 Spiral PolyCut, not the L1/L2 planners) draws its arc centred on the corner: PROPOSED, not reproduced, separate."
+  ],
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r4-fillet.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/app/cam/adaptive_core_l2.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "0 mm2 cut outside for every tested radius, margin and stepover. Reachable area >= 99.9% for corner_radius_min 0.5-5 at stepover 0.45 and 0.7, identical at 0.5x, 1x and 2x point spacing. Wall- and isla"
+    },
+    {
+      "path": "services/api/app/cam/pocket_fillet_guard.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "0 mm2 cut outside for every tested radius, margin and stepover. Reachable area >= 99.9% for corner_radius_min 0.5-5 at stepover 0.45 and 0.7, identical at 0.5x, 1x and 2x point spacing. Wall- and isla"
+    },
+    {
+      "path": "services/api/tests/test_pocket_r1_adaptive_respace.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r4_fillet.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-POCKET_R4_FILLET",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 2,
+      "low": 3
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Planner-internal change; no route, authority or schema change."
+  }
+}

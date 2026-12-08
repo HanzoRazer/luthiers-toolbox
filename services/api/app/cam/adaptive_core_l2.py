@@ -9,6 +9,7 @@ from .adaptive_core_l1 import (
 from .adaptive_spiralizer_utils import (
     adaptive_respace, compute_slowdown_factors, curvature
 )
+from .pocket_fillet_guard import FilletGuard
 from .pocket_links import LinkClearance, closed_from, has_breaks, join_runs, split_runs
 
 # =============================================================================
@@ -91,6 +92,8 @@ def _fillet(
     # Convert to numpy arrays for vector math
     v1 = np.array(p0, dtype=float) - np.array(p1, dtype=float)
     v2 = np.array(p2, dtype=float) - np.array(p1, dtype=float)
+    if np.linalg.norm(v1) < 1e-9 or np.linalg.norm(v2) < 1e-9:
+        return None  # POCKET-R4: a zero-length leg has no direction
     
     # Normalize vectors (add epsilon to avoid division by zero)
     n1 = v1 / (np.linalg.norm(v1) + 1e-12)
@@ -111,9 +114,10 @@ def _fillet(
     if t > max_t:
         return None
     
-    # Calculate tangency points
-    t1 = np.array(p1, float) + (-n1) * t
-    t2 = np.array(p1, float) + (-n2) * t
+    # Tangency points lie on the legs, t back from the corner toward p0 and p2.
+    # POCKET-R4: this used p1 - n*t, which put both points past the corner.
+    t1 = np.array(p1, float) + n1 * t
+    t2 = np.array(p1, float) + n2 * t
     
     # Calculate arc center via bisector method
     bisector = n1 + n2
@@ -162,11 +166,17 @@ def _fillet(
 
 def inject_min_fillet(
     path: List[Tuple[float, float]],
-    corner_radius_min: float
+    corner_radius_min: float,
+    guard: Optional[FilletGuard] = None,
 ) -> Tuple[List[Union[Tuple[float, float], Dict[str, Any]]], List[Dict[str, Any]]]:
-    """Insert arc fillets at sharp corners to prevent machine jerking."""
+    """Insert arc fillets at sharp corners to prevent machine jerking.
+
+    POCKET-R4: a fillet is kept only where ``guard`` confirms that the wood it
+    skips is cut by another pass; otherwise the corner stays sharp. Without a
+    guard every corner stays sharp.
+    """
     if has_breaks(path):  # POCKET-R2b: fillet each run on its own
-        done = [inject_min_fillet(run, corner_radius_min) for run in split_runs(path)]
+        done = [inject_min_fillet(run, corner_radius_min, guard) for run in split_runs(path)]
         return join_runs([m for m, _ in done]), [o for _, notes in done for o in notes]
     # Validate corner radius
     if not (MIN_CORNER_RADIUS_MM <= corner_radius_min <= MAX_CORNER_RADIUS_MM):
@@ -178,14 +188,16 @@ def inject_min_fillet(
     if len(path) < 3 or corner_radius_min <= 0:
         return path[:], []
     
-    mixed: List[Union[Tuple[float, float], Dict[str, Any]]] = []
+    mixed: List[Union[Tuple[float, float], Dict[str, Any]]] = [path[0]]
     overlays: List[Dict[str, Any]] = []
     n = len(path)
-    
-    for i in range(n):
-        p0 = path[(i - 1) % n]
+
+    # POCKET-R4: the path is open; only interior vertices are corners. This
+    # used to wrap around and fillet the endpoints against each other.
+    for i in range(1, n - 1):
+        p0 = path[i - 1]
         p1 = path[i]
-        p2 = path[(i + 1) % n]
+        p2 = path[i + 1]
         
         ang = _angle(p0, p1, p2)
         
@@ -193,7 +205,7 @@ def inject_min_fillet(
         if ang < math.radians(160):
             fillet_result = _fillet(p0, p1, p2, corner_radius_min)
             
-            if fillet_result:
+            if fillet_result and guard is not None and guard.allows(p0, p1, p2, *fillet_result):
                 arcdef, t1, t2 = fillet_result
                 
                 # Insert: tangency_point1 → arc → tangency_point2
@@ -211,7 +223,8 @@ def inject_min_fillet(
         
         # No fillet needed/possible, keep original point
         mixed.append(p1)
-    
+
+    mixed.append(path[-1])
     return mixed, overlays
 
 # =============================================================================
@@ -416,8 +429,9 @@ def plan_adaptive_l2(
     
     spiral = adaptive_respace(spiral, ds_min, ds_max, k_threshold=k_thresh)
     
-    # Inject fillets at sharp corners
-    mixed, fillet_notes = inject_min_fillet(spiral, corner_radius_min=corner_radius_min)
+    # Inject fillets at sharp corners, only where another pass cuts what they skip
+    guard = FilletGuard(spiral, tool_d / 2.0)
+    mixed, fillet_notes = inject_min_fillet(spiral, corner_radius_min=corner_radius_min, guard=guard)
 
     # Generate HUD overlays (tight radii + slowdowns)
     overlays = analyze_overloads(mixed, tool_d, corner_radius_min, feed_xy, slowdown_feed_pct)
