@@ -30,6 +30,7 @@ from app.rmos.cam.normalize_intent import (
     CamIntentValidationError,
 )
 from app.cam.pocketing import validate_pocket_design, pocket_params_from_intent
+from app.cam.pocket_links import depth_passes
 
 try:
     from app.cam.pocketing.feasibility import (
@@ -125,7 +126,7 @@ def _estimate_time(
         if path_pts[i] is None or path_pts[i - 1] is None:  # retract (POCKET-R2b)
             continue
         xy += math.hypot(path_pts[i][0] - path_pts[i - 1][0], path_pts[i][1] - path_pts[i - 1][1])
-    passes = max(1, math.ceil(pocket_depth / stepdown)) if stepdown > 0 else 1
+    passes = len(depth_passes(-pocket_depth, stepdown))  # POCKET-R6a
     cut_time = (xy / feed_xy) * 60 * passes if feed_xy > 0 else 0.0
     plunge_time = (pocket_depth / plunge_rate) * 60 if plunge_rate > 0 else 0.0
     return round(cut_time + plunge_time, 1)
@@ -261,7 +262,8 @@ async def generate_pocketing_intent_gcode(intent: CamIntentV1) -> PocketingInten
 
         depth = adaptation.pocket_depth_mm
         stepdown = adaptation.stepdown
-        num_passes = max(1, math.ceil(depth / stepdown)) if stepdown > 0 else 1
+        depths = depth_passes(-depth, stepdown)  # POCKET-R6a: raises ValueError if it cannot cut
+        num_passes = len(depths)
 
         lines: List[str] = [
             "(Pocketing Operation - L.1 Adaptive Core)",
@@ -274,8 +276,7 @@ async def generate_pocketing_intent_gcode(intent: CamIntentV1) -> PocketingInten
             "G4 P2 (Dwell for spindle)",
             f"G0 Z{adaptation.safe_z:.3f} (Safe height)",
         ]
-        for p in range(1, num_passes + 1):
-            z = -min(p * stepdown, depth)
+        for p, z in enumerate(depths, 1):
             lines.append(f"(--- Pass {p}: Z = {z:.3f} ---)")
             moves = to_toolpath(path, adaptation.feed_xy, z, adaptation.safe_z)
             lines.extend(_moves_to_gcode(moves))

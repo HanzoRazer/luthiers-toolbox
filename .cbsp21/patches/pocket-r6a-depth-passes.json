@@ -1,0 +1,144 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POCKET-R6a",
+  "title": "fix(cam): cut pockets in stepdown passes via one depth_passes (POCKET-R6a)",
+  "intent": "Handoff rev2 step 6a, decision D1: one depth-pass rule, ceil(|z|/stepdown - 1e-9) passes with the last exactly z_final, used by every pocket caller. /plan, the adaptive kernel and the blueprint CAM route cut a single pass at full depth; intent, inlay and feasibility counted 4 passes at 2.1/0.7.",
+  "change_type": "bugfix",
+  "behavior_change": "Pocket toolpaths from /plan, the adaptive kernel and the blueprint CAM route now step down in passes; intent, inlay and feasibility pass counts drop the float-overshoot extra pass. G-code routes stay refused (409) by the readiness gate.",
+  "risk_level": "medium",
+  "risk_notes": "Toolpath depth sequence changes for every pocket planner. Invalid depths stay refused before planning by feasibility rules F004 (z_rough >= 0) and F003 (stepdown <= 0); the blueprint route returns 422 on a ValueError from depth_passes.",
+  "base_sha": "9886b6579ee3ff9eba1a95514d0cee3f37f6b69b",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r6a-depth-passes.json",
+      "services/api/app/art_studio/_inlay_gcode_addon.py",
+      "services/api/app/cam/pocket_links.py",
+      "services/api/app/cam/pocketing/feasibility.py",
+      "services/api/app/cam/routers/pocketing/intent_router.py",
+      "services/api/app/routers/adaptive/plan_router.py",
+      "services/api/app/routers/blueprint_cam/blueprint_cam_core_router.py",
+      "services/api/app/services/adaptive_kernel.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_adaptive_router.py",
+      "services/api/tests/test_pocket_gcode_containment.py",
+      "services/api/tests/test_pocket_r6a_depth_passes.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r6a-depth-passes.json",
+      "services/api/app/art_studio/_inlay_gcode_addon.py",
+      "services/api/app/cam/pocket_links.py",
+      "services/api/app/cam/pocketing/feasibility.py",
+      "services/api/app/cam/routers/pocketing/intent_router.py",
+      "services/api/app/routers/adaptive/plan_router.py",
+      "services/api/app/routers/blueprint_cam/blueprint_cam_core_router.py",
+      "services/api/app/services/adaptive_kernel.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_adaptive_router.py",
+      "services/api/tests/test_pocket_gcode_containment.py",
+      "services/api/tests/test_pocket_r6a_depth_passes.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "pocket_links.depth_passes added; plan_router, adaptive_kernel, blueprint_cam_core_router loop it (slowdown re-applied per pass); intent_router, _inlay_gcode_addon, pocketing/feasibility use it. P-02 xfail removed and its sort bug fixed; test_adaptive_router multi-depth expectation changed; open item 25 added.",
+    "why_not_redundant": "Prior-work check (main, all branches, open PRs, worktrees, Lab, SPRINTS): no depth_passes or equivalent anywhere."
+  },
+  "verification": {
+    "commands_run": [
+      "tests/test_pocket_r6a_depth_passes.py + test_pocket_gcode_containment.py: without the app/ change 12 failed; with it all pass.",
+      "test_adaptive_router::test_multi_depth_passes: fails without the app/ change, passes with it.",
+      "Pre-push: 954 affected tests, 1 error = route_registered fixture (also on main, open item 13); technical-debt gates, repo gates, governance precommit/ci, fences all OK."
+    ]
+  },
+  "limitations": [
+    "Plunge feed (P-03) is step 6b.",
+    "Open item 25: 12 other generator files use the bare ceil(); not changed here."
+  ],
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r6a-depth-passes.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/app/art_studio/_inlay_gcode_addon.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Pocket toolpaths from /plan, the adaptive kernel and the blueprint CAM route now step down in passes; intent, inlay and feasibility pass counts drop the float-overshoot extra pass. G-code routes stay "
+    },
+    {
+      "path": "services/api/app/cam/pocket_links.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Pocket toolpaths from /plan, the adaptive kernel and the blueprint CAM route now step down in passes; intent, inlay and feasibility pass counts drop the float-overshoot extra pass. G-code routes stay "
+    },
+    {
+      "path": "services/api/app/cam/pocketing/feasibility.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Pocket toolpaths from /plan, the adaptive kernel and the blueprint CAM route now step down in passes; intent, inlay and feasibility pass counts drop the float-overshoot extra pass. G-code routes stay "
+    },
+    {
+      "path": "services/api/app/cam/routers/pocketing/intent_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Pocket toolpaths from /plan, the adaptive kernel and the blueprint CAM route now step down in passes; intent, inlay and feasibility pass counts drop the float-overshoot extra pass. G-code routes stay "
+    },
+    {
+      "path": "services/api/app/routers/adaptive/plan_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Pocket toolpaths from /plan, the adaptive kernel and the blueprint CAM route now step down in passes; intent, inlay and feasibility pass counts drop the float-overshoot extra pass. G-code routes stay "
+    },
+    {
+      "path": "services/api/app/routers/blueprint_cam/blueprint_cam_core_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Pocket toolpaths from /plan, the adaptive kernel and the blueprint CAM route now step down in passes; intent, inlay and feasibility pass counts drop the float-overshoot extra pass. G-code routes stay "
+    },
+    {
+      "path": "services/api/app/services/adaptive_kernel.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Pocket toolpaths from /plan, the adaptive kernel and the blueprint CAM route now step down in passes; intent, inlay and feasibility pass counts drop the float-overshoot extra pass. G-code routes stay "
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_adaptive_router.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_gcode_containment.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r6a_depth_passes.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-POCKET-R6a",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 7,
+      "low": 5
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Planner-internal change; no route, authority or schema change."
+  }
+}

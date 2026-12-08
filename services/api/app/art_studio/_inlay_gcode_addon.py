@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from fastapi.responses import Response
 
 from ..core.safety import safety_critical
+from ..cam.pocket_links import depth_passes
 from ..cam.adaptive_core_l1 import (
     plan_adaptive_l1,
     to_toolpath,
@@ -155,13 +156,8 @@ def generate_inlay_gcode(req: InlayGcodeRequest, logger) -> Response:
         f"G0 Z{req.safe_z_mm:.3f}",  # Retract to safe Z
     ])
 
-    # Calculate depth passes
-    total_depth = abs(req.pocket_depth_mm)
-    current_depth = 0.0
-    pass_depths = []
-    while current_depth < total_depth:
-        current_depth = min(current_depth + req.stepdown_mm, total_depth)
-        pass_depths.append(-current_depth)  # Negative Z
+    # POCKET-R6a: shared pass depths; the accumulating loop made 2.1 at 0.7 four passes.
+    pass_depths = depth_passes(-abs(req.pocket_depth_mm), req.stepdown_mm)
 
     # Generate toolpath for each shape
     for shape_idx, shape in enumerate(result.shapes):

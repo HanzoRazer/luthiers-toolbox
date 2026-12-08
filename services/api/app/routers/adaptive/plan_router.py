@@ -32,7 +32,7 @@ from ...cam.adaptive_core_l1 import (
     to_toolpath,
 )
 from ...cam.adaptive_core_l2 import plan_adaptive_l2
-from ...cam.pocket_links import split_runs
+from ...cam.pocket_links import depth_passes, split_runs
 from ...cam.feedtime import estimate_time
 from ...cam.feedtime_l3 import (
     jerk_aware_time,
@@ -213,18 +213,8 @@ def _slowdown_factors(pts: List[Any], body: PlanIn) -> List[float]:
     return factors
 
 
-def _build_moves_with_slowdown(
-    pts: List[Tuple[float, float]],
-    body: PlanIn,
-) -> List[Dict[str, Any]]:
-    """Generate toolpath moves with slowdown factors and session overrides."""
-    slowdown_factors = _slowdown_factors(pts, body)
-
-    moves = to_toolpath(
-        pts, body.feed_xy, body.z_rough, body.safe_z, lead_r=0.5,
-    )
-
-    # Inject slowdown metadata into cutting moves (MERGED FEATURE)
+def _apply_slowdown(moves: List[Dict[str, Any]], slowdown_factors: List[float]) -> None:
+    """Slowdown metadata and feed on the cutting moves of one pass (MERGED FEATURE)."""
     cutting_idx = 0
     for mv in moves:
         if mv.get("code") == "G1" and "x" in mv and "y" in mv:
@@ -234,6 +224,23 @@ def _build_moves_with_slowdown(
                 if "f" in mv:
                     mv["f"] = max(100.0, mv["f"] * factor)
                 cutting_idx += 1
+
+
+def _build_moves_with_slowdown(
+    pts: List[Tuple[float, float]],
+    body: PlanIn,
+) -> List[Dict[str, Any]]:
+    """Generate toolpath moves with slowdown factors and session overrides."""
+    slowdown_factors = _slowdown_factors(pts, body)
+
+    # POCKET-R6a: one pass per depth; the slowdown factors restart at each pass.
+    # A depth that cannot cut (z_rough >= 0, stepdown <= 0) is refused earlier by
+    # the feasibility policy (409, rules F004 and F003).
+    moves: List[Dict[str, Any]] = []
+    for z in depth_passes(body.z_rough, body.stepdown):
+        pass_moves = to_toolpath(pts, body.feed_xy, z, body.safe_z, lead_r=0.5)
+        _apply_slowdown(pass_moves, slowdown_factors)
+        moves.extend(pass_moves)
 
     # M.4 Live Learn: Apply session-only feed override
     if body.session_override_factor is not None:
