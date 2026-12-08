@@ -38,7 +38,7 @@ def test_stepovers_span_the_accepted_range():
 @pytest.mark.parametrize("boundary, islands", POCKETS)
 def test_l1_clears_the_reachable_area_at_every_stepover(boundary, islands, stepover):
     path = plan_adaptive_l1([boundary, *islands], TOOL, stepover, 2.0, MARGIN, "Spiral", 0.5)
-    report = measure_cut(to_toolpath(path, 1200.0, -2.0, 5.0), boundary, islands, TOOL, margin=MARGIN)
+    report = measure_cut(to_toolpath(path, 1200.0, -2.0, 5.0, feed_z=300.0), boundary, islands, TOOL, margin=MARGIN)
     assert report.outside_mm2 <= 1e-6, report.summary()
     assert report.percent_reachable_cleared >= REACH_PCT, report.summary()
 

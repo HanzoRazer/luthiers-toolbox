@@ -241,6 +241,7 @@ const {
   cornerRadiusMin,
   slowdownFeedPct,
   feedXY,
+  feedZ,
   units,
 } = usePocketSettings()
 
@@ -327,6 +328,7 @@ const pocketPlanning = usePocketPlanning(
     slowdownFeedPct,
     climb,
     feedXY,
+    feedZ,
     units,
     // Local trochoid/jerk settings
     useTrochoids,
@@ -359,7 +361,7 @@ const { loops, moves, stats, plan, previewNc, exportProgram, batchExport, buildB
 const optimizer = useOptimizer(
   {
     // From usePocketSettings
-    toolD, stepoverPct, stepdown, feedXY, units,
+    toolD, stepoverPct, stepdown, feedXY, feedZ, units,
     cornerRadiusMin, slowdownFeedPct, margin, strategy, climb,
     // Trochoid/jerk settings
     useTrochoids, trochoidRadius, trochoidPitch,

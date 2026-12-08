@@ -286,7 +286,7 @@ def plan_adaptive(
         smoothing_radius: Arc tolerance for rounded joins (mm)
         climb: Climb milling (True) or conventional (False)
         feed_xy: Cutting feed rate (mm/min)
-        feed_z: Plunge feed rate (mm/min) [not used in L.1]
+        feed_z: Plunge feed rate (mm/min), used for every plunge (POCKET-R6b)
         rapid: Rapid traverse rate (mm/min) [not used in L.1]
         safe_z: Safe retract height (mm)
         z_rough: Cutting depth (negative mm)
@@ -355,7 +355,8 @@ def plan_adaptive(
             z_rough=z,
             safe_z=safe_z,
             feed_xy=feed_xy,
-            lead_r=0.0  # No lead-in for now
+            lead_r=0.0,  # No lead-in for now
+            feed_z=feed_z,
         ))
     
     # Calculate statistics

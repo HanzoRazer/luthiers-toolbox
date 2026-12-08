@@ -32,6 +32,7 @@ SANE_ADAPTIVE = {
     "smoothing": 0.5,
     "climb": True,
     "feed_xy": 1200.0,
+    "feed_z": 300.0,  # POCKET-R6b: /gcode requires it; without it 422 precedes the 409
     "safe_z": 5.0,
     "z_rough": -1.5,
 }

@@ -52,6 +52,7 @@ export interface PocketPlanningConfig {
   slowdownFeedPct: Ref<number>
   climb: Ref<boolean>
   feedXY: Ref<number>
+  feedZ: Ref<number> // plunge feed; /gcode requires feed_z (POCKET-R6b)
   units: Ref<'mm' | 'inch'>
 
   // Local trochoid/jerk settings
@@ -129,6 +130,7 @@ export function usePocketPlanning(
       smoothing: 0.8,
       climb: config.climb.value,
       feed_xy: config.feedXY.value,
+      feed_z: config.feedZ.value,
       safe_z: 5,
       z_rough: -config.stepdown.value,
       post_id: config.postId.value,
@@ -160,6 +162,7 @@ export function usePocketPlanning(
       smoothing: 0.8,
       climb: config.climb.value,
       feed_xy: config.feedXY.value,
+      feed_z: config.feedZ.value,
       safe_z: 5,
       z_rough: -config.stepdown.value,
       corner_radius_min: config.cornerRadiusMin.value,
@@ -222,6 +225,7 @@ export function usePocketPlanning(
       smoothing: 0.8,
       climb: config.climb.value,
       feed_xy: config.feedXY.value,
+      feed_z: config.feedZ.value,
       safe_z: 5,
       z_rough: -config.stepdown.value,
       post_id: config.postId.value,
@@ -274,6 +278,7 @@ export function usePocketPlanning(
       smoothing: 0.8,
       climb: config.climb.value,
       feed_xy: config.feedXY.value,
+      feed_z: config.feedZ.value,
       safe_z: 5,
       z_rough: -config.stepdown.value,
       post_id: config.postId.value,

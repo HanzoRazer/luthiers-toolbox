@@ -271,7 +271,8 @@ async def blueprint_to_adaptive(
         raise HTTPException(status_code=422, detail=str(e))
     moves = []
     for z in depths:
-        moves.extend(to_toolpath(path_pts=path_pts, z_rough=z, safe_z=safe_z, feed_xy=feed_xy, lead_r=0.0))
+        moves.extend(to_toolpath(path_pts=path_pts, z_rough=z, safe_z=safe_z, feed_xy=feed_xy, lead_r=0.0,
+                                 feed_z=feed_z))
 
     # Calculate statistics
     total_length = 0.0

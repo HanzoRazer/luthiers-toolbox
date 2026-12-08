@@ -63,7 +63,7 @@ def test_first_ring_still_hugs_the_wall(boundary, islands, margin):
 @pytest.mark.parametrize("boundary, islands", POCKETS)
 def test_l1_cuts_nothing_outside(boundary, islands, strategy):
     path = plan_adaptive_l1([boundary, *islands], TOOL, STEPOVER, 2.0, 0.5, strategy, 0.8)
-    report = measure_cut(to_toolpath(path, 1200.0, -2.0, 5.0), boundary, islands, TOOL)
+    report = measure_cut(to_toolpath(path, 1200.0, -2.0, 5.0, feed_z=300.0), boundary, islands, TOOL)
     assert report.outside_mm2 <= 1e-6, report.summary()
 
 

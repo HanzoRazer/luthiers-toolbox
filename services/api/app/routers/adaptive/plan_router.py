@@ -238,16 +238,17 @@ def _build_moves_with_slowdown(
     # the feasibility policy (409, rules F004 and F003).
     moves: List[Dict[str, Any]] = []
     for z in depth_passes(body.z_rough, body.stepdown):
-        pass_moves = to_toolpath(pts, body.feed_xy, z, body.safe_z, lead_r=0.5)
+        pass_moves = to_toolpath(pts, body.feed_xy, z, body.safe_z, lead_r=0.5, feed_z=body.feed_z)
         _apply_slowdown(pass_moves, slowdown_factors)
         moves.extend(pass_moves)
 
-    # M.4 Live Learn: Apply session-only feed override
+    # M.4 Live Learn: Apply session-only feed override to the cuts only;
+    # plunges stay at feed_z (POCKET-R6b).
     if body.session_override_factor is not None:
         session_f = float(body.session_override_factor)
         if 0.5 <= session_f <= 1.5:
             for mv in moves:
-                if mv.get("code") == "G1" and "f" in mv:
+                if mv.get("code") == "G1" and "f" in mv and ("x" in mv or "y" in mv):
                     mv["f"] = max(100.0, mv["f"] * session_f)
                     if "meta" not in mv:
                         mv["meta"] = {}
@@ -396,7 +397,7 @@ def plan(body: PlanIn) -> PlanOut:
     # --- Toolpath generation ---
     moves = _build_moves_with_slowdown(pts, body)
     length, tight_segments, trochoid_arcs = _compute_move_stats(moves)
-    t_classic = estimate_time(moves, body.feed_xy, plunge_f=300, rapid_f=body.machine_rapid)
+    t_classic = estimate_time(moves, body.feed_xy, plunge_f=body.feed_z, rapid_f=body.machine_rapid)
     moves, t_jerk, caps = _apply_jerk_tagging(moves, body)
 
     # --- Statistics ---

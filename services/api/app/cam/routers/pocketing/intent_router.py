@@ -278,7 +278,7 @@ async def generate_pocketing_intent_gcode(intent: CamIntentV1) -> PocketingInten
         ]
         for p, z in enumerate(depths, 1):
             lines.append(f"(--- Pass {p}: Z = {z:.3f} ---)")
-            moves = to_toolpath(path, adaptation.feed_xy, z, adaptation.safe_z)
+            moves = to_toolpath(path, adaptation.feed_xy, z, adaptation.safe_z, feed_z=adaptation.plunge_rate)
             lines.extend(_moves_to_gcode(moves))
         lines.append("M5 (Spindle off)")
         lines.append("M30 (Program end)")

@@ -108,6 +108,8 @@ class PlanIn(BaseModel):
     smoothing: float = 0.5
     climb: bool = True
     feed_xy: float = 1200.0
+    # POCKET-R6b (D2): plunge feed; optional for planning, required for G-code.
+    feed_z: float = Field(300.0, gt=0, description="Plunge feed in mm/min")
     safe_z: float = 5.0
     z_rough: float = -1.5
     # L.2 parameters:
@@ -196,6 +198,8 @@ class GcodeIn(PlanIn):
         ...     adaptive_feed_override=AdaptiveFeedOverride(mode="inline_f")
         ... )
     """
+    # POCKET-R6b (D2): a G-code request must say its plunge feed; no default.
+    feed_z: float = Field(..., gt=0, description="Plunge feed in mm/min (required)")
     post_id: Optional[str] = None
     adaptive_feed_override: Optional[AdaptiveFeedOverride] = None
     job_name: Optional[str] = Field(

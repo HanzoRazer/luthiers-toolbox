@@ -27,6 +27,8 @@ export type AdaptivePlanIn = {
   climb?: boolean;
 
   feed_xy?: number;
+  /** Plunge feed, mm/min. Optional for /plan (server default 300); required for G-code (POCKET-R6b). */
+  feed_z?: number;
   safe_z?: number;
   z_rough?: number;
 
@@ -120,7 +122,7 @@ export const planAdaptive = (payload: AdaptivePlanIn) =>
  * @returns G-code string
  */
 export const exportAdaptiveGcode = async (
-  payload: AdaptivePlanIn & { post_id?: string }
+  payload: AdaptivePlanIn & { post_id?: string; feed_z: number }
 ): Promise<string> => {
   const res = await fetch(`${base}/cam/pocket/adaptive/gcode`, {
     method: "POST",

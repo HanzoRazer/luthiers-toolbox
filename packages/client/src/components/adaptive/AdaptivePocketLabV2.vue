@@ -220,7 +220,7 @@ import ExportConfigPanel from '@/components/pocket/ExportConfigPanel.vue'
 const cv = ref<HTMLCanvasElement | null>(null)
 
 // Pocket settings composable
-const { toolD, stepoverPct, stepdown, margin, strategy, climb, cornerRadiusMin, slowdownFeedPct, feedXY, units } =
+const { toolD, stepoverPct, stepdown, margin, strategy, climb, cornerRadiusMin, slowdownFeedPct, feedXY, feedZ, units } =
   usePocketSettings()
 
 // Adaptive feed presets composable
@@ -291,7 +291,7 @@ const { compareOpen, handleMakeDefault } = useCompareModal({ postId }, { afMode,
 const pocketPlanning = usePocketPlanning(
   {
     toolD, stepoverPct, stepdown, margin, strategy, cornerRadiusMin,
-    slowdownFeedPct, climb, feedXY, units,
+    slowdownFeedPct, climb, feedXY, feedZ, units,
     useTrochoids, trochoidRadius, trochoidPitch,
     jerkAware, machineAccel, machineJerk, cornerTol,
     postId, machineId, jobName,
@@ -310,7 +310,7 @@ const { loops, moves, stats, plan, previewNc, exportProgram, batchExport, buildB
 // Optimizer composable
 const optimizer = useOptimizer(
   {
-    toolD, stepoverPct, stepdown, feedXY, units,
+    toolD, stepoverPct, stepdown, feedXY, feedZ, units,
     cornerRadiusMin, slowdownFeedPct, margin, strategy, climb,
     useTrochoids, trochoidRadius, trochoidPitch,
     jerkAware, machineAccel, machineJerk, cornerTol,

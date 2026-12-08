@@ -190,6 +190,7 @@ class CAMSystemE2ETester:
             "stepover": 0.45,
             "stepdown": 2.0,
             "feed_xy": 1200.0,
+            "feed_z": 300.0,  # POCKET-R6b: required by /gcode
             "safe_z": 5.0,
             "z_rough": -2.0,
             "post_id": "GRBL",
@@ -263,6 +264,7 @@ class CAMSystemE2ETester:
             "tool_d": 6.0,
             "stepover": 0.45,
             "feed_xy": 1200.0,
+            "feed_z": 300.0,  # POCKET-R6b: required by /batch_export
             "safe_z": 5.0,
             "post_id": "GRBL",
             "modes": ["comment", "inline_f"],
