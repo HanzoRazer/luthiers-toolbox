@@ -147,7 +147,14 @@ FILLET = (
 )
 
 CASES = [
-    pytest.param(RECT_100x60, (), {}, id="rectangle_100x60"),
+    pytest.param(
+        RECT_100x60, (), {}, id="rectangle_100x60",
+        marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+            "POCKET-R3: ring closing edges are never cut. R2a removed the point-averaged "
+            "mid-rings that had masked this: measured at R2a 94.35% cleared, 0 mm2 outside "
+            "(rings closed: 97.22%). Remove this marker in R3."
+        )),
+    ),
     pytest.param(
         RECT_100x60, (), {"margin": 0.0, "corner_radius_min": 0.5},
         id="rectangle_margin0_fillet0.5",

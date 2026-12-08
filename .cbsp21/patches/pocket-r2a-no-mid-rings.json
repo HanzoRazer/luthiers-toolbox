@@ -1,0 +1,83 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POCKET_R2A_NO_MID_RINGS",
+  "title": "fix(cam): no point-averaged mid-rings (POCKET-R2a)",
+  "intent": "Stack step 2a of the pocket repair (owner order 2026-12-07). adaptive_local_stepover inserted rings whose point i averaged point i of two consecutive offset rings; those are not offsets and cut outside island and U pockets. The stage now returns the true offset rings only. Six pocket G-code routes stay blocked.",
+  "change_type": "bugfix",
+  "behavior_change": "plan_adaptive_l2 cuts only offset rings from build_offset_stacks_robust. Rectangle 100x60 (6 mm, stepover 0.45): path 1928 -> 1510 mm. target_stepover is range-checked but no longer changes geometry.",
+  "risk_level": "medium",
+  "risk_notes": "Removing the mid-rings exposes fault R3 (ring closing edges never cut): rectangle coverage 95.41% -> 94.35%; R1's rectangle acceptance is a strict xfail until R3.",
+  "base_sha": "e3764da063727865e012581cbb8c9cd2a43d9f88",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r2a-no-mid-rings.json",
+      "services/api/app/cam/adaptive_core_l2.py",
+      "services/api/tests/test_pocket_r1_adaptive_respace.py",
+      "services/api/tests/test_pocket_r2a_no_mid_rings.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r2a-no-mid-rings.json",
+      "services/api/app/cam/adaptive_core_l2.py",
+      "services/api/tests/test_pocket_r1_adaptive_respace.py",
+      "services/api/tests/test_pocket_r2a_no_mid_rings.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "adaptive_local_stepover keeps its input validation and returns list(rings). New tests/test_pocket_r2a_no_mid_rings.py: output rings are exactly the offset rings; the stage adds no swept area outside the pocket; target_stepover still validated. R1's rectangle cut case marked strict xfail (R3, measured 94.35%).",
+    "why_not_redundant": "Prior-work check 2026-12-07 (R1): no unmerged work on adaptive_core_l2.py / spiralizer files on any branch, worktree, open PR or Lab branch."
+  },
+  "verification": {
+    "commands_run": [
+      "Without fix: tests/test_pocket_r2a_no_mid_rings.py 5 failed, 3 passed. With fix: 8 passed.",
+      "Union of swept area outside, R1 main e3764da0: mid-rings island 385.53 mm2, U 378.54 mm2; rectangle 0.",
+      "Coverage check: rectangle rings closed 97.22% vs spiral as linked 94.35% (R3 fault).",
+      "Affected tests (pocket, planner, containment, inventory): 288 passed, 47 xfailed, 1 error (route_registered fixture, same on main).",
+      "technical_debt.yml steps all OK; file_size_gate OK; router_count 1228 = baseline; check_all precommit and ci OK.",
+      "Workflow replay: all planner checks pass except nightly trochoid (R5)."
+    ]
+  },
+  "limitations": [
+    "target_stepover has no geometric effect (flagged for R7, inputs).",
+    "Links, ring outlines, closing edges, fillet, trochoids, depth and feeds unchanged (later stack steps)."
+  ],
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r2a-no-mid-rings.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/app/cam/adaptive_core_l2.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "plan_adaptive_l2 cuts only offset rings from build_offset_stacks_robust. Rectangle 100x60 (6 mm, stepover 0.45): path 1928 -> 1510 mm. target_stepover is range-checked but no longer changes geometry."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r1_adaptive_respace.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r2a_no_mid_rings.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-POCKET_R2A_NO_MID_RINGS",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 1,
+      "low": 3
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Planner-internal change; no route, authority or schema change."
+  }
+}
