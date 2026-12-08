@@ -1,0 +1,96 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POCKET_R3_CLOSING_EDGES",
+  "title": "fix(cam): cut every offset ring all the way round (POCKET-R3)",
+  "intent": "Stack step 3 (owner order 2026-12-07). Rings are closed polygons stored without a repeated first point. Both linkers emitted each ring from its start vertex to its last vertex and moved on, so the closing edge was never cut: L.1 spiralize_linked, L.1 Lanes, L.2 true_spiral_from_rings. On the 100 x 60 rectangle the outer ring's 53 mm closing edge was left uncut. Every ring now returns to its start vertex. Six pocket G-code routes stay blocked.",
+  "change_type": "bugfix",
+  "behavior_change": "Coverage (6 mm tool, stepover 0.45): rectangle 94.31 -> 97.16%, island 93.88 -> 96.21%, U-shape 92.16 -> 95.11%; 0 mm2 outside throughout, L.1 and L.2 identical. R1's rectangle, island and U-shape acceptance cases pass; their strict xfail markers are removed.",
+  "risk_level": "low",
+  "risk_notes": "One extra point per ring. L.2 no longer repeats the connection point (zero-length segment).",
+  "base_sha": "f4fcbc65487c30faf21647509951e7d9d640c338",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r3-closing-edges.json",
+      "services/api/app/cam/adaptive_core_l1.py",
+      "services/api/app/cam/adaptive_core_l2.py",
+      "services/api/app/cam/pocket_links.py",
+      "services/api/tests/test_pocket_r1_adaptive_respace.py",
+      "services/api/tests/test_pocket_r3_closing_edges.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r3-closing-edges.json",
+      "services/api/app/cam/adaptive_core_l1.py",
+      "services/api/app/cam/adaptive_core_l2.py",
+      "services/api/app/cam/pocket_links.py",
+      "services/api/tests/test_pocket_r1_adaptive_respace.py",
+      "services/api/tests/test_pocket_r3_closing_edges.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "pocket_links.closed_from(ring, start): ring from start, all the way round, back to start. Used by L.1 spiralize_linked, L.1 Lanes and L.2 true_spiral_from_rings. New tests/test_pocket_r3_closing_edges.py. R1 test: three strict xfail markers removed (they XPASSed).",
+    "why_not_redundant": "Prior-work check (2026-12-07) found no unmerged work on these planners; stacked on #518 (2c)."
+  },
+  "verification": {
+    "commands_run": [
+      "Without fix: tests/test_pocket_r3_closing_edges.py 9 failed (5 to 10 ring edges uncut per case, first the outer ring's closing edge (96.49,3.51)-(96.49,56.49)). With fix: 9 passed.",
+      "R1 acceptance cases rectangle, island, U-shape: XPASS(strict) with the fix; markers removed; 12 passed, 1 xfailed (_fillet, R4)."
+    ]
+  },
+  "limitations": [
+    "Final acceptance (99.9% of the reachable area) needs a reachable-area metric: later in the stack.",
+    "L.2 ignores strategy (Lanes runs as Spiral): R7.",
+    "_fillet overshoot: R4."
+  ],
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r3-closing-edges.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/app/cam/adaptive_core_l1.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "Coverage (6 mm tool, stepover 0.45): rectangle 94.31 -> 97.16%, island 93.88 -> 96.21%, U-shape 92.16 -> 95.11%; 0 mm2 outside throughout, L.1 and L.2 identical. R1's rectangle, island and U-shape acc"
+    },
+    {
+      "path": "services/api/app/cam/adaptive_core_l2.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "Coverage (6 mm tool, stepover 0.45): rectangle 94.31 -> 97.16%, island 93.88 -> 96.21%, U-shape 92.16 -> 95.11%; 0 mm2 outside throughout, L.1 and L.2 identical. R1's rectangle, island and U-shape acc"
+    },
+    {
+      "path": "services/api/app/cam/pocket_links.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "Coverage (6 mm tool, stepover 0.45): rectangle 94.31 -> 97.16%, island 93.88 -> 96.21%, U-shape 92.16 -> 95.11%; 0 mm2 outside throughout, L.1 and L.2 identical. R1's rectangle, island and U-shape acc"
+    },
+    {
+      "path": "services/api/tests/test_pocket_r1_adaptive_respace.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r3_closing_edges.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-POCKET_R3_CLOSING_EDGES",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 3,
+      "low": 3
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Planner-internal change; no route, authority or schema change."
+  }
+}
