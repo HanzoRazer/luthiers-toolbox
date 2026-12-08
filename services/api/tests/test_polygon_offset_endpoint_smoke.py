@@ -133,6 +133,7 @@ def test_polygon_offset_json_link_mode(client):
 # Polygon Offset NC (Draft Lane)
 # =============================================================================
 
+@pytest.mark.xfail(strict=True, reason="POCKET-R5a: route refused with 409 (cuts outside the pocket) until it is repaired or retired (open item 3); remove this marker then (strict: an unexpected pass fails)")
 def test_polygon_offset_nc_returns_200(client):
     """POST /api/cam/polygon_offset.nc returns 200."""
     response = client.post("/api/cam/polygon_offset.nc", json={
@@ -156,6 +157,7 @@ def test_polygon_offset_nc_returns_gcode(client):
     assert "G" in content
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-R5a: route refused with 409 (cuts outside the pocket) until it is repaired or retired (open item 3); remove this marker then (strict: an unexpected pass fails)")
 def test_polygon_offset_nc_has_header(client):
     """NC G-code has standard header commands."""
     response = client.post("/api/cam/polygon_offset.nc", json={
@@ -170,6 +172,7 @@ def test_polygon_offset_nc_has_header(client):
     assert "G90" in content  # absolute mode
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-R5a: route refused with 409 (cuts outside the pocket) until it is repaired or retired (open item 3); remove this marker then (strict: an unexpected pass fails)")
 def test_polygon_offset_nc_inch_units(client):
     """NC with inch units uses G20."""
     response = client.post("/api/cam/polygon_offset.nc", json={
@@ -183,6 +186,7 @@ def test_polygon_offset_nc_inch_units(client):
     assert "G20" in content
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-R5a: route refused with 409 (cuts outside the pocket) until it is repaired or retired (open item 3); remove this marker then (strict: an unexpected pass fails)")
 def test_polygon_offset_nc_has_spindle(client):
     """NC G-code has spindle commands."""
     response = client.post("/api/cam/polygon_offset.nc", json={
@@ -196,6 +200,7 @@ def test_polygon_offset_nc_has_spindle(client):
     assert "M5" in content  # spindle off
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-R5a: route refused with 409 (cuts outside the pocket) until it is repaired or retired (open item 3); remove this marker then (strict: an unexpected pass fails)")
 def test_polygon_offset_nc_has_end(client):
     """NC G-code has program end."""
     response = client.post("/api/cam/polygon_offset.nc", json={
@@ -222,6 +227,7 @@ def test_polygon_offset_nc_draft_lane_header(client):
     assert lane is None or lane == "draft"
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-R5a: route refused with 409 (cuts outside the pocket) until it is repaired or retired (open item 3); remove this marker then (strict: an unexpected pass fails)")
 def test_polygon_offset_nc_arc_mode(client):
     """Arc link mode includes G2/G3 commands."""
     response = client.post("/api/cam/polygon_offset.nc", json={
@@ -236,6 +242,7 @@ def test_polygon_offset_nc_arc_mode(client):
     assert "G2" in content or "G1" in content
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-R5a: route refused with 409 (cuts outside the pocket) until it is repaired or retired (open item 3); remove this marker then (strict: an unexpected pass fails)")
 def test_polygon_offset_nc_linear_mode(client):
     """Linear link mode uses G1 moves."""
     response = client.post("/api/cam/polygon_offset.nc", json={

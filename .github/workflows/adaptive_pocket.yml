@@ -53,19 +53,22 @@ jobs:
             units     = "mm"
           } | ConvertTo-Json
 
-          $resp = Invoke-RestMethod -Uri "$ApiBase/api/cam/polygon_offset.nc" -Method POST -ContentType "application/json" -Body $body -TimeoutSec 60
-          if ([string]::IsNullOrWhiteSpace($resp)) { throw "Empty G-code" }
+          # POCKET-R5a: /api/cam/polygon_offset.nc is contained and must refuse
+          # with 409 (its program cuts outside the pocket). Anything else (a
+          # program, a 200, a 5xx, a different refusal) fails this step.
+          $r = Invoke-WebRequest -Uri "$ApiBase/api/cam/polygon_offset.nc" -Method POST -ContentType "application/json" -Body $body -TimeoutSec 60 -SkipHttpErrorCheck
+          Write-Host "HTTP status: $($r.StatusCode)"
+          Write-Host $r.Content
+          if ($r.StatusCode -ne 409) { throw "expected HTTP 409 (polygon offset contained), got $($r.StatusCode)" }
+          if ($r.Content -notmatch '"POCKET_GCODE_NOT_MANUFACTURING_QUALIFIED"') { throw "409 did not carry reason POCKET_GCODE_NOT_MANUFACTURING_QUALIFIED" }
+          Write-Host "N.17 polygon-offset correctly refused (POCKET-R5a)"
 
-          if ($resp -notmatch "\bG21\b") { throw "Missing G21" }
-          if ($resp -notmatch "\bG90\b") { throw "Missing G90" }
-          if ($resp -notmatch "\bG17\b") { throw "Missing G17" }
-          if ($resp -notmatch "\bM3\b")  { throw "Missing M3" }
-          if ($resp -notmatch "\bM5\b")  { throw "Missing M5" }
-
-          $arcCount = ([regex]::Matches($resp, '\bG[23]\b')).Count
-          if ($arcCount -le 4) { throw "Arc count too low: $arcCount" }
-
-          Write-Host "N.17 polygon-offset smoke passed with $arcCount arcs."
+          # Restore these checks (and remove the refusal checks above) when the
+          # route is repaired and reopened (open item 3):
+          # $resp = Invoke-RestMethod -Uri "$ApiBase/api/cam/polygon_offset.nc" -Method POST -ContentType "application/json" -Body $body -TimeoutSec 60
+          # if ($resp -notmatch "\bG21\b") { throw "Missing G21" }
+          # $arcCount = ([regex]::Matches($resp, '\bG[23]\b')).Count
+          # if ($arcCount -le 4) { throw "Arc count too low: $arcCount" }
       
       - name: Test adaptive pocket plan
         run: |

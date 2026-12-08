@@ -118,6 +118,7 @@ def test_polygon_permitting_fixture_preserves_the_program(
     assert len(memory_store.saved) == 1
 
 
+@pytest.mark.xfail(strict=True, reason="POCKET-R5a: route refused with 409 (cuts outside the pocket) until it is repaired or retired (open item 3); remove this marker then (strict: an unexpected pass fails)")
 def test_polygon_draft_sibling_still_emits(client):
     """Outside P-3 containment. The draft route is not fail-closed by this order."""
     pytest.importorskip("pyclipper")

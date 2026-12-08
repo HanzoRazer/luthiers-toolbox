@@ -81,6 +81,9 @@ def test_all_exposed_routes_are_represented():
         "vision_photo_to_gcode",
         "pocketing_intent_gcode",
         "inlay_pocket_gcode",
+        # POCKET-R5a: /api/cam/polygon_offset.nc, /api/cam/polygon_offset_n17.nc
+        "polygon_offset_nc",
+        "polygon_offset_n17_nc",
     }
 
 

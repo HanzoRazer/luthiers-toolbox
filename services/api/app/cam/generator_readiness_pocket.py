@@ -24,6 +24,18 @@ P-04  ``dxf-to-grbl`` passes ``z_final``/``feed``/``plunge``, which ``PlanIn``
 P-05  Island subtraction is not implemented (``CCEX-GAP-ISLAND-01``, warned in
       ``build_offset_stacks_robust``). Owner report 2026-12-07: pocketing can cut
       outside the pocket on U-shapes and through islands. Not witnessed here.
+
+POCKET-R5a (2026-12-08), on main ``d1e974ae``, same rectangle and tool, measured
+on the program text. Two polygon-offset routes missed by the first containment:
+
+PO-01 ``/api/cam/polygon_offset.nc`` insets its first ring by stepover x diameter,
+      not the tool radius, and never closes a ring: 141.6 mm2 cut outside and
+      88.7 % of reachable cleared (stepover 0.4, linear). With the default arc
+      links, 12 arcs end up to 93.2 mm off their circle: 9,183.7 mm2 outside if a
+      controller runs them; GRBL rejects them.
+PO-02 ``/api/cam/polygon_offset_n17.nc`` insets its first ring by ``stepover`` in mm
+      with a 3 mm tool radius: 249.9 mm2 outside at the default 2.0, 696.7 mm2 at
+      0.4 (linear); arc links 291.9 mm2 at the default.
 """
 
 from __future__ import annotations
@@ -59,6 +71,23 @@ _EXIT = (
     "pass count ceil(depth / stepdown); plunges at the plunge feed and XY moves at "
     "the XY feed; at least 95% of the pocket cleared; no cut outside the boundary "
     "or inside an island. Then a readiness decision recorded on evidence."
+)
+
+_PO01 = (
+    "PO-01 polygon_offset.nc: first ring inset by stepover x diameter, not the tool "
+    "radius; rings not closed: 141.6 mm2 outside, 88.7% of reachable cleared "
+    "(stepover 0.4, linear); arc links end up to 93.2 mm off their circle "
+    "(9,183.7 mm2 outside if run)"
+)
+_PO02 = (
+    "PO-02 polygon_offset_n17.nc: first ring inset by stepover in mm, not the tool "
+    "radius: 249.9 mm2 outside at the default 2.0, 696.7 mm2 at 0.4 (linear)"
+)
+_PO_WITNESS = "POCKET-R5a witness, main d1e974ae, 100x60 mm, 6 mm tool, measured on the program text"
+_PO_EXIT = (
+    "Ross decides between repair and retirement (open item 3). A repair reopens the "
+    "route only when its own program, read as text, cuts nothing outside the pocket "
+    "and clears at least 99.9% of reachable; then a readiness decision on evidence."
 )
 
 #: (route key, route, reason, findings)
@@ -104,7 +133,23 @@ _ROUTES: Tuple[Tuple[str, str, str, Tuple[str, ...]], ...] = (
         "island subtraction; plunges at the XY feed.",
         (_P03, _P05),
     ),
+    (
+        "polygon_offset_nc",
+        "POST /api/cam/polygon_offset.nc",
+        "POCKET-R5a: cuts outside the pocket; its arc links are invalid. The "
+        "Polygon Offset screen downloads from this route.",
+        (_PO_WITNESS, _PO01),
+    ),
+    (
+        "polygon_offset_n17_nc",
+        "POST /api/cam/polygon_offset_n17.nc",
+        "POCKET-R5a: cuts outside the pocket; the first ring is not inset by the "
+        "tool radius.",
+        (_PO_WITNESS, _PO02),
+    ),
 )
+
+_EXITS = {"polygon_offset_nc": _PO_EXIT, "polygon_offset_n17_nc": _PO_EXIT}
 
 POCKET_ROUTE_KEYS = frozenset(key for key, _, _, _ in _ROUTES)
 
@@ -116,8 +161,8 @@ def build_pocket_records(record_cls: Any, readiness_cls: Any) -> Dict[str, Any]:
             route=key,
             readiness=readiness_cls.BLOCKED,
             reason=f"{route}: {reason}",
-            exit_condition=_EXIT,
-            evidence=(_WITNESS, *findings),
+            exit_condition=_EXITS.get(key, _EXIT),
+            evidence=findings if key in _EXITS else (_WITNESS, *findings),
         )
         for key, route, reason, findings in _ROUTES
     }

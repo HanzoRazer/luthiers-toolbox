@@ -27,6 +27,7 @@ from typing import List, Optional, Tuple
 from fastapi import APIRouter, Response
 from pydantic import BaseModel
 
+from ...generator_readiness_pocket import _readiness_gate
 from ...polygon_offset_n17 import toolpath_offsets
 from ....util.gcode_emit_advanced import emit_xy_with_arcs
 from ....util.gcode_emit_basic import emit_xy_polyline_nc
@@ -57,7 +58,12 @@ class PolyOffsetReq(BaseModel):
 
 @router.post("/polygon_offset_n17.nc", response_class=Response)
 def polygon_offset(req: PolyOffsetReq) -> Response:
-    """Generate G-code for polygon offsetting with multiple passes."""
+    """Generate G-code for polygon offsetting with multiple passes.
+
+    POCKET-R5a: refused with 409 before generation; the program cuts outside the
+    pocket (``generator_readiness_pocket`` PO-02).
+    """
+    _readiness_gate("polygon_offset_n17_nc")
     paths = toolpath_offsets(
         req.polygon, req.tool_dia, req.stepover, req.inward, req.join_type, req.arc_tolerance
     )

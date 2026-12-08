@@ -2,7 +2,8 @@
 
 Three parts:
 
-1. Route refusal. Each of the six routes answers 409 with the readiness detail,
+1. Route refusal. Each of the eight routes (six pocket routes, plus the two
+   polygon-offset routes POCKET-R5a added) answers 409 with the readiness detail,
    carries no program, and never reaches its planner.
 2. Non-vacuity. With the readiness record swapped for a permitting one, the same
    request reaches the planner, so the gate is what stops it.
@@ -85,6 +86,16 @@ ROUTES = {
         "/api/art-studio/inlay/export-gcode",
         lambda: {"json": {}},
         [("app.art_studio.inlay_router", "generate_inlay_gcode")],
+    ),
+    "polygon_offset_nc": (
+        "/api/cam/polygon_offset.nc",
+        lambda: {"json": {"polygon": RECT, "tool_dia": TOOL, "stepover": 0.4}},
+        [("app.routers.polygon_offset_router", "generate_polygon_offset_nc_program")],
+    ),
+    "polygon_offset_n17_nc": (
+        "/api/cam/polygon_offset_n17.nc",
+        lambda: {"json": {"polygon": RECT, "tool_dia": TOOL}},
+        [("app.cam.routers.utility.polygon_router", "toolpath_offsets")],
     ),
 }
 

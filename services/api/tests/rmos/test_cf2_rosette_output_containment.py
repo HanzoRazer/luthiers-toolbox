@@ -494,6 +494,7 @@ def test_rex14_inventory_delta_moves_only_export_cnc():
     # POCKET-GCODE-CONTAINMENT-001 moved dxf-to-grbl, photo-to-gcode and inlay
     # export-gcode 12 -> 9 (the other three pocket routes were UNEXAMINED, not LIVE).
     ungoverned = [r for r in document["rows"] if r["containment"] == "LIVE_UNGOVERNED"]
-    assert len(ungoverned) == 9
+    # POCKET-R5a moved /api/cam/polygon_offset.nc 9 -> 8 (N17 was UNEXAMINED).
+    assert len(ungoverned) == 8
     # true-A: the PERMITTED_BY_AUTHORITY set remains empty.
     assert all(r["containment"] != "PERMITTED_BY_AUTHORITY" for r in document["rows"])

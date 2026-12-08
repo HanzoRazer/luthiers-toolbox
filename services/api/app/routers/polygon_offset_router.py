@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Literal, Tuple
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field
 
+from ..cam.generator_readiness_pocket import _readiness_gate
 from ..rmos.manufacturing_output_authority import (
     persist_authorized_manufacturing_output,
     require_manufacturing_output_authority,
@@ -124,7 +125,11 @@ def polygon_offset_nc(req: OffsetReq) -> Response:
 
     This is the draft/preview lane - no RMOS artifact persistence.
     For governed execution with full audit trail, use /polygon_offset_governed.nc.
+
+    POCKET-R5a: refused with 409 before generation; the program cuts outside the
+    pocket (``generator_readiness_pocket`` PO-01).
     """
+    _readiness_gate("polygon_offset_nc")
     program = generate_polygon_offset_nc_program(req)
     resp = Response(program, media_type="text/plain")
     resp.headers["X-ToolBox-Lane"] = "draft"
