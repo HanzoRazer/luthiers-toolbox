@@ -122,7 +122,11 @@ def test_client_declared_authority_cannot_unblock_the_sibling(client):
     payload.update({"safety": {"risk_level": "GREEN"}, "risk_level": "GREEN"})
 
     r = client.post(ADAPTIVE_GCODE, json=payload)
-    assert r.status_code == 409
+    # POCKET-R7a: PlanIn forbids unknown names, so client-declared authority
+    # fields are refused outright (422) before the readiness gate (was 409).
+    assert r.status_code == 422, r.text
+    forbidden = {e["loc"][-1] for e in r.json()["detail"] if e.get("type") == "extra_forbidden"}
+    assert forbidden == {"safety", "risk_level"}, r.text
     assert "M30" not in r.text
 
 
