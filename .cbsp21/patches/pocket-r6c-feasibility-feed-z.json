@@ -1,0 +1,85 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POCKET-R6c",
+  "title": "fix(rmos): adaptive feasibility reads the plan's plunge feed (POCKET-R6c)",
+  "intent": "Open item 28. compute_adaptive_feasibility set feed_z = feed_xy, a stopgap from before PlanIn carried feed_z (R6b), so rule F011 (feed_z > feed_xy, YELLOW) could never fire on /plan.",
+  "change_type": "bugfix",
+  "behavior_change": "Adaptive feasibility reads feed_z from the plan request and requires it. A plunge feed above the cut feed is now YELLOW (F011) and recorded on the run; YELLOW never blocks, so /plan, /gcode outcomes are unchanged. A raw adaptive request to /api/rmos/feasibility without feed_z is now reported unavailable instead of evaluated on an invented value.",
+  "risk_level": "low",
+  "risk_notes": "Only the recorded risk changes for plans with feed_z > feed_xy. Defaults (feed_z 300 < feed_xy 1200) are unaffected. No shipped client posts an adaptive request to /api/rmos/feasibility (Art Studio posts rosette contexts).",
+  "base_sha": "3aaebd277e5e6e390c087d65ef0f1e81cf586a0c",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r6c-feasibility-feed-z.json",
+      "services/api/app/rmos/api/rmos_feasibility_router.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/rmos/test_rmos_feasibility_authority.py",
+      "services/api/tests/test_pocket_r6c_feasibility_feed_z.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r6c-feasibility-feed-z.json",
+      "services/api/app/rmos/api/rmos_feasibility_router.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/rmos/test_rmos_feasibility_authority.py",
+      "services/api/tests/test_pocket_r6c_feasibility_feed_z.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "rmos_feasibility_router: feed_z added to _ADAPTIVE_REQUIRED_KEYS and read from the request; docstring and derived-input note corrected. Test model SANE_ADAPTIVE gains feed_z. Open item 28 closed.",
+    "why_not_redundant": "Prior-work check: no open PR or branch on F011 or feasibility feed_z; SPRINTS has none."
+  },
+  "verification": {
+    "commands_run": [
+      "Reproduced: feed_z 2000 with feed_xy 500 came back GREEN, rules_triggered [].",
+      "test_pocket_r6c_feasibility_feed_z.py: without the app/ change 4 failed, 1 passed (the F011-absent control); with it all 5 pass.",
+      "Pre-push: affected tests 787 passed except test_rmos_feasibility_authority (its plan-request model lacked feed_z; updated, 34 passed) and the fixture error also on main (open item 13); debt gates, repo gates, fences pass; replay passes except trochoid (refused on main too)."
+    ]
+  },
+  "limitations": [],
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r6c-feasibility-feed-z.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/app/rmos/api/rmos_feasibility_router.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "Adaptive feasibility reads feed_z from the plan request and requires it. A plunge feed above the cut feed is now YELLOW (F011) and recorded on the run; YELLOW never blocks, so /plan, /gcode outcomes a"
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/rmos/test_rmos_feasibility_authority.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r6c_feasibility_feed_z.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-POCKET-R6c",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 1,
+      "low": 4
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Planner-internal change; no route, authority or schema change."
+  }
+}

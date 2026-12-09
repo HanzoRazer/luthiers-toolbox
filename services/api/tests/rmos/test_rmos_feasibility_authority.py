@@ -45,6 +45,7 @@ SANE_ADAPTIVE = {
     "stepdown": 2.0,
     "z_rough": -1.5,
     "feed_xy": 1200.0,
+    "feed_z": 300.0,  # POCKET-R6c: a plan request carries its plunge feed (PlanIn default)
     "safe_z": 5.0,
     "strategy": "Spiral",
     "climb": True,
