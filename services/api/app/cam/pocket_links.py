@@ -16,6 +16,8 @@ from __future__ import annotations
 import math
 from typing import Iterable, List, Optional, Sequence, Tuple
 
+from .planner_input_error import PlannerInputError  # POCKET-R7e
+
 Point = Tuple[float, float]
 BREAK = None
 #: Matches the acceptance tolerance for cutting beyond the pocket (0.05 mm).
@@ -143,12 +145,12 @@ class LinkClearance:
 
 
 def depth_passes(z_final: float, stepdown: float) -> List[float]:
-    """Z of each pass, last exactly z_final. Raises ValueError if it cannot cut (POCKET-R6a).
+    """Z of each pass, last exactly z_final. Raises PlannerInputError if it cannot cut (POCKET-R6a).
 
     ``ceil(abs(z_final) / stepdown - 1e-9)`` passes: plain ``ceil(2.1 / 0.7)`` is 4,
     and accumulating ``stepdown`` gives 2.0999999999999996 then a repeat at 2.1.
     """
     if z_final >= 0 or stepdown <= 0:
-        raise ValueError(f"need z_final < 0 and stepdown > 0, got {z_final}, {stepdown}")
+        raise PlannerInputError(f"need z_final < 0 and stepdown > 0, got {z_final}, {stepdown}")
     n = max(1, math.ceil(-z_final / stepdown - 1e-9))
     return [-min(k * stepdown, -z_final) for k in range(1, n)] + [z_final]

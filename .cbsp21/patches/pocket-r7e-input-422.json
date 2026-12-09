@@ -1,0 +1,119 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POCKET-R7e",
+  "title": "fix(cam): planner input checks answer 422 naming the limit (POCKET-R7e)",
+  "intent": "Open item 27 (owner order 2026-12-08). Bad planner inputs on /plan (feed_xy 0, margin -1, slowdown_feed_pct 10, corner_radius_min 99) gave 500 from a ValueError raised by the planner's own input checks.",
+  "change_type": "bugfix",
+  "behavior_change": "Planner input checks raise PlannerInputError (a ValueError subclass); plan() turns only that into 422 PLANNER_INPUT_OUT_OF_RANGE with the check's message. Any other error, a plain ValueError included, stays 500. /sim, /plan_from_dxf, /gcode and /batch_export answer the same through plan() (the last two still answer 409 first from their readiness gate). slowdown_feed_pct 100 and corner_radius_min 0 are valid and mean off. Valid plans are unchanged.",
+  "risk_level": "low",
+  "risk_notes": "Only requests that already failed with 500 change, to 422. PlannerInputError subclasses ValueError, so outside callers that catch ValueError behave as before. Two of those callers still swallow any ValueError (open item 30).",
+  "base_sha": "d72936150ceab61b1baf02586b655330e4b66279",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r7e-input-422.json",
+      "services/api/app/cam/adaptive_core_l1.py",
+      "services/api/app/cam/adaptive_core_l2.py",
+      "services/api/app/cam/planner_input_error.py",
+      "services/api/app/cam/pocket_links.py",
+      "services/api/app/routers/adaptive/plan_router.py",
+      "services/api/app/routers/adaptive/planner_input_422.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_pocket_r7e_input_422.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r7e-input-422.json",
+      "services/api/app/cam/adaptive_core_l1.py",
+      "services/api/app/cam/adaptive_core_l2.py",
+      "services/api/app/cam/planner_input_error.py",
+      "services/api/app/cam/pocket_links.py",
+      "services/api/app/routers/adaptive/plan_router.py",
+      "services/api/app/routers/adaptive/planner_input_422.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_pocket_r7e_input_422.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "New app/cam/planner_input_error.py; adaptive_core_l1, adaptive_core_l2 and pocket_links raise it from every input check (AST test holds this); plan_router applies the 422 conversion from new routers/adaptive/planner_input_422.py (moved out to keep plan_router under 500 lines); open item 27 closed, 30 added.",
+    "why_not_redundant": "Prior-work check: no open PR or branch mapping planner ValueErrors to 422; SPRINTS and the Lab have none."
+  },
+  "verification": {
+    "commands_run": [
+      "Reproduced on /plan: feed_xy 0, margin -1, slowdown_feed_pct 10 and 100, corner_radius_min 0 and 99 all gave 500.",
+      "test_pocket_r7e_input_422.py: without the app/ change 16 of 18 failed (2 controls pass); with it all 18 pass. Re-run after the file-size refactor and the main merge: same.",
+      "Pre-push after merging main (#535): affected tests 981 passed, 3 skipped, 40 xfailed, 1 fixture error also on main (open item 13); debt gates, repo gates, fences pass; workflow replay passes except trochoid (refused on main too)."
+    ]
+  },
+  "limitations": [
+    "batch_router.batch_export and mvp_router.dxf_to_grbl still catch any ValueError (open item 30; mvp is step 8b)."
+  ],
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r7e-input-422.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/app/cam/adaptive_core_l1.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "Planner input checks raise PlannerInputError (a ValueError subclass); plan() turns only that into 422 PLANNER_INPUT_OUT_OF_RANGE with the check's message. Any other error, a plain ValueError included,"
+    },
+    {
+      "path": "services/api/app/cam/adaptive_core_l2.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "Planner input checks raise PlannerInputError (a ValueError subclass); plan() turns only that into 422 PLANNER_INPUT_OUT_OF_RANGE with the check's message. Any other error, a plain ValueError included,"
+    },
+    {
+      "path": "services/api/app/cam/planner_input_error.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "Planner input checks raise PlannerInputError (a ValueError subclass); plan() turns only that into 422 PLANNER_INPUT_OUT_OF_RANGE with the check's message. Any other error, a plain ValueError included,"
+    },
+    {
+      "path": "services/api/app/cam/pocket_links.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "Planner input checks raise PlannerInputError (a ValueError subclass); plan() turns only that into 422 PLANNER_INPUT_OUT_OF_RANGE with the check's message. Any other error, a plain ValueError included,"
+    },
+    {
+      "path": "services/api/app/routers/adaptive/plan_router.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "Planner input checks raise PlannerInputError (a ValueError subclass); plan() turns only that into 422 PLANNER_INPUT_OUT_OF_RANGE with the check's message. Any other error, a plain ValueError included,"
+    },
+    {
+      "path": "services/api/app/routers/adaptive/planner_input_422.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "Planner input checks raise PlannerInputError (a ValueError subclass); plan() turns only that into 422 PLANNER_INPUT_OUT_OF_RANGE with the check's message. Any other error, a plain ValueError included,"
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r7e_input_422.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-POCKET-R7e",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 6,
+      "low": 3
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Planner-internal change; no route, authority or schema change."
+  }
+}
