@@ -61,7 +61,7 @@ class PlanIn(BaseModel):
 
     Attributes:
         loops: List of closed polygons (first = outer boundary, rest = islands)
-        units: Unit system ("mm" or "inch", converted to mm internally)
+        units: Must be "mm"; anything else is refused with 422 UNITS_NOT_SUPPORTED (POCKET-R7b)
         tool_d: Tool diameter in units (0.5-50mm typical)
         stepover: Radial stepover as fraction of tool_d (0.3-0.7 typical)
         stepdown: Axial depth per pass in units (0.5-3mm typical)

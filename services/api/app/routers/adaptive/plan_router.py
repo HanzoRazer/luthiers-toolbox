@@ -65,8 +65,23 @@ router = APIRouter(tags=["cam-adaptive"])
 # ---------------------------------------------------------------------------
 
 
+#: POCKET-R7b (D4): refusal reason for any units other than millimetres.
+UNITS_NOT_SUPPORTED = "UNITS_NOT_SUPPORTED"
+
+
 def _validate_plan_inputs(body: PlanIn) -> None:
     """Validate plan request inputs. Raises HTTPException 400 on invalid input."""
+    # POCKET-R7b (D4): nothing converts inch to mm; an inch request was planned
+    # as if it were mm (25.4x too small). Refuse it rather than guess.
+    if body.units != "mm":
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "reason": UNITS_NOT_SUPPORTED,
+                "message": f"units {body.units!r} is not supported: send every length in millimetres with units=\"mm\"",
+            },
+        )
+
     if not body.loops:
         raise HTTPException(400, "Loops array cannot be empty")
 
