@@ -84,7 +84,6 @@ export interface CamParams {
   strategy: string
   layer_name: string
   climb: boolean
-  smoothing: number
   margin: number
 }
 
@@ -151,7 +150,6 @@ export function useBlueprintWorkflow(options: BlueprintWorkflowOptions = {}) {
     strategy: 'Spiral',
     layer_name: 'GEOMETRY',
     climb: true,
-    smoothing: 0.1,
     margin: 0.0,
   })
 

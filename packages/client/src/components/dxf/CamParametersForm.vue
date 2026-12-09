@@ -16,7 +16,6 @@ interface CamParams {
   strategy: string
   layer_name: string
   climb: boolean
-  smoothing: number
   margin: number
 }
 
