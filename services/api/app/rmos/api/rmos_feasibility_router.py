@@ -351,6 +351,7 @@ _ADAPTIVE_REQUIRED_KEYS = (
     "stepdown",
     "z_rough",
     "feed_xy",
+    "feed_z",  # POCKET-R6c: PlanIn carries the plunge feed since R6b
     "safe_z",
     "strategy",
     "climb",
@@ -371,16 +372,16 @@ def compute_adaptive_feasibility(
 
     The adaptive plan request (``PlanIn``) carries the rule engine's CAM
     parameters field-for-field, so this is a dispatch to an existing
-    evaluator, not a new one. Three ``FeasibilityInput`` fields have no source
+    evaluator, not a new one. Two ``FeasibilityInput`` fields have no source
     in the plan request and are recorded as derived in the result details:
 
     * ``layer_name`` - descriptive only; no rule reads it.
     * ``smoothing`` - removed from the plan request (POCKET-R7d); no rule
       reads it.
-    * ``feed_z`` - the plan request carries no plunge feed, so rule F011
-      (feed_z > feed_xy) has no data and is inert. It is set equal to
-      ``feed_xy`` so the rule neither fires on nor is suppressed by an
-      invented value.
+
+    ``feed_z`` is the plan request's own plunge feed (POCKET-R6c). It used to
+    be set equal to ``feed_xy``, which left rule F011 (feed_z > feed_xy)
+    unable to fire.
     """
     tool_id = str(tool_id or req.get("tool_id") or "adaptive:unknown")
 
@@ -409,7 +410,7 @@ def compute_adaptive_feasibility(
             stepdown=float(req["stepdown"]),
             z_rough=float(req["z_rough"]),
             feed_xy=feed_xy,
-            feed_z=feed_xy,
+            feed_z=float(req["feed_z"]),
             rapid=float(req.get("machine_rapid") or 0.0),
             safe_z=float(req["safe_z"]),
             strategy=str(req["strategy"]),
@@ -447,7 +448,6 @@ def compute_adaptive_feasibility(
                     "derived_inputs": {
                         "layer_name": "descriptive only; no rule reads it",
                         "smoothing": "removed from the plan request (POCKET-R7d); no rule reads it",
-                        "feed_z": "absent from plan request; set to feed_xy so rule F011 is inert",
                         "loop_count_hint": "len(loops) from the plan request",
                     },
                 },
