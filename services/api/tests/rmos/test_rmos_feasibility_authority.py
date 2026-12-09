@@ -48,7 +48,6 @@ SANE_ADAPTIVE = {
     "safe_z": 5.0,
     "strategy": "Spiral",
     "climb": True,
-    "smoothing": 0.5,
     "margin": 0.5,
     "machine_rapid": 3000.0,
     "loops": [{"pts": [[0, 0], [100, 0], [100, 60], [0, 60]]}],

@@ -4,7 +4,7 @@ from typing import List, Tuple, Dict, Any, Optional, Union, Literal
 import pyclipper
 from .adaptive_core_l1 import (
     build_offset_stacks_robust, polygon_area, spiralize_linked,
-    MIN_TOOL_DIAMETER_MM, MAX_TOOL_DIAMETER_MM, MIN_STEPOVER, MAX_STEPOVER
+    MIN_TOOL_DIAMETER_MM, MAX_TOOL_DIAMETER_MM,
 )
 from .adaptive_spiralizer_utils import (
     adaptive_respace, compute_slowdown_factors, curvature
@@ -233,7 +233,6 @@ def inject_min_fillet(
 
 def adaptive_local_stepover(
     rings: List[List[Tuple[float, float]]],
-    target_stepover: float,
     tool_d: float
 ) -> List[List[Tuple[float, float]]]:
     """Validate the stepover inputs and return the offset rings unchanged.
@@ -246,15 +245,8 @@ def adaptive_local_stepover(
     is added here. Consecutive rings alone do not clear the pocket once the step
     exceeds the tool radius (stepover above 0.5): a core deeper than the radius
     is left. build_offset_stacks_robust cuts that core (POCKET-R3c).
-    target_stepover is still range-checked but no longer changes the geometry.
+    POCKET-R7d: target_stepover, which only had a range check left, is removed.
     """
-    # Validate inputs
-    if not (MIN_STEPOVER <= target_stepover <= MAX_STEPOVER):
-        raise ValueError(
-            f"Target stepover must be in range [{MIN_STEPOVER}, {MAX_STEPOVER}], "
-            f"got: {target_stepover}"
-        )
-    
     if not (MIN_TOOL_DIAMETER_MM <= tool_d <= MAX_TOOL_DIAMETER_MM):
         raise ValueError(
             f"Tool diameter must be in range [{MIN_TOOL_DIAMETER_MM}, {MAX_TOOL_DIAMETER_MM}], "
@@ -394,9 +386,7 @@ def plan_adaptive_l2(
     stepdown: float,
     margin: float,
     strategy: Literal["Spiral", "Lanes"],
-    smoothing_radius: float,
     corner_radius_min: float,
-    target_stepover: float,
     feed_xy: float,
     slowdown_feed_pct: float,
     *,
@@ -414,14 +404,13 @@ def plan_adaptive_l2(
         tool_d=tool_d,
         stepover=stepover,
         margin=margin,
-        arc_tolerance_mm=max(0.05, min(1.0, smoothing_radius))
-    )
+    )  # POCKET-R7d: arc tolerance is OFFSET_ARC_TOL_MM whatever the caller asks
     
     if not rings:
         return {"path": [], "overlays": [], "fillets": 0}
 
     # Apply adaptive local stepover (densify near tight zones)
-    rings2 = adaptive_local_stepover(rings, target_stepover, tool_d)
+    rings2 = adaptive_local_stepover(rings, tool_d)
 
     # Link the rings; unsafe links become retracts (POCKET-R2b)
     clear = LinkClearance(loops[0], loops[1:], tool_d / 2.0 + margin)

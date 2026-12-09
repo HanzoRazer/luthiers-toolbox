@@ -67,13 +67,11 @@ class PlanIn(BaseModel):
         stepdown: Axial depth per pass in units (0.5-3mm typical)
         margin: Clearance from boundary in units (0.5-2mm typical)
         strategy: Toolpath strategy ("Spiral" or "Lanes")
-        smoothing: Arc tolerance for rounded joins in mm (0.05-1.0)
         climb: Climb milling (True) vs conventional (False)
         feed_xy: Cutting feed rate in units/min (800-2000 typical)
         safe_z: Retract height above work in units (5-10mm typical)
         z_rough: Cutting depth in units (negative, e.g., -1.5mm)
         corner_radius_min: Min fillet radius at sharp corners (L.2, 0.5-25mm)
-        target_stepover: Adaptive stepover target (L.2, 0.3-0.7)
         slowdown_feed_pct: Feed reduction % in tight curves (L.2, 20-80%)
         use_trochoids: Enable trochoidal milling (L.3, default False)
         trochoid_radius: Trochoidal arc radius in mm (L.3, 1-3mm)
@@ -85,7 +83,6 @@ class PlanIn(BaseModel):
         machine_jerk: Machine jerk limit in mm/s³ (L.3, 1000-3000)
         corner_tol_mm: Corner velocity tolerance in mm (L.3, 0.1-0.5)
         machine_profile_id: Machine profile ID for predictive feed (M.1)
-        adopt_overrides: Apply learned feed overrides (M.4, default False)
         session_override_factor: Live session feed scale (M.4)
 
     Example:
@@ -108,7 +105,6 @@ class PlanIn(BaseModel):
     stepdown: float = 2.0
     margin: float = 0.5
     strategy: str = "Spiral"
-    smoothing: float = 0.5
     climb: bool = True
     feed_xy: float = 1200.0
     # POCKET-R6b (D2): plunge feed; optional for planning, required for G-code.
@@ -117,7 +113,6 @@ class PlanIn(BaseModel):
     z_rough: float = -1.5
     # L.2 parameters:
     corner_radius_min: float = 1.0
-    target_stepover: float = 0.45
     slowdown_feed_pct: float = 60.0
     # L.3 parameters:
     use_trochoids: bool = False
@@ -135,10 +130,8 @@ class PlanIn(BaseModel):
         description="Machine profile ID for predictive feed modeling"
     )
     # M.4 parameters:
-    adopt_overrides: bool = Field(
-        default=False,
-        description="Apply learned feed overrides from training"
-    )
+    # POCKET-R7d: smoothing, target_stepover and adopt_overrides removed; none
+    # changed the cut (extra="forbid" now refuses them with 422).
     session_override_factor: Optional[float] = Field(
         default=None,
         description="Session-only feed scale (Live Learn)"

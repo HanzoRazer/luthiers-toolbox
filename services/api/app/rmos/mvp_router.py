@@ -129,7 +129,6 @@ async def dxf_to_grbl(
             safe_z=safe_z,
             strategy=strategy,
             climb=climb,
-            smoothing=smoothing,
         )
 
         plan_result = compute_plan(plan_in)

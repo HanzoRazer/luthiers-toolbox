@@ -104,7 +104,6 @@ class TestAdaptivePocketPlanning:
                 "stepdown": 1.5,
                 "margin": 0.8,  # Larger margin for island clearance
                 "strategy": "Spiral",
-                "smoothing": 0.3,  # Arc tolerance for rounded joins
                 "climb": True,
                 "feed_xy": 1200,
                 "safe_z": 5,
@@ -291,7 +290,6 @@ class TestAdaptiveSimulation:
                 "loops": sample_pocket_loops,  # Outer + island
                 "tool_d": 6.0,
                 "stepover": 0.45,
-                "smoothing": 0.3,
                 "strategy": "Spiral"
             }
         )
@@ -482,8 +480,7 @@ class TestAdaptiveIntegration:
                 "loops": sample_pocket_loops,
                 "tool_d": 6.0,
                 "stepover": 0.45,
-                "strategy": "Spiral",
-                "smoothing": 0.3
+                "strategy": "Spiral"
             }
         )
         assert plan_resp.status_code == 200

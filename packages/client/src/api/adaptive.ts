@@ -23,7 +23,6 @@ export type AdaptivePlanIn = {
   stepdown?: number;
   margin?: number;
   strategy?: "Spiral" | "Lanes";
-  smoothing?: number;
   climb?: boolean;
 
   feed_xy?: number;
@@ -34,7 +33,6 @@ export type AdaptivePlanIn = {
 
   // L.2 parameters
   corner_radius_min?: number;
-  target_stepover?: number;
   slowdown_feed_pct?: number;
 
   // L.3 parameters
@@ -51,7 +49,6 @@ export type AdaptivePlanIn = {
 
   // M.* parameters
   machine_profile_id?: string | null;
-  adopt_overrides?: boolean;
   session_override_factor?: number | null;
 };
 

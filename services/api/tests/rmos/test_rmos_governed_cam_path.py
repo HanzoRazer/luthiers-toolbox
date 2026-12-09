@@ -91,7 +91,6 @@ SANE_PLAN = {
     "stepdown": 2.0,
     "margin": 0.5,
     "strategy": "Spiral",
-    "smoothing": 0.5,
     "climb": True,
     "feed_xy": 1200.0,
     "safe_z": 5.0,

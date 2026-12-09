@@ -98,13 +98,11 @@ export function useAdaptiveKernelPayload(
       stepdown: stepdown.value,
       margin: margin.value,
       strategy: strategy.value,
-      smoothing: 0.5,
       climb: true,
       feed_xy: feedXY.value,
       safe_z: safeZ.value,
       z_rough: zRough.value,
       corner_radius_min: cornerRadiusMin.value,
-      target_stepover: targetStepover.value,
       slowdown_feed_pct: slowdownFeedPct.value,
       use_trochoids: useTrochoids.value,
       trochoid_radius: trochoidRadius.value,
@@ -116,7 +114,6 @@ export function useAdaptiveKernelPayload(
       machine_jerk: 2000,
       corner_tol_mm: 0.2,
       machine_profile_id: null,
-      adopt_overrides: false,
       session_override_factor: null
     }
   }

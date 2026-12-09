@@ -90,7 +90,7 @@ def test_planners_require_climb():
     from app.cam.adaptive_core_l1 import plan_adaptive_l1
     from app.cam.adaptive_core_l2 import plan_adaptive_l2
 
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError, match="climb"):
         plan_adaptive_l1([OUTER], TOOL, 0.45, 2.0, MARGIN, "Spiral", 0.5)  # type: ignore[call-arg]
-    with pytest.raises(TypeError):
-        plan_adaptive_l2([OUTER], TOOL, 0.45, 2.0, MARGIN, "Spiral", 0.5, 1.0, 0.45, 1200.0, 60.0)  # type: ignore[call-arg]
+    with pytest.raises(TypeError, match="climb"):
+        plan_adaptive_l2([OUTER], TOOL, 0.45, 2.0, MARGIN, "Spiral", 1.0, 1200.0, 60.0)  # type: ignore[call-arg]

@@ -58,13 +58,11 @@ export function useAdaptiveKernelPipeline(
               stepdown: inputForPipeline.stepdown,
               margin: inputForPipeline.margin,
               strategy: inputForPipeline.strategy,
-              smoothing: inputForPipeline.smoothing,
               climb: inputForPipeline.climb,
               feed_xy: inputForPipeline.feed_xy,
               safe_z: inputForPipeline.safe_z,
               z_rough: inputForPipeline.z_rough,
               corner_radius_min: inputForPipeline.corner_radius_min,
-              target_stepover: inputForPipeline.target_stepover,
               slowdown_feed_pct: inputForPipeline.slowdown_feed_pct,
               use_trochoids: inputForPipeline.use_trochoids,
               trochoid_radius: inputForPipeline.trochoid_radius,
@@ -76,7 +74,6 @@ export function useAdaptiveKernelPipeline(
               machine_jerk: inputForPipeline.machine_jerk,
               corner_tol_mm: inputForPipeline.corner_tol_mm,
               machine_profile_id: inputForPipeline.machine_profile_id,
-              adopt_overrides: inputForPipeline.adopt_overrides,
               session_override_factor: inputForPipeline.session_override_factor
             }
           }

@@ -37,7 +37,6 @@ ALLOWED_MACHINING_OVERRIDES = frozenset(
         "stepdown",
         "margin",
         "strategy",
-        "smoothing",
         "climb",
         "feed_xy",
         "safe_z",

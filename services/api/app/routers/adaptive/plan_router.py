@@ -399,9 +399,7 @@ def plan(body: PlanIn) -> PlanOut:
         stepdown=body.stepdown,
         margin=body.margin,
         strategy=body.strategy,
-        smoothing_radius=body.smoothing,
         corner_radius_min=body.corner_radius_min,
-        target_stepover=body.target_stepover,
         feed_xy=body.feed_xy,
         slowdown_feed_pct=body.slowdown_feed_pct,
         climb=body.climb,  # POCKET-R7c
