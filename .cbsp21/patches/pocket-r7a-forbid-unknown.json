@@ -1,0 +1,94 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POCKET-R7a",
+  "title": "fix(cam): refuse unknown planner inputs instead of dropping them (POCKET-R7a)",
+  "intent": "Handoff rev2 step 7a. P-04: PlanIn ignored unknown names, so /rmos/wrap/mvp/dxf-to-grbl's z_final, feed, plunge and rapid never reached the planner.",
+  "change_type": "bugfix",
+  "behavior_change": "An unknown name on /plan, /sim, /gcode, /batch_export (PlanIn and subclasses) is 422 extra_forbidden. mvp_router passes its depth and feeds under their real names.",
+  "risk_level": "medium",
+  "risk_notes": "Callers sending stray names now get 422. Checked: every workflow body to /plan validates against PlanIn; shipped AdaptiveLabView and the adaptive-kernel payload send known names. The unshipped Adaptive Pocket Lab's useOptimizer now gets 422 (owner: does not ship).",
+  "base_sha": "07a3ca4db5f08047bc82eb113e4c9907f42c40e1",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r7a-forbid-unknown.json",
+      "services/api/app/rmos/mvp_router.py",
+      "services/api/app/schemas/adaptive_schemas.py",
+      "services/api/tests/rmos/test_rmos_sibling_output_convergence.py",
+      "services/api/tests/test_pocket_gcode_containment.py",
+      "services/api/tests/test_pocket_r7a_unknown_inputs.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r7a-forbid-unknown.json",
+      "services/api/app/rmos/mvp_router.py",
+      "services/api/app/schemas/adaptive_schemas.py",
+      "services/api/tests/rmos/test_rmos_sibling_output_convergence.py",
+      "services/api/tests/test_pocket_gcode_containment.py",
+      "services/api/tests/test_pocket_r7a_unknown_inputs.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "PlanIn model_config extra=forbid; mvp_router names z_rough, feed_xy, feed_z, machine_rapid; P-04 xfail removed; new tests; sibling-convergence forged-authority test expects 422 extra_forbidden.",
+    "why_not_redundant": "Prior-work check: no extra=forbid on PlanIn on any branch or open PR."
+  },
+  "verification": {
+    "commands_run": [
+      "test_pocket_r7a_unknown_inputs.py + P-04: without the app/ change 8 failed, 1 passed; with it all pass. DXF route without the fix planned at -1.5/1200/300/3000 regardless of input.",
+      "Pre-push: affected tests (1 fixture error also on main, item 13), debt gates, repo gates, fences."
+    ]
+  },
+  "limitations": [
+    "mvp_router's remaining inputs, verdict and program builder are step 8b."
+  ],
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r7a-forbid-unknown.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/app/rmos/mvp_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "An unknown name on /plan, /sim, /gcode, /batch_export (PlanIn and subclasses) is 422 extra_forbidden. mvp_router passes its depth and feeds under their real names."
+    },
+    {
+      "path": "services/api/app/schemas/adaptive_schemas.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "An unknown name on /plan, /sim, /gcode, /batch_export (PlanIn and subclasses) is 422 extra_forbidden. mvp_router passes its depth and feeds under their real names."
+    },
+    {
+      "path": "services/api/tests/rmos/test_rmos_sibling_output_convergence.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_gcode_containment.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r7a_unknown_inputs.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-POCKET-R7a",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 2,
+      "low": 4
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Planner-internal change; no route, authority or schema change."
+  }
+}
