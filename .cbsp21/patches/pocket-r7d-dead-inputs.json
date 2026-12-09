@@ -1,0 +1,258 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POCKET-R7d",
+  "title": "fix(cam): remove planner inputs that change nothing (POCKET-R7d)",
+  "intent": "Handoff rev2 step 7d. smoothing, target_stepover and adopt_overrides were accepted but changed nothing, so a caller could believe a setting was applied when it was not.",
+  "change_type": "bugfix",
+  "behavior_change": "smoothing, target_stepover and adopt_overrides on /plan, /sim, /gcode, /batch_export are 422 extra_forbidden. The adaptive plan_from_dxf form no longer lists smoothing or target_stepover. Project overrides can no longer name smoothing. Plans are byte-identical.",
+  "risk_level": "medium",
+  "risk_notes": "Callers sending the three names now get 422. Senders updated: three workflows (23 bodies, all re-validated against PlanIn), tests, the client type and the orphaned adaptive_kernel payload. Shipped AdaptiveLabView never sent them. The mvp DXF form keeps its smoothing field until step 8b. The unshipped Adaptive Pocket Lab still sends them and gets 422 (owner: does not ship). vue-tsc 87 -> 87.",
+  "base_sha": "3c7541bbcaad1d55c11b02ad88f9c1b19746ff26",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r7d-dead-inputs.json",
+      ".github/workflows/adaptive_pocket.yml",
+      ".github/workflows/cam_essentials.yml",
+      ".github/workflows/proxy_adaptive.yml",
+      "packages/client/src/api/adaptive.ts",
+      "packages/client/src/views/adaptive_kernel/composables/useAdaptiveKernelPayload.ts",
+      "packages/client/src/views/adaptive_kernel/composables/useAdaptiveKernelPipeline.ts",
+      "services/api/app/cam/adaptive_core_l2.py",
+      "services/api/app/cam/project_adapter.py",
+      "services/api/app/rmos/api/rmos_feasibility_router.py",
+      "services/api/app/rmos/mvp_router.py",
+      "services/api/app/routers/adaptive/dxf_router.py",
+      "services/api/app/routers/adaptive/plan_router.py",
+      "services/api/app/schemas/adaptive_schemas.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/rmos/test_manufacturing_authority_stage2.py",
+      "services/api/tests/rmos/test_rmos_feasibility_authority.py",
+      "services/api/tests/rmos/test_rmos_governed_cam_path.py",
+      "services/api/tests/rmos/test_rmos_sibling_output_convergence.py",
+      "services/api/tests/test_adaptive_router.py",
+      "services/api/tests/test_pocket_r2a_no_mid_rings.py",
+      "services/api/tests/test_pocket_r2b_links.py",
+      "services/api/tests/test_pocket_r2c_ring_outlines.py",
+      "services/api/tests/test_pocket_r3_closing_edges.py",
+      "services/api/tests/test_pocket_r7c_lanes_climb.py",
+      "services/api/tests/test_pocket_r7d_dead_inputs.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r7d-dead-inputs.json",
+      ".github/workflows/adaptive_pocket.yml",
+      ".github/workflows/cam_essentials.yml",
+      ".github/workflows/proxy_adaptive.yml",
+      "packages/client/src/api/adaptive.ts",
+      "packages/client/src/views/adaptive_kernel/composables/useAdaptiveKernelPayload.ts",
+      "packages/client/src/views/adaptive_kernel/composables/useAdaptiveKernelPipeline.ts",
+      "services/api/app/cam/adaptive_core_l2.py",
+      "services/api/app/cam/project_adapter.py",
+      "services/api/app/rmos/api/rmos_feasibility_router.py",
+      "services/api/app/rmos/mvp_router.py",
+      "services/api/app/routers/adaptive/dxf_router.py",
+      "services/api/app/routers/adaptive/plan_router.py",
+      "services/api/app/schemas/adaptive_schemas.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/rmos/test_manufacturing_authority_stage2.py",
+      "services/api/tests/rmos/test_rmos_feasibility_authority.py",
+      "services/api/tests/rmos/test_rmos_governed_cam_path.py",
+      "services/api/tests/rmos/test_rmos_sibling_output_convergence.py",
+      "services/api/tests/test_adaptive_router.py",
+      "services/api/tests/test_pocket_r2a_no_mid_rings.py",
+      "services/api/tests/test_pocket_r2b_links.py",
+      "services/api/tests/test_pocket_r2c_ring_outlines.py",
+      "services/api/tests/test_pocket_r3_closing_edges.py",
+      "services/api/tests/test_pocket_r7c_lanes_climb.py",
+      "services/api/tests/test_pocket_r7d_dead_inputs.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "PlanIn drops the three fields; plan_adaptive_l2 drops smoothing_radius and target_stepover; adaptive_local_stepover drops target_stepover; dxf_router drops two form fields; project_adapter override allowlist drops smoothing; feasibility no longer requires smoothing (derived 0.0, noted; no rule reads it); senders updated; open items 28 and 29.",
+    "why_not_redundant": "Prior-work check: no open PR or branch removing these inputs; SPRINTS and the Lab have none."
+  },
+  "verification": {
+    "commands_run": [
+      "Measured before removal: smoothing 0.05/0.5/1.0 and target_stepover 0.3/0.7 gave identical moves on rectangle, island, L and triangle pockets.",
+      "test_pocket_r7d_dead_inputs.py: without the app/ change 10 failed, 1 passed (control); with it 11 passed.",
+      "Plan fingerprint ba1d3e2df2582f07 before and after; workflow replay lengths and move counts unchanged.",
+      "vue-tsc --noEmit: 87 errors before and after, identical list.",
+      "Pre-push after merging main: affected tests 772 passed, 1 fixture error also on main (open item 13); debt gates, repo gates, fences pass; workflow replay passes except trochoid (refused on main too)."
+    ]
+  },
+  "limitations": [
+    "plan_adaptive_l1's smoothing_radius is dead too but its callers (intent, blueprint, kernel, inlay) are outside the /plan family: open item 29.",
+    "The mvp DXF form's smoothing and rapid fields are step 8b."
+  ],
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r7d-dead-inputs.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": ".github/workflows/adaptive_pocket.yml",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "smoothing, target_stepover and adopt_overrides on /plan, /sim, /gcode, /batch_export are 422 extra_forbidden. The adaptive plan_from_dxf form no longer lists smoothing or target_stepover. Project over"
+    },
+    {
+      "path": ".github/workflows/cam_essentials.yml",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "smoothing, target_stepover and adopt_overrides on /plan, /sim, /gcode, /batch_export are 422 extra_forbidden. The adaptive plan_from_dxf form no longer lists smoothing or target_stepover. Project over"
+    },
+    {
+      "path": ".github/workflows/proxy_adaptive.yml",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "smoothing, target_stepover and adopt_overrides on /plan, /sim, /gcode, /batch_export are 422 extra_forbidden. The adaptive plan_from_dxf form no longer lists smoothing or target_stepover. Project over"
+    },
+    {
+      "path": "packages/client/src/api/adaptive.ts",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "smoothing, target_stepover and adopt_overrides on /plan, /sim, /gcode, /batch_export are 422 extra_forbidden. The adaptive plan_from_dxf form no longer lists smoothing or target_stepover. Project over"
+    },
+    {
+      "path": "packages/client/src/views/adaptive_kernel/composables/useAdaptiveKernelPayload.ts",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "smoothing, target_stepover and adopt_overrides on /plan, /sim, /gcode, /batch_export are 422 extra_forbidden. The adaptive plan_from_dxf form no longer lists smoothing or target_stepover. Project over"
+    },
+    {
+      "path": "packages/client/src/views/adaptive_kernel/composables/useAdaptiveKernelPipeline.ts",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "smoothing, target_stepover and adopt_overrides on /plan, /sim, /gcode, /batch_export are 422 extra_forbidden. The adaptive plan_from_dxf form no longer lists smoothing or target_stepover. Project over"
+    },
+    {
+      "path": "services/api/app/cam/adaptive_core_l2.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "smoothing, target_stepover and adopt_overrides on /plan, /sim, /gcode, /batch_export are 422 extra_forbidden. The adaptive plan_from_dxf form no longer lists smoothing or target_stepover. Project over"
+    },
+    {
+      "path": "services/api/app/cam/project_adapter.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "smoothing, target_stepover and adopt_overrides on /plan, /sim, /gcode, /batch_export are 422 extra_forbidden. The adaptive plan_from_dxf form no longer lists smoothing or target_stepover. Project over"
+    },
+    {
+      "path": "services/api/app/rmos/api/rmos_feasibility_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "smoothing, target_stepover and adopt_overrides on /plan, /sim, /gcode, /batch_export are 422 extra_forbidden. The adaptive plan_from_dxf form no longer lists smoothing or target_stepover. Project over"
+    },
+    {
+      "path": "services/api/app/rmos/mvp_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "smoothing, target_stepover and adopt_overrides on /plan, /sim, /gcode, /batch_export are 422 extra_forbidden. The adaptive plan_from_dxf form no longer lists smoothing or target_stepover. Project over"
+    },
+    {
+      "path": "services/api/app/routers/adaptive/dxf_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "smoothing, target_stepover and adopt_overrides on /plan, /sim, /gcode, /batch_export are 422 extra_forbidden. The adaptive plan_from_dxf form no longer lists smoothing or target_stepover. Project over"
+    },
+    {
+      "path": "services/api/app/routers/adaptive/plan_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "smoothing, target_stepover and adopt_overrides on /plan, /sim, /gcode, /batch_export are 422 extra_forbidden. The adaptive plan_from_dxf form no longer lists smoothing or target_stepover. Project over"
+    },
+    {
+      "path": "services/api/app/schemas/adaptive_schemas.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "smoothing, target_stepover and adopt_overrides on /plan, /sim, /gcode, /batch_export are 422 extra_forbidden. The adaptive plan_from_dxf form no longer lists smoothing or target_stepover. Project over"
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/rmos/test_manufacturing_authority_stage2.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/rmos/test_rmos_feasibility_authority.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/rmos/test_rmos_governed_cam_path.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/rmos/test_rmos_sibling_output_convergence.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_adaptive_router.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r2a_no_mid_rings.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r2b_links.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r2c_ring_outlines.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r3_closing_edges.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r7c_lanes_climb.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r7d_dead_inputs.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-POCKET-R7d",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 13,
+      "low": 13
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Planner-internal change; no route, authority or schema change."
+  }
+}
