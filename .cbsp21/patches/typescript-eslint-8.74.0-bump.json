@@ -1,0 +1,79 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "TYPESCRIPT_ESLINT_8_74_0_BUMP",
+  "title": "build(deps-dev): bump @typescript-eslint/parser and @typescript-eslint/eslint-plugin to 8.74.0 in /packages/client",
+  "intent": "Routine Dependabot currency, no advisory. Lint-only devDependencies. Dependabot opened the parser (#510) and the plugin (#511) as separate PRs; on the owner's instruction the plugin bump is folded into #510 so the pair moves together, as typescript-eslint requires (plugin 8.74.0 declares peer @typescript-eslint/parser ^8.74.0). Authored by hand because Dependabot cannot author a manifest and CBSP21-NOBORROW-001 makes a borrowed one invalid.",
+  "change_type": "chore",
+  "behavior_change": "None at runtime: lint tooling only, not in the client bundle. Lockfile enumerated by parsing the trees to JSON. Dependabot's #510 head 7f4a5812 (parser only) left the plugin and its internals at 8.72.1, so npm nested a second copy of seven @typescript-eslint packages plus eslint-visitor-keys 5.0.1 and minimatch 11.0.10 under node_modules/@typescript-eslint/parser (405 -> 414 entries) and flipped the `peer` flag on 15 unchanged entries. #511's head 7c76879f (plugin) moved the whole family to 8.74.0 with no nested copies (405 -> 407). This branch merges origin/main (#509 konva) and rebuilds the lockfile as main's lockfile + #511's 12 entry changes + both root ranges at ^8.74.0, with main's peer flags kept: 405 -> 407 entries, 10 @typescript-eslint packages 8.72.1 -> 8.74.0, 2 added (@typescript-eslint/typescript-estree/node_modules/minimatch 11.0.10 and its new dependency @isaacs/nonrecursive-glob-match 1.1.0), 0 removed, 0 nested @typescript-eslint copies.",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/typescript-eslint-8.74.0-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/typescript-eslint-8.74.0-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "packages/client/package.json declares @typescript-eslint/parser ^8.74.0 (was ^8.71.2) and @typescript-eslint/eslint-plugin ^8.74.0 (was ^8.72.1). packages/client/package-lock.json resolves the @typescript-eslint family (eslint-plugin, parser, project-service, scope-manager, tsconfig-utils, type-utils, types, typescript-estree, utils, visitor-keys) at 8.74.0 and adds typescript-estree's nested minimatch 11.0.10 with @isaacs/nonrecursive-glob-match 1.1.0.",
+    "why_not_redundant": "Dependabot currency. Supersedes #511 (same plugin bump): once this merges, #511 is redundant and should be closed rather than merged.",
+    "what_did_not_change": "No source file. No ESLint, build or test configuration. No production dependency. The top-level minimatch stays 10.2.6 (minimatch 11 is nested under typescript-estree only). Lockfile `peer` flags stay as on main."
+  },
+  "verification": {
+    "commands_run": [
+      "lockfile JSON enumeration: base fc2e6421 vs #510 head 7f4a5812 -> 405->414, 9 added (nested parser copies), 1 version change, 15 peer-only; vs #511 head 7c76879f -> 405->407, 10 version changes, 2 added",
+      "lockfile rebuilt as origin/main + #511's entry changes + both root ranges; serializer round-trips main's lockfile byte-for-byte; parser 8.74.0 entry identical in #510 and #511 apart from `peer`",
+      "npm view: parser/eslint-plugin 8.74.0 and minimatch 11.0.10 published by GitHub Actions (typescript-eslint / isaacs release pipelines), @isaacs/nonrecursive-glob-match 1.1.0 by isaacs; no install hooks; peer typescript >=4.8.4 <6.1.0 covers the client's ^6.0.3; eslint ^8.57.0 covered",
+      "npm ci --ignore-scripts on the rebuilt lockfile -> added 400 packages; npm ls: parser and eslint-plugin 8.74.0, deduped, no invalid or unmet peer",
+      "eslint . --ext .ts,.vue --format json under 8.74.0 -> 1486 files, 34 errors, 6967 warnings, 0 fatal",
+      "npm i --no-save the family at 8.72.1 (lockfile untouched, cmp) and the same eslint run -> identical multiset of (file, rule, severity, line, column): 7001 findings both sides, 0 only-old, 0 only-new",
+      "python scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD",
+      "python scripts/ci/check_cbsp21_gate.py --changed-files .cbsp21/patches/typescript-eslint-8.74.0-bump.json packages/client/package.json packages/client/package-lock.json"
+    ],
+    "manual_verifications": [
+      "Lockfile was enumerated by parsing JSON trees, NOT by reading the diff view (PR #296 precedent).",
+      "The 34 lint errors and 6967 warnings exist identically on 8.72.1; they are pre-existing, not introduced by this bump.",
+      "Folding in the plugin bump was the owner's explicit instruction (2026-12-08) after the parser/plugin skew was raised."
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/package.json",
+      "intent": "Declared devDependency bumps for the parser and plugin, inside the existing ^8 range.",
+      "risk": "low",
+      "behavior_change": "None at runtime."
+    },
+    {
+      "path": "packages/client/package-lock.json",
+      "intent": "Resolved @typescript-eslint family at 8.74.0 with no nested copies; Dependabot's peer-flag churn not carried.",
+      "risk": "low",
+      "behavior_change": "None at runtime. 10 dev-only upward movements in one family, 2 dev-only additions."
+    },
+    {
+      "path": ".cbsp21/patches/typescript-eslint-8.74.0-bump.json",
+      "intent": "Per-PR CBSP21 patch manifest.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-08-TYPESCRIPT-ESLINT-8-74-0",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 1
+    },
+    "findings": [
+      "LOW: #511 (the same plugin bump) stays open after this merges and must be closed, not merged; its lockfile would conflict with this one."
+    ],
+    "acknowledged": true,
+    "acknowledgement_notes": "Lint tooling bump; no architectural surface."
+  }
+}
