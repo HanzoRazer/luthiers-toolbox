@@ -3,7 +3,7 @@ import math
 from typing import List, Tuple, Dict, Any, Optional, Literal
 import pyclipper
 
-from .pocket_links import LinkClearance, closed_from, split_runs
+from .pocket_links import LinkClearance, closed_from, lanes_from_rings, orient_for_cut, split_runs
 
 from app.core.safety import safety_critical
 
@@ -409,8 +409,13 @@ def plan_adaptive_l1(
     margin: float,
     strategy: Literal["Spiral", "Lanes"],
     smoothing_radius: float,
+    *,
+    climb: bool,
 ) -> List[Tuple[float, float]]:
-    """Plan adaptive pocket toolpath with robust offsetting and island handling."""
+    """Plan adaptive pocket toolpath with robust offsetting and island handling.
+
+    POCKET-R7c: ``climb`` has no default; conventional (False) reverses every ring.
+    """
     # Validate inputs (fail-safe)
     if not loops or len(loops[0]) < 3:
         raise ValueError("At least one loop with 3+ vertices required")
@@ -453,17 +458,12 @@ def plan_adaptive_l1(
         raise ValueError("No valid offset rings generated (pocket too small or tool too large)")
     
     clear = LinkClearance(outer, islands, tool_d / 2.0 + margin)
+    rings = orient_for_cut(rings, climb=climb)  # POCKET-R7c
 
-    # Apply strategy: Spiral (continuous) or Lanes (discrete)
+    # Apply strategy: Spiral (continuous) or Lanes (discrete, shared with L.2)
     if strategy.lower().startswith("spiral"):
         path = spiralize_linked(rings, clear)
     else:
-        # "lanes": discrete passes, each ring from its own start; a link is cut
-        # only if proven clear, otherwise retract (POCKET-R2b; this used to
-        # flatten every ring into one continuous cut).
-        path = []
-        for ring in rings:
-            clear.link(path, ring[0])
-            path.extend(closed_from(ring, 0))
+        path = lanes_from_rings(rings, clear)
     
     return path

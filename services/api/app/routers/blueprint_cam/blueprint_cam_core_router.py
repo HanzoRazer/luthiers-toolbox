@@ -257,7 +257,8 @@ async def blueprint_to_adaptive(
             stepdown=stepdown,
             margin=margin,
             strategy=strategy,
-            smoothing_radius=smoothing
+            smoothing_radius=smoothing,
+            climb=climb,  # POCKET-R7c
         )
     except HTTPException:
         raise

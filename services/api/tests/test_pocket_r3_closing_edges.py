@@ -26,7 +26,7 @@ POCKETS = [
 
 
 def _l1(boundary, islands, strategy):
-    path = plan_adaptive_l1([boundary, *islands], TOOL, STEPOVER, 2.0, MARGIN, strategy, 0.8)
+    path = plan_adaptive_l1([boundary, *islands], TOOL, STEPOVER, 2.0, MARGIN, strategy, 0.8, climb=True)
     return to_toolpath(path, 1200.0, -2.0, 5.0, feed_z=300.0)
 
 

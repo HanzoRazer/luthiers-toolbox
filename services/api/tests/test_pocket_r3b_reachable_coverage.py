@@ -35,7 +35,7 @@ def _l2(boundary, islands):
 
 
 def _l1(boundary, islands):
-    path = plan_adaptive_l1([boundary, *islands], TOOL, STEPOVER, 2.0, MARGIN, "Spiral", 0.5)
+    path = plan_adaptive_l1([boundary, *islands], TOOL, STEPOVER, 2.0, MARGIN, "Spiral", 0.5, climb=True)
     return to_toolpath(path, 1200.0, -2.0, 5.0, feed_z=300.0)
 
 

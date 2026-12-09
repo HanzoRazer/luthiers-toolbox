@@ -55,6 +55,32 @@ def closed_from(ring: Sequence[Point], start: int) -> List[Point]:
     return ordered + [ordered[0]] if len(ordered) > 1 else ordered
 
 
+def orient_for_cut(rings: Sequence[Sequence[Point]], *, climb: bool) -> List[List[Point]]:
+    """Ring direction for the milling mode (POCKET-R7c).
+
+    The offsetter returns outer rings counter-clockwise and rings around islands
+    clockwise: climb milling with a clockwise (M3) spindle. Conventional milling
+    reverses every ring.
+    """
+    return [list(r) if climb else list(reversed(r)) for r in rings]
+
+
+def lanes_from_rings(rings: Sequence[Sequence[Point]], clear: Optional["LinkClearance"] = None) -> List[Optional[Point]]:
+    """Lanes: each ring cut from its own start, all the way round (POCKET-R7c).
+
+    Shared by the L.1 and L.2 planners. A link between rings is cut only if
+    ``clear`` proves it clear; otherwise it is a BREAK (POCKET-R2b).
+    """
+    path: List[Optional[Point]] = []
+    for ring in rings:
+        if not ring:
+            continue
+        if clear is not None:
+            clear.link(path, ring[0])
+        path.extend(closed_from(ring, 0))
+    return path
+
+
 def has_breaks(path: Sequence[Optional[Point]]) -> bool:
     return any(p is BREAK for p in path)
 
