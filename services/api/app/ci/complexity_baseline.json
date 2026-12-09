@@ -1354,10 +1354,10 @@
       "letter": "M"
     },
     {
-      "file": "app/routers/adaptive/helpers.py",
+      "file": "app/cam/post_profiles.py",
       "function": "_apply_adaptive_feed",
       "complexity": 18,
-      "line": 96,
+      "line": 88,
       "letter": "F"
     },
     {

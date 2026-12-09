@@ -16,7 +16,6 @@ import json
 import logging
 import time
 import zipfile
-from datetime import datetime
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
@@ -27,14 +26,14 @@ from app.schemas.adaptive_schemas import (
     BatchExportIn,
 )
 
+from app.cam.planner_input_error import PlannerInputError
+from app.cam.pocket_program import build_program
+
 from .helpers import (
-    _load_post_profiles,
-    _merge_adaptive_override,
-    _apply_adaptive_feed,
     _safe_stem,
     ALLOWED_MODES,
 )
-from .plan_router import plan
+from .plan_router import PLANNER_INPUT_OUT_OF_RANGE, plan
 
 router = APIRouter(tags=["cam-adaptive"])
 
@@ -140,38 +139,12 @@ def batch_export(body: BatchExportIn) -> StreamingResponse:
         # Generate plan
         plan_out = plan(body_copy)
 
-        # Load post profiles
-        post_profiles = _load_post_profiles()
-        post = post_profiles.get(body_copy.post_id or "GRBL")
-
-        # Apply override
-        post = _merge_adaptive_override(
-            post,
-            body_copy.adaptive_feed_override.dict() if body_copy.adaptive_feed_override else None
+        # POCKET-R8a: the one program builder, with this mode's feed override
+        return build_program(
+            plan_out["moves"],
+            body_copy.post_id or "GRBL",
+            feed_override=body_copy.adaptive_feed_override.dict(),
         )
-
-        # Get headers/footers
-        hdr = post.get("header", ["G90", "G17"]) if post else ["G90", "G17"]
-        ftr = post.get("footer", ["M30"]) if post else ["M30"]
-
-        # Add units command
-        units_cmd = "G20" if body_copy.units.lower().startswith("in") else "G21"
-        if units_cmd not in hdr:
-            hdr = [units_cmd] + hdr
-
-        # Apply adaptive feed translation
-        body_lines = _apply_adaptive_feed(
-            moves=plan_out["moves"],
-            post=post,
-            base_units=body_copy.units
-        )
-
-        # Add metadata
-        meta = f"(POST={body_copy.post_id or 'GRBL'};UNITS={body_copy.units};MODE={mode};DATE={datetime.utcnow().isoformat()}Z)"
-
-        # Assemble program
-        program = "\n".join(hdr + [meta] + body_lines + ftr) + "\n"
-        return program
 
     # -------------------------------------------------------------------------
     # Bundle 17: Wrap ZIP generation with exception handling
@@ -210,15 +183,14 @@ def batch_export(body: BatchExportIn) -> StreamingResponse:
         # Re-raise HTTP exceptions (already governed)
         raise
 
-    except ValueError as e:
-        # Known geometry/value errors → 400
+    except PlannerInputError as e:
+        # POCKET-R8a: only the planner's and builder's input checks are a
+        # client error. This used to catch every ValueError (400), so a real
+        # defect was reported as bad geometry; any other error is now a 500.
         raise HTTPException(
-            status_code=400,
-            detail={
-                "error": "GEOMETRY_ERROR",
-                "reason": str(e),
-            }
-        )
+            status_code=422,
+            detail={"reason": PLANNER_INPUT_OUT_OF_RANGE, "message": str(e)},
+        ) from e
 
     except (KeyError, TypeError, OSError, ZeroDivisionError) as e:  # WP-1: batch export calc
         # Unexpected errors → 500 with logging

@@ -11,23 +11,18 @@ Endpoints:
 - POST /gcode: Export G-code with post-processor headers/footers
 """
 
-from datetime import datetime
+import hashlib
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 
 from app.middleware.rate_limit import limiter, rate_limit_tier
 
 from app.cam.generator_readiness_pocket import _readiness_gate
+from app.cam.pocket_program import build_program
 from app.schemas.adaptive_schemas import GcodeIn
-from ..geometry_schemas import GcodeExportIn
-from ..geometry.export_router import export_gcode
 
-from .helpers import (
-    _load_post_profiles,
-    _merge_adaptive_override,
-    _apply_adaptive_feed,
-)
+from .helpers import _load_post_profiles, _safe_stem
 from .plan_router import _enforce_safety_policy, plan
 
 # Import run artifact persistence (OPERATION lane requirement).
@@ -40,7 +35,6 @@ from .plan_router import _enforce_safety_policy, plan
 # shapes the record of it.
 from ...rmos.runs_v2 import (
     create_run_id,
-    sha256_of_text,
     validate_and_persist,
 )
 
@@ -100,42 +94,21 @@ def gcode(request: Request, body: GcodeIn) -> StreamingResponse:
     # Generate toolpath using /plan logic
     plan_out = plan(body)
 
-    # Load post profiles for adaptive feed configuration
-    post = post_profiles.get(body.post_id or "GRBL")
-
-    # Apply user override if provided (merge with post profile defaults)
-    post = _merge_adaptive_override(
-        post,
-        body.adaptive_feed_override.dict() if body.adaptive_feed_override else None
-    )
-
-    # Get header and footer from profile (with fallback)
-    hdr = post.get("header", ["G90", "G17"]) if post else ["G90", "G17"]
-    ftr = post.get("footer", ["M30"]) if post else ["M30"]
-
-    # Add units command if not already in header
-    units_cmd = "G20" if body.units.lower().startswith("in") else "G21"
-    if units_cmd not in hdr:
-        hdr = [units_cmd] + hdr
-
-    # Apply adaptive feed translation (comment/inline_f/mcode)
-    body_lines = _apply_adaptive_feed(
-        moves=plan_out["moves"],
-        post=post,
-        base_units=body.units
-    )
-
-    # Add metadata comment
-    meta = f"(POST={body.post_id or 'GRBL'};UNITS={body.units};DATE={datetime.utcnow().isoformat()}Z)"
-
-    # Assemble full program
-    program = "\n".join(hdr + [meta] + body_lines + ftr) + "\n"
+    # POCKET-R8a: one builder, and the bytes hashed are the bytes sent. This
+    # used to be wrapped again by export_gcode (second header and footer) after
+    # the hash was taken.
+    post_id = body.post_id or "GRBL"
+    program = build_program(
+        plan_out["moves"],
+        post_id,
+        feed_override=body.adaptive_feed_override.dict() if body.adaptive_feed_override else None,
+    ).encode("utf-8")
 
     # Create artifact for OPERATION lane compliance.
     #
     # The decision and the feasibility hash both come from the gate above, so
     # the record cannot drift from the authority that granted it.
-    gcode_hash = sha256_of_text(program)
+    gcode_hash = hashlib.sha256(program).hexdigest()
 
     run_id = create_run_id()
     validate_and_persist(
@@ -151,7 +124,12 @@ def gcode(request: Request, body: GcodeIn) -> StreamingResponse:
         gcode_sha256=gcode_hash,
     )
 
-    response = export_gcode(GcodeExportIn(gcode=program, units=body.units, post_id=body.post_id))
+    stem = _safe_stem(body.job_name)
+    response = Response(
+        content=program,
+        media_type="text/plain",
+        headers={"Content-Disposition": f'attachment; filename="{stem}_{post_id.lower()}.nc"'},
+    )
     response.headers["X-Run-ID"] = run_id
     response.headers["X-GCode-SHA256"] = gcode_hash
     response.headers["X-ToolBox-Lane"] = "governed"
