@@ -256,6 +256,7 @@ async def generate_pocketing_intent_gcode(intent: CamIntentV1) -> PocketingInten
             adaptation.margin,
             adaptation.strategy,
             adaptation.smoothing_radius,
+            climb=True,  # POCKET-R7c: explicit; the intent has no milling-mode input
         )
         if not path:
             raise ValueError("L.1 returned empty toolpath")

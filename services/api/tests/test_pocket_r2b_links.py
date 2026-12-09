@@ -35,7 +35,7 @@ def _rings_outside(boundary, islands, arc_tol):
 
 
 def _l1_moves(boundary, islands, strategy):
-    path = plan_adaptive_l1([boundary, *islands], TOOL, STEPOVER, 2.0, MARGIN, strategy, 0.8)
+    path = plan_adaptive_l1([boundary, *islands], TOOL, STEPOVER, 2.0, MARGIN, strategy, 0.8, climb=True)
     return to_toolpath(path, 1200.0, -2.0, SAFE_Z, feed_z=300.0)
 
 

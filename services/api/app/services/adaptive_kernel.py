@@ -344,7 +344,8 @@ def plan_adaptive(
         stepdown=stepdown,
         margin=margin,
         strategy=strategy,
-        smoothing_radius=smoothing_radius
+        smoothing_radius=smoothing_radius,
+        climb=climb,  # POCKET-R7c
     )
     
     # Convert path points to G-code moves, one pass per depth (POCKET-R6a)

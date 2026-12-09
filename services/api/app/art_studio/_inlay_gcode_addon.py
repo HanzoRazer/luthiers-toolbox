@@ -181,6 +181,7 @@ def generate_inlay_gcode(req: InlayGcodeRequest, logger) -> Response:
                     margin=0.0,
                     strategy="Spiral",
                     smoothing_radius=0.1,
+                    climb=True,  # POCKET-R7c: explicit; the request has no milling-mode input
                 )
 
                 if not path_pts:

@@ -10,7 +10,7 @@ from .adaptive_spiralizer_utils import (
     adaptive_respace, compute_slowdown_factors, curvature
 )
 from .pocket_fillet_guard import FilletGuard
-from .pocket_links import LinkClearance, closed_from, has_breaks, join_runs, split_runs
+from .pocket_links import LinkClearance, closed_from, has_breaks, join_runs, lanes_from_rings, orient_for_cut, split_runs
 
 # =============================================================================
 # VALIDATION CONSTANTS
@@ -398,9 +398,15 @@ def plan_adaptive_l2(
     corner_radius_min: float,
     target_stepover: float,
     feed_xy: float,
-    slowdown_feed_pct: float
+    slowdown_feed_pct: float,
+    *,
+    climb: bool,
 ) -> Dict[str, Any]:
-    """Plan adaptive pocket with L.2 advanced features."""
+    """Plan adaptive pocket with L.2 advanced features.
+
+    POCKET-R7c: ``strategy`` is honoured (Lanes shares L.1's lanes_from_rings)
+    and ``climb`` has no default; conventional (False) reverses every ring.
+    """
     # Generate robust offset rings (L.1)
     rings = build_offset_stacks_robust(
         loops[0],
@@ -417,9 +423,13 @@ def plan_adaptive_l2(
     # Apply adaptive local stepover (densify near tight zones)
     rings2 = adaptive_local_stepover(rings, target_stepover, tool_d)
 
-    # Build the spiral; unsafe links become retracts (POCKET-R2b)
+    # Link the rings; unsafe links become retracts (POCKET-R2b)
     clear = LinkClearance(loops[0], loops[1:], tool_d / 2.0 + margin)
-    spiral = true_spiral_from_rings(rings2, clear)
+    rings2 = orient_for_cut(rings2, climb=climb)  # POCKET-R7c
+    if strategy.lower().startswith("spiral"):
+        spiral = true_spiral_from_rings(rings2, clear)
+    else:
+        spiral = lanes_from_rings(rings2, clear)
 
     # Curvature-based adaptive respacing (MERGED FEATURE)
     # Densify toolpath near tight curves for uniform engagement

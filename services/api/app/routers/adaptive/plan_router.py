@@ -404,6 +404,7 @@ def plan(body: PlanIn) -> PlanOut:
         target_stepover=body.target_stepover,
         feed_xy=body.feed_xy,
         slowdown_feed_pct=body.slowdown_feed_pct,
+        climb=body.climb,  # POCKET-R7c
     )
 
     overlays = _normalize_overlays(plan2.get("overlays", []))
