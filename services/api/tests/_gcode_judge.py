@@ -77,6 +77,8 @@ class _Reader:
         self.spindle = False
         self.ended = False
         self.xy_known = False
+        self.x_known = False
+        self.y_known = False
         self.z_known = False
 
     def fault(self, text: str) -> None:
@@ -122,8 +124,11 @@ class _Reader:
         if not self.z_known and ("X" in w or "Y" in w):
             self.fault(f"L{n} XY move before Z is known")
         self.z_known = self.z_known or "Z" in w
-        if "X" in w and "Y" in w:
-            self.xy_known = True
+        # POCKET-R8a2: X and Y each become known when first given, on any line
+        # (this used to need both on one line: a false "cuts before XY is known").
+        self.x_known = self.x_known or "X" in w
+        self.y_known = self.y_known or "Y" in w
+        self.xy_known = self.x_known and self.y_known
         if self.motion != 0 and self.feed <= 0:
             self.fault(f"L{n} feed move with no feed rate")
         if self.motion != 0 and min(self.pos[2], new[2]) < -EPS and not self.xy_known:

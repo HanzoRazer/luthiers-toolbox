@@ -1,0 +1,143 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POCKET-R8a2",
+  "title": "test(cam): output sweep, every G-code route's finished output judged against a ledger (POCKET-R8a2)",
+  "intent": "Owner order 2026-12-09, step 8a2: a sweep, run on every PR, that calls every confirmed G-code route in the manufacturing-output inventory with every post in post_profiles.json and every mode the route offers, opens its gate inside the test only, and judges every program it returns with the judge for that post's controller. Known faults must cite an open-items row; unlisted, closed-but-present and listed-but-gone are red; what cannot be judged or called is INCONCLUSIVE and fails unless listed against an open row. Covers open item 15.",
+  "change_type": "test",
+  "behavior_change": "One route refactor with no output change: /api/cam/pocket/adaptive/batch_export builds each mode's program through a module-level _mode_plan() instead of a nested helper, so the inventory scan sees build_program (row becomes CONFIRMED_EMITTER, FAIL_CLOSED, SOURCE_PROVED). Request schemas gain OpenAPI examples (loops, tool_d, feed_z) so the sweep can build a request from the schema. The route stays gated (409). No other route behaviour changes.",
+  "risk_level": "low",
+  "risk_notes": "Judge result on finished G-code (this PR's sweep, main 7b872974 + this PR, gates opened inside the test only): 52 routes, 94 cases, 70 called, 110 programs judged. 25 programs have a fault, 73 are INCONCLUSIVE only, 12 are clean. Every fault and every INCONCLUSIVE matches a ledger entry citing an open row: 32 (batch mcode file M200/M201 on GRBL, 8 issues), 57 (probe dialect, G43, Z0 convention, headstock rapids: 253), 58 (/gcode mode mcode on GRBL: 2), 59 (neck rapid XY at depth: 2), 60 (headstock no M3: 1), 61 (probe routes: no unit code, no M2/M30, surface_z XY before Z: 33), 62 (nested-paren comments: 4), 63 (radius-dish 500: 1); INCONCLUSIVE 54 (four controllers' code lists not modelled: 68), 55 (route names no controller: 25), 56 (route cannot be called: 23), 57 (16). For the route this PR touches (/batch_export): 60 programs; the 4 GRBL mcode files fault (row 32); the 48 Mach4/LinuxCNC/MASSO/PathPilot files are INCONCLUSIVE (row 54); the 8 other GRBL files are clean. Output of batch_export is byte-for-byte the same as before apart from the file-name timestamp.",
+  "base_sha": "7b8729741c9420753e06d5f11e14a757954c4184",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r8a2-output-sweep.json",
+      "services/api/app/routers/adaptive/batch_router.py",
+      "services/api/app/schemas/adaptive_schemas.py",
+      "services/api/governance/manufacturing_output_inventory.json",
+      "services/api/governance/manufacturing_output_inventory.md",
+      "services/api/tests/_gcode_judge.py",
+      "services/api/tests/_output_sweep.py",
+      "services/api/tests/output_sweep_ledger.json",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_gcode_judge.py",
+      "services/api/tests/test_output_sweep.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r8a2-output-sweep.json",
+      "services/api/app/routers/adaptive/batch_router.py",
+      "services/api/app/schemas/adaptive_schemas.py",
+      "services/api/governance/manufacturing_output_inventory.json",
+      "services/api/governance/manufacturing_output_inventory.md",
+      "services/api/tests/_gcode_judge.py",
+      "services/api/tests/_output_sweep.py",
+      "services/api/tests/output_sweep_ledger.json",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_gcode_judge.py",
+      "services/api/tests/test_output_sweep.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "tests/_output_sweep.py and tests/test_output_sweep.py (new): cases derived from the inventory, post_profiles.json and the OpenAPI schema; gate opened per authority layer by monkeypatch; programs taken from zip members, gcode-named JSON fields, or the body; judged with tests/_gcode_judge.read_program. tests/output_sweep_ledger.json (new): known faults and INCONCLUSIVEs, each citing an open row. tests/_gcode_judge.py: X and Y tracked separately (a fault found by the sweep: X and Y given on separate lines were never 'known'). batch_router: nested helper lifted to _mode_plan(). adaptive_schemas: examples. Inventory regenerated: one row changes (batch_export). Open items: row 15 closed; rows 54-63 added.",
+    "why_not_redundant": "Prior-work check: no open PR, branch, Lab entry or SPRINTS item sweeps route output. #537/#538 judged single routes by hand; this derives the set from code."
+  },
+  "verification": {
+    "commands_run": [
+      "Sweep + open items + judge tests: 95 passed.",
+      "Judge fix both ways: without it the new test_xy_given_on_separate_lines_is_known fails; with it all pass.",
+      "Proof 1: code after program end injected into build_program -> exactly 3 routes red (/gcode, /batch_export, mvp); source restored.",
+      "Proof 2: the M200 file is caught, and removing the row-32 ledger entries turns only /batch_export red (UNLISTED FAULT).",
+      "Proof 3: the M200 file gone (monkeypatched modes) while row 32 is open -> red (LISTED BUT GONE: row 32).",
+      "batch_export main 7b872974 vs this branch, gate opened in-process, 5 posts x 3 override modes, rectangle with island: all 45 .nc members byte-identical; manifest.json differs only in job_name/timestamp (the clock).",
+      "r8a/r8b suites: 50 passed, 1 xfailed.",
+      "Pre-push: affected tests 843 passed, 3 skipped, 41 xfailed; 1 fixture error also on main (open item 13). Debt gates, repo gates and fences pass; every rc= line read. Workflow replay passes except trochoid (refused on main too)."
+    ]
+  },
+  "limitations": [
+    "The sweep reads programs as text (code list, program end, rapids below Z0, cutting with the spindle off, unit and mode codes). It does not check pocket geometry or feeds; rows 31 and 52 stay covered by the pocket tests (strict xfail).",
+    "Code lists are modelled for GRBL only; Mach4, LinuxCNC, MASSO and PathPilot are INCONCLUSIVE until Ross supplies the manuals (row 54).",
+    "22 cases cannot be called from the schema alone (row 56); 25 routes name no controller (row 55).",
+    "INCONCLUSIVE is red unless a ledger entry cites an open row for it. That reading of 'INCONCLUSIVE fails' is stated for Ross to correct."
+  ],
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r8a2-output-sweep.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/app/routers/adaptive/batch_router.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "One route refactor with no output change: /api/cam/pocket/adaptive/batch_export builds each mode's program through a module-level _mode_plan() instead of a nested helper, so the inventory scan sees bu"
+    },
+    {
+      "path": "services/api/app/schemas/adaptive_schemas.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "One route refactor with no output change: /api/cam/pocket/adaptive/batch_export builds each mode's program through a module-level _mode_plan() instead of a nested helper, so the inventory scan sees bu"
+    },
+    {
+      "path": "services/api/governance/manufacturing_output_inventory.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "One route refactor with no output change: /api/cam/pocket/adaptive/batch_export builds each mode's program through a module-level _mode_plan() instead of a nested helper, so the inventory scan sees bu"
+    },
+    {
+      "path": "services/api/governance/manufacturing_output_inventory.md",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "One route refactor with no output change: /api/cam/pocket/adaptive/batch_export builds each mode's program through a module-level _mode_plan() instead of a nested helper, so the inventory scan sees bu"
+    },
+    {
+      "path": "services/api/tests/_gcode_judge.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/_output_sweep.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/output_sweep_ledger.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_gcode_judge.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_output_sweep.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-POCKET-R8a2",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 4,
+      "low": 7
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Test-only sweep plus one behaviour-preserving route refactor (nested helper lifted to module level) and schema examples; no authority or route-surface change."
+  }
+}
