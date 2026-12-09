@@ -36,7 +36,7 @@ def _l2(boundary, islands, strategy):
 
     body = {"loops": [{"pts": boundary}] + [{"pts": i} for i in islands], "tool_d": TOOL,
             "stepover": STEPOVER, "margin": MARGIN, "stepdown": 2.0, "z_rough": -2.0,
-            "feed_xy": 1200.0, "safe_z": 5.0, "strategy": strategy, "smoothing": 0.8}
+            "feed_xy": 1200.0, "safe_z": 5.0, "strategy": strategy}
     return plan(PlanIn(**body))["moves"]
 
 

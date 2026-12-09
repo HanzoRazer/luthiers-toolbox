@@ -56,7 +56,7 @@ jobs:
 
       - name: N1 - Adaptive pocket plan endpoint
         run: |
-          curl -s -X POST $API_BASE/api/cam/pocket/adaptive/plan -H 'Content-Type: application/json' -d '{"loops":[{"pts":[[0,0],[100,0],[100,60],[0,60]]}],"units":"mm","tool_d":6.0,"stepover":0.45,"stepdown":1.5,"margin":0.5,"strategy":"Spiral","smoothing":0.8,"climb":true,"feed_xy":1200,"safe_z":5,"z_rough":-1.5}' > plan.json
+          curl -s -X POST $API_BASE/api/cam/pocket/adaptive/plan -H 'Content-Type: application/json' -d '{"loops":[{"pts":[[0,0],[100,0],[100,60],[0,60]]}],"units":"mm","tool_d":6.0,"stepover":0.45,"stepdown":1.5,"margin":0.5,"strategy":"Spiral","climb":true,"feed_xy":1200,"safe_z":5,"z_rough":-1.5}' > plan.json
           if jq -e '.stats.length_mm > 50' plan.json > /dev/null; then
             echo "N1 Adaptive pocket plan passed"
           else
@@ -67,7 +67,7 @@ jobs:
 
       - name: N2 - Adaptive pocket G-code export
         run: |
-          curl -s -X POST $API_BASE/api/cam/pocket/adaptive/gcode -H 'Content-Type: application/json' -d '{"loops":[{"pts":[[0,0],[50,0],[50,30],[0,30]]}],"units":"mm","tool_d":6.0,"stepover":0.45,"stepdown":1.5,"margin":0.5,"strategy":"Spiral","smoothing":0.8,"climb":true,"feed_xy":1200,"feed_z":300,"safe_z":5,"z_rough":-1.5,"post_id":"GRBL"}' > gcode.nc
+          curl -s -X POST $API_BASE/api/cam/pocket/adaptive/gcode -H 'Content-Type: application/json' -d '{"loops":[{"pts":[[0,0],[50,0],[50,30],[0,30]]}],"units":"mm","tool_d":6.0,"stepover":0.45,"stepdown":1.5,"margin":0.5,"strategy":"Spiral","climb":true,"feed_xy":1200,"feed_z":300,"safe_z":5,"z_rough":-1.5,"post_id":"GRBL"}' > gcode.nc
           grep -q "G21" gcode.nc && echo "N2 G21 found"
           grep -q "G90" gcode.nc && echo "N2 G90 found"
           echo "N2 Adaptive pocket G-code passed"

@@ -75,7 +75,7 @@ def test_l2_cuts_nothing_outside(boundary, islands, strategy):
 
     body = {"loops": [{"pts": boundary}] + [{"pts": i} for i in islands], "tool_d": TOOL,
             "stepover": STEPOVER, "margin": 0.5, "stepdown": 2.0, "z_rough": -2.0,
-            "feed_xy": 1200.0, "safe_z": 5.0, "strategy": strategy, "smoothing": 0.8}
+            "feed_xy": 1200.0, "safe_z": 5.0, "strategy": strategy}
     report = measure_cut(plan(PlanIn(**body))["moves"], boundary, islands, TOOL)
     assert report.outside_mm2 <= 1e-6, report.summary()
 

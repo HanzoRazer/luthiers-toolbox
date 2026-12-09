@@ -101,13 +101,11 @@ async def plan_from_dxf(
     stepdown: float = Form(2.0),
     margin: float = Form(0.5),
     strategy: str = Form("Spiral"),
-    smoothing: float = Form(0.5),
     feed_xy: float = Form(1200.0),
     feed_z: float = Form(300.0, gt=0),  # POCKET-R6b (D2): plunge feed, as on /plan
     safe_z: float = Form(5.0),
     z_rough: float = Form(-1.5),
     corner_radius_min: float = Form(1.0),
-    target_stepover: float = Form(0.45),
     slowdown_feed_pct: float = Form(60.0),
 ) -> Dict[str, Any]:
     """
@@ -124,13 +122,11 @@ async def plan_from_dxf(
         stepdown: Z depth per pass in mm (default: 2.0)
         margin: Clearance from boundary in mm (default: 0.5)
         strategy: "Spiral" or "Lanes" (default: "Spiral")
-        smoothing: Arc tolerance for rounded joins (default: 0.5)
         feed_xy: Cutting feed rate (default: 1200.0 mm/min)
         feed_z: Plunge feed rate (default: 300.0 mm/min)
         safe_z: Retract height (default: 5.0 mm)
         z_rough: Cutting depth (default: -1.5 mm)
         corner_radius_min: Min radius for fillet injection (default: 1.0 mm)
-        target_stepover: Adaptive stepover target (default: 0.45)
         slowdown_feed_pct: Feed reduction percentage (default: 60.0%)
 
     Returns:
@@ -170,14 +166,12 @@ async def plan_from_dxf(
         stepdown=stepdown,
         margin=margin,
         strategy=strategy,
-        smoothing=smoothing,
         climb=True,
         feed_xy=feed_xy,
         feed_z=feed_z,
         safe_z=safe_z,
         z_rough=z_rough,
         corner_radius_min=corner_radius_min,
-        target_stepover=target_stepover,
         slowdown_feed_pct=slowdown_feed_pct,
     )
 

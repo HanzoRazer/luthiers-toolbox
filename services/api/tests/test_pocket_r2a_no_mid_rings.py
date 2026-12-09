@@ -40,7 +40,7 @@ def _outside(rings, allowed):
 @pytest.mark.parametrize("boundary, islands", POCKETS)
 def test_only_true_offset_rings_are_returned(boundary, islands):
     rings = _rings(boundary, islands)
-    out = adaptive_local_stepover(rings, 0.45, TOOL)
+    out = adaptive_local_stepover(rings, TOOL)
     assert out == rings
 
 
@@ -49,12 +49,9 @@ def test_stepover_stage_adds_no_cut_outside(boundary, islands):
     """Whatever the offset rings cut outside (R2c), this stage adds nothing."""
     rings = _rings(boundary, islands)
     allowed = allowed_region(boundary, islands)
-    assert _outside(adaptive_local_stepover(rings, 0.45, TOOL), allowed) == pytest.approx(
+    assert _outside(adaptive_local_stepover(rings, TOOL), allowed) == pytest.approx(
         _outside(rings, allowed), abs=1e-6
     )
 
-
-@pytest.mark.parametrize("bad", [0.01, 2.0])
-def test_target_stepover_still_validated(bad):
-    with pytest.raises(ValueError):
-        adaptive_local_stepover(_rings(RECT_100x60, []), bad, TOOL)
+# POCKET-R7d removed the ``target_stepover`` argument: it changed nothing, and
+# /plan now refuses the name (test_pocket_r7d_dead_inputs.py).

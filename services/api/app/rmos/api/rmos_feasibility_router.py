@@ -354,7 +354,6 @@ _ADAPTIVE_REQUIRED_KEYS = (
     "safe_z",
     "strategy",
     "climb",
-    "smoothing",
     "margin",
 )
 
@@ -372,10 +371,12 @@ def compute_adaptive_feasibility(
 
     The adaptive plan request (``PlanIn``) carries the rule engine's CAM
     parameters field-for-field, so this is a dispatch to an existing
-    evaluator, not a new one. Two ``FeasibilityInput`` fields have no source
+    evaluator, not a new one. Three ``FeasibilityInput`` fields have no source
     in the plan request and are recorded as derived in the result details:
 
     * ``layer_name`` - descriptive only; no rule reads it.
+    * ``smoothing`` - removed from the plan request (POCKET-R7d); no rule
+      reads it.
     * ``feed_z`` - the plan request carries no plunge feed, so rule F011
       (feed_z > feed_xy) has no data and is inert. It is set equal to
       ``feed_xy`` so the rule neither fires on nor is suppressed by an
@@ -414,7 +415,7 @@ def compute_adaptive_feasibility(
             strategy=str(req["strategy"]),
             layer_name="adaptive_pocket",
             climb=bool(req["climb"]),
-            smoothing=float(req["smoothing"]),
+            smoothing=0.0,  # derived: no rule reads it; the plan request no longer carries it (POCKET-R7d)
             margin=float(req["margin"]),
             # Genuine derivations: the plan request's loops are closed
             # polygons by contract, so their count is the loop hint.
@@ -445,6 +446,7 @@ def compute_adaptive_feasibility(
                     "blocking_reasons": list(result.blocking_reasons),
                     "derived_inputs": {
                         "layer_name": "descriptive only; no rule reads it",
+                        "smoothing": "removed from the plan request (POCKET-R7d); no rule reads it",
                         "feed_z": "absent from plan request; set to feed_xy so rule F011 is inert",
                         "loop_count_hint": "len(loops) from the plan request",
                     },
