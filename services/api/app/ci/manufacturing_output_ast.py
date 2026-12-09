@@ -28,7 +28,9 @@ _DELEGATES = {
     "generate_simple_retract_gcode",
     "download_retract_gcode",
 }
-_CONSTRUCTORS = {"NeckPipeline", "NeckGCodeGenerator", "_create_generator"}
+# build_program: app.cam.pocket_program, the one adaptive-pocket program writer
+# (POCKET-R8a/R8b); its name carries none of the _PROGRAMISH tokens.
+_CONSTRUCTORS = {"NeckPipeline", "NeckGCodeGenerator", "_create_generator", "build_program"}
 _READINESS_ARG = {"_readiness_gate", "require_generator_readiness"}
 _OPTIONAL_AUTH_DEPENDENCIES = {"get_optional_principal"}
 _REQUIRED_AUTH_DEPENDENCIES = {

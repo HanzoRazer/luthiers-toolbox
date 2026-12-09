@@ -1,0 +1,146 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "pocket-r8b-mvp-route",
+  "title": "fix(rmos): the DXF-to-GRBL route cuts what was asked and reports its real decision (POCKET-R8b)",
+  "intent": "Handoff step 8b (owner order 2026-12-08). /api/rmos/wrap/mvp/dxf-to-grbl read each move's 'cmd' (the planner writes 'code'), so every rapid and arc came out as G1; margin never reached the planner; the decision was a constant GREEN; there was no post_id; the program ended with G0 X0 Y0; and broad errors came back 200 ok:false.",
+  "change_type": "bugfix",
+  "behavior_change": "The route writes its program with build_program (post_id's header and footer, one program end, spindle dwell kept). post_id is a new form field (default GRBL; unknown is 422 UNKNOWN_POST before the upload is read). margin reaches the planner. The decision reports the risk level and rules that _enforce_safety_policy computed. PlannerInputError is 422; only an unreadable upload (OSError, ezdxf.DXFError) is 200 ok:false; any other error is 500. The smoothing form field is removed (dead), also from the client. The route stays gated (409 first).",
+  "risk_level": "medium",
+  "risk_notes": "Route is gated (409) in production. Judge (tests/_gcode_judge.judge_pocket) on the route's finished G-code, 5 posts x 2 pockets (rectangle; rectangle with island) = 10 programs, at the asked 60% slowdown: 8 fault, all already open items. GRBL and MASSO: plunge F120 where F100 asked (row 31, step 9a). Mach4 and PathPilot: tight corners F180 where at least F300 asked, slowdown applied twice (row 52, step 9a). LinuxCNC: 0 faults. Code-list checks run for GRBL only; the other four controllers' code lists are not modelled (step 8a2 marks them INCONCLUSIVE). Before this PR the route wrote no post feed handling at all, so both faults are new on this route.",
+  "base_sha": "cef8d2e3a38807687d892be5c66329a22d8f7385",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r8b-mvp-route.json",
+      "packages/client/src/components/dxf/CamParametersForm.vue",
+      "packages/client/src/components/dxf/useDxfToGcode.ts",
+      "packages/client/src/composables/useBlueprintWorkflow.ts",
+      "services/api/app/cam/pocket_program.py",
+      "services/api/app/ci/manufacturing_output_ast.py",
+      "services/api/app/rmos/mvp_router.py",
+      "services/api/governance/manufacturing_output_inventory.json",
+      "services/api/governance/manufacturing_output_inventory.md",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_pocket_open_items.py",
+      "services/api/tests/test_pocket_r8b_mvp_route.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r8b-mvp-route.json",
+      "packages/client/src/components/dxf/CamParametersForm.vue",
+      "packages/client/src/components/dxf/useDxfToGcode.ts",
+      "packages/client/src/composables/useBlueprintWorkflow.ts",
+      "services/api/app/cam/pocket_program.py",
+      "services/api/app/ci/manufacturing_output_ast.py",
+      "services/api/app/rmos/mvp_router.py",
+      "services/api/governance/manufacturing_output_inventory.json",
+      "services/api/governance/manufacturing_output_inventory.md",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_pocket_open_items.py",
+      "services/api/tests/test_pocket_r8b_mvp_route.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "mvp_router.dxf_to_grbl uses build_program and the policy's decision; pocket_program gains spindle_dwell_s; the inventory classifier recognises build_program (two rows change: /gcode becomes CONFIRMED_EMITTER, mvp keeps CONFIRMED_EMITTER with build_program as implementation); client drops smoothing; open items: row 30 closed, rows 31-53 added (31 feed floor, 32 batch mcode file, 33-51 structural risk audit R1-R3 and S-01..S-16, 52 double slowdown, 53 test that rewrites tracked docs); DUE_BY accepts the audit's sprint slots.",
+    "why_not_redundant": "Prior-work check: no open PR, branch, Lab entry or SPRINTS item reworks the mvp DXF-to-GRBL route."
+  },
+  "verification": {
+    "commands_run": [
+      "Reproduced on the route: rapids and arcs written as G1, margin ignored, constant GREEN decision, no post_id, trailing G0 X0 Y0, ValueError as 200 ok:false.",
+      "test_pocket_r8b_mvp_route.py: without the app/ change 10 of 14 fail; with it 13 pass, 1 xfail (strict: GRBL plunge F100, row 31). Re-run against main with #537 merged: same.",
+      "Pre-push: affected tests 759 passed, 3 skipped, 41 xfailed; 1 fixture error also on main (open item 13); 1 failure was the inventory drift, fixed in this PR. Debt gates, repo gates, fences pass. Workflow replay passes except trochoid (refused on main too).",
+      "Manufacturing-output tests: 250 passed, 1 xfailed; one earlier run of the same set had 1 failure that did not reproduce in two re-runs (INCONCLUSIVE)."
+    ]
+  },
+  "limitations": [
+    "Feed floor and double slowdown remain until step 9a (rows 31, 52).",
+    "/batch_export is still UNEXAMINED in the inventory: it calls build_program from a nested helper the scan does not enter (step 8a2).",
+    "The mvp route still reads only (LW)POLYLINE vertices; step 8c replaces the reader."
+  ],
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r8b-mvp-route.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "packages/client/src/components/dxf/CamParametersForm.vue",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "The route writes its program with build_program (post_id's header and footer, one program end, spindle dwell kept). post_id is a new form field (default GRBL; unknown is 422 UNKNOWN_POST before the up"
+    },
+    {
+      "path": "packages/client/src/components/dxf/useDxfToGcode.ts",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "The route writes its program with build_program (post_id's header and footer, one program end, spindle dwell kept). post_id is a new form field (default GRBL; unknown is 422 UNKNOWN_POST before the up"
+    },
+    {
+      "path": "packages/client/src/composables/useBlueprintWorkflow.ts",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "The route writes its program with build_program (post_id's header and footer, one program end, spindle dwell kept). post_id is a new form field (default GRBL; unknown is 422 UNKNOWN_POST before the up"
+    },
+    {
+      "path": "services/api/app/cam/pocket_program.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "The route writes its program with build_program (post_id's header and footer, one program end, spindle dwell kept). post_id is a new form field (default GRBL; unknown is 422 UNKNOWN_POST before the up"
+    },
+    {
+      "path": "services/api/app/ci/manufacturing_output_ast.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "The route writes its program with build_program (post_id's header and footer, one program end, spindle dwell kept). post_id is a new form field (default GRBL; unknown is 422 UNKNOWN_POST before the up"
+    },
+    {
+      "path": "services/api/app/rmos/mvp_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "The route writes its program with build_program (post_id's header and footer, one program end, spindle dwell kept). post_id is a new form field (default GRBL; unknown is 422 UNKNOWN_POST before the up"
+    },
+    {
+      "path": "services/api/governance/manufacturing_output_inventory.json",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "The route writes its program with build_program (post_id's header and footer, one program end, spindle dwell kept). post_id is a new form field (default GRBL; unknown is 422 UNKNOWN_POST before the up"
+    },
+    {
+      "path": "services/api/governance/manufacturing_output_inventory.md",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "The route writes its program with build_program (post_id's header and footer, one program end, spindle dwell kept). post_id is a new form field (default GRBL; unknown is 422 UNKNOWN_POST before the up"
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_open_items.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r8b_mvp_route.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-pocket-r8b-mvp-route",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 8,
+      "low": 4
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Planner-internal change; no route, authority or schema change."
+  }
+}
