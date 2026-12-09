@@ -1,0 +1,112 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "pocket-r8a-program-builder",
+  "title": "fix(cam): one program builder for /gcode and /batch_export (POCKET-R8a)",
+  "intent": "Handoff step 8a (owner order 2026-12-08). /gcode and /batch_export wrote two program ends, two unit codes, and an X-Gcode-Hash that did not match the bytes sent, on all five posts.",
+  "change_type": "bugfix",
+  "behavior_change": "New app/cam/pocket_program.build_program writes each program: one G21, one M2/M30 as the last line, a meta line without a date, and the post's feed override applied. /gcode returns those exact bytes, and its hash is computed from them. /batch_export uses the same builder. An unknown post is 422 on both routes. Batch turns only PlannerInputError into 422; any other error is 500 (it used to be 400 GEOMETRY_ERROR). Both routes stay behind their readiness gate (409 first).",
+  "risk_level": "low",
+  "risk_notes": "Both routes are gated (409) in production. Post helpers moved verbatim to app/cam/post_profiles.py; routers/adaptive/helpers.py re-exports them, so existing importers are unchanged.",
+  "base_sha": "57afceb44bd270b30b3b33083f84152537ef7e61",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r8a-program-builder.json",
+      "services/api/app/cam/pocket_program.py",
+      "services/api/app/cam/post_profiles.py",
+      "services/api/app/routers/adaptive/batch_router.py",
+      "services/api/app/routers/adaptive/gcode_router.py",
+      "services/api/app/routers/adaptive/helpers.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_pocket_r8a_program_builder.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r8a-program-builder.json",
+      "services/api/app/cam/pocket_program.py",
+      "services/api/app/cam/post_profiles.py",
+      "services/api/app/routers/adaptive/batch_router.py",
+      "services/api/app/routers/adaptive/gcode_router.py",
+      "services/api/app/routers/adaptive/helpers.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_pocket_r8a_program_builder.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "New app/cam/pocket_program.py and app/cam/post_profiles.py; gcode_router and batch_router call build_program; helpers.py re-exports the moved post helpers; open item 30 marked PARTIAL (batch half fixed).",
+    "why_not_redundant": "Prior-work check: no open PR, branch, Lab entry or SPRINTS item builds a shared adaptive program writer."
+  },
+  "verification": {
+    "commands_run": [
+      "Reproduced on all five posts: two program ends, two unit codes, hash not matching the bytes sent.",
+      "test_pocket_r8a_program_builder.py: without the app/ change 14 of 15 fail (the 409 control passes); with it all 15 pass. Re-run against current origin/main: same.",
+      "Pre-push: affected tests 756 passed, 3 skipped, 40 xfailed, 1 fixture error also on main (open item 13); debt gates, repo gates, fences pass; workflow replay passes except trochoid (refused on main too)."
+    ]
+  },
+  "limitations": [
+    "mvp_router.dxf_to_grbl still catches any ValueError and has its own writer (step 8b).",
+    "Feed floor: _apply_adaptive_feed raises any F below the post's inline_min_f (open item 31, step 9a)."
+  ],
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r8a-program-builder.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/app/cam/pocket_program.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "New app/cam/pocket_program.build_program writes each program: one G21, one M2/M30 as the last line, a meta line without a date, and the post's feed override applied. /gcode returns those exact bytes, "
+    },
+    {
+      "path": "services/api/app/cam/post_profiles.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "New app/cam/pocket_program.build_program writes each program: one G21, one M2/M30 as the last line, a meta line without a date, and the post's feed override applied. /gcode returns those exact bytes, "
+    },
+    {
+      "path": "services/api/app/routers/adaptive/batch_router.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "New app/cam/pocket_program.build_program writes each program: one G21, one M2/M30 as the last line, a meta line without a date, and the post's feed override applied. /gcode returns those exact bytes, "
+    },
+    {
+      "path": "services/api/app/routers/adaptive/gcode_router.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "New app/cam/pocket_program.build_program writes each program: one G21, one M2/M30 as the last line, a meta line without a date, and the post's feed override applied. /gcode returns those exact bytes, "
+    },
+    {
+      "path": "services/api/app/routers/adaptive/helpers.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "New app/cam/pocket_program.build_program writes each program: one G21, one M2/M30 as the last line, a meta line without a date, and the post's feed override applied. /gcode returns those exact bytes, "
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r8a_program_builder.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-pocket-r8a-program-builder",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 5,
+      "low": 3
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Planner-internal change; no route, authority or schema change."
+  }
+}
