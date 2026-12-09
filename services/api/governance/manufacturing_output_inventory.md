@@ -7,14 +7,14 @@ Pinned base SHA: `cf3f1c131fbee4586d82780b865eb1d09af8a350`
 - OpenAPI paths: 1078
 - Live route operations: 1157
 - Candidates: 239
-- Confirmed emitters: 47
+- Confirmed emitters: 48
 - Delegates: 3
 - Non-emitting: 0
-- Unexamined: 189
-- Fail-closed: 42
+- Unexamined: 188
+- Fail-closed: 43
 - Permitted by authority: 0
 - Live-ungoverned: 8
-- Unknown containment: 189
+- Unknown containment: 188
 - Not applicable: 0
 
 ## Authority layers
@@ -37,7 +37,7 @@ Pinned base SHA: `cf3f1c131fbee4586d82780b865eb1d09af8a350`
 
 ## Unknown-containment families
 
-- `unresolved`: 189
+- `unresolved`: 188
 
 ## Reconciliation
 
