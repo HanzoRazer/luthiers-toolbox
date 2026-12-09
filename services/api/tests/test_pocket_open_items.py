@@ -29,7 +29,9 @@ REPO = TESTS.parents[2]
 OWNER = "Ross Echols"
 #: Due-by values that must be closed before any pocket route reopens.
 BEFORE_REOPEN = re.compile(r"^(now|step \d+[a-z]?|reopen)$")
-DUE_BY = re.compile(r"^(now|step \d+[a-z]?|reopen|sprint close)$")
+#: ST-n, stage n, PR-n and "needs Ross" are the maintenance-sprint slots of
+#: STRUCTURAL_RISK_AUDIT_2026-12-09 section 4; none of them blocks a pocket reopen.
+DUE_BY = re.compile(r"^(now|step \d+[a-z]?|reopen|sprint close|ST-\d|stage \d|PR-\d+|needs Ross)$")
 REQUIRED = {"id", "item", "status", "due_by", "closes_in", "added_in", "closed"}
 
 
