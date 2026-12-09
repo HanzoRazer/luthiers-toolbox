@@ -12,7 +12,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 
-from fastapi import APIRouter, File, Form, Query, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 
 from ..cam.generator_readiness_pocket import _readiness_gate
 from .runs_v2.attachments import put_bytes_attachment, put_json_attachment
@@ -36,8 +36,8 @@ async def dxf_to_grbl(
     strategy: str = Form("Spiral"),
     layer_name: str = Form("0"),
     climb: bool = Form(True),
-    smoothing: bool = Form(False),
     margin: float = Form(0.0),
+    post_id: str = Form("GRBL"),  # POCKET-R8b: unknown -> 422
     spindle_rpm: int = Form(18000, ge=0, le=30000),
     spindle_dwell_ms: int = Form(2000, ge=0, le=10000),
 ) -> Dict[str, Any]:
@@ -52,14 +52,27 @@ async def dxf_to_grbl(
                      Set to 0 to omit spindle commands entirely (dry run mode).
         spindle_dwell_ms: Post-spindle dwell in milliseconds (default 2000).
                           Allows spindle to reach target RPM before cutting.
+        spindle_rpm 0 is a dry run: a program that would cut below Z0 is
+        refused (422), never emitted (POCKET-R8b).
+
+    POCKET-R8b: the program comes from build_program (post_id's header and
+    footer, one program end, no trailing G0 X0 Y0); the decision reported is
+    the one _enforce_safety_policy computed, not a constant GREEN.
 
     Contained: refused with 409 before the upload is read
     (POCKET-GCODE-CONTAINMENT-001).
     """
     _readiness_gate("rmos_mvp_dxf_to_grbl")
     import ezdxf
-    from ..routers.adaptive.plan_router import plan as compute_plan
+    from ..cam.planner_input_error import PlannerInputError
+    from ..cam.pocket_program import build_program
+    from ..cam.post_profiles import _load_post_profiles
+    from ..routers.adaptive.plan_router import _enforce_safety_policy, plan as compute_plan
     from app.schemas.adaptive_schemas import Loop, PlanIn
+
+    posts = sorted(_load_post_profiles())
+    if post_id not in posts:
+        raise HTTPException(422, {"reason": "UNKNOWN_POST", "message": f"Unknown post_id {post_id!r}. Available: {', '.join(posts)}"})
 
     run_id = f"RUN-DXF-{uuid.uuid4().hex[:12].upper()}"
     attachments: List[RunAttachment] = []
@@ -129,8 +142,11 @@ async def dxf_to_grbl(
             safe_z=safe_z,
             strategy=strategy,
             climb=climb,
+            margin=margin,  # POCKET-R8b: was not passed
         )
 
+        # POCKET-R8b: report the decision the policy computed (RED raises 409 here)
+        feasibility, risk_level, _ = _enforce_safety_policy(plan_in.model_dump(mode="json"))
         plan_result = compute_plan(plan_in)
 
         plan_att, _, plan_sha = put_json_attachment(
@@ -140,49 +156,15 @@ async def dxf_to_grbl(
         )
         attachments.append(plan_att)
 
-        moves = plan_result.get("moves", [])
-        gcode_lines = [
-            "; DXF-to-GRBL MVP Export",
-            f"; Run ID: {run_id}",
-            f"; Tool: {tool_d}mm, Stepover: {stepover*100}%, Stepdown: {stepdown}mm",
-            "G21 ; mm mode",
-            "G90 ; absolute",
-            f"G0 Z{safe_z}",
-        ]
-
-        if spindle_rpm > 0:
-            gcode_lines.append(f"M3 S{spindle_rpm} ; spindle on CW")
-            if spindle_dwell_ms > 0:
-                dwell_sec = spindle_dwell_ms / 1000.0
-                gcode_lines.append(f"G4 P{dwell_sec:.1f} ; dwell for spindle ramp-up")
-
-        for move in moves:
-            cmd = move.get("cmd", "G1")
-            x = move.get("x")
-            y = move.get("y")
-            z = move.get("z")
-            f = move.get("f")
-
-            parts = [cmd]
-            if x is not None:
-                parts.append(f"X{x:.3f}")
-            if y is not None:
-                parts.append(f"Y{y:.3f}")
-            if z is not None:
-                parts.append(f"Z{z:.3f}")
-            if f is not None:
-                parts.append(f"F{f:.0f}")
-            gcode_lines.append(" ".join(parts))
-
-        gcode_lines.append(f"G0 Z{safe_z}")
-        if spindle_rpm > 0:
-            gcode_lines.append("M5 ; spindle off")
-        gcode_lines.extend([
-            "G0 X0 Y0",
-            "M30 ; end",
-        ])
-
-        gcode_text = "\n".join(gcode_lines)
+        # POCKET-R8b: the one program builder. This used to read each move's
+        # "cmd" (the planner writes "code"), so every rapid and arc became G1.
+        try:
+            gcode_text = build_program(
+                plan_result.get("moves", []), post_id, spindle_rpm,
+                spindle_dwell_s=spindle_dwell_ms / 1000.0,
+            )
+        except PlannerInputError as e:
+            raise HTTPException(422, {"reason": "PLANNER_INPUT_OUT_OF_RANGE", "message": str(e)}) from e
 
         gcode_att, _ = put_bytes_attachment(
             gcode_text.encode(),
@@ -202,11 +184,11 @@ async def dxf_to_grbl(
                 "text": gcode_text,
             },
             "decision": {
-                "risk_level": "GREEN",
-                "export_allowed": True,
+                "risk_level": risk_level,
+                "export_allowed": True,  # a blocking decision raised 409 above
             },
             "feasibility": {
-                "rules_triggered": [],
+                "rules_triggered": list(((feasibility.get("safety") or {}).get("details") or {}).get("rules_triggered") or []),
             },
             "attachments": [a.model_dump() for a in attachments],
             "hashes": {
@@ -217,10 +199,13 @@ async def dxf_to_grbl(
             "stats": plan_result.get("stats", {}),
         }
 
-    except (ValueError, TypeError, KeyError, AttributeError, OSError, IndexError) as e:
+    except (OSError, ezdxf.DXFError) as e:
+        # POCKET-R8b: only an unreadable upload is reported this way. This used
+        # to catch every ValueError/TypeError/KeyError/AttributeError/IndexError
+        # too, so a real defect came back as 200 ok:false (open item 30).
         return {
             "ok": False,
             "run_id": run_id,
             "gcode": None,
-            "message": f"DXF-to-GRBL conversion failed: {str(e)}",
+            "message": f"DXF could not be read: {str(e)}",
         }

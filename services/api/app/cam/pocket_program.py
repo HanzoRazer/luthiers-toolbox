@@ -29,6 +29,7 @@ _END = re.compile(r"^\s*M0*(2|30)\b", re.I)
 _UNITS = re.compile(r"^\s*G2[01]\b", re.I)
 _SPINDLE_ON = re.compile(r"^\s*M0*[34]\b", re.I)
 _S_WORD = re.compile(r"\bS\s*[-+]?\d*\.?\d+", re.I)
+_DWELL = re.compile(r"^\s*G0*4\b", re.I)
 
 
 def _post(post_id: str, feed_override: Optional[Dict[str, Any]]) -> Dict[str, Any]:
@@ -38,8 +39,21 @@ def _post(post_id: str, feed_override: Optional[Dict[str, Any]]) -> Dict[str, An
     return _merge_adaptive_override(profiles[post_id], feed_override)
 
 
-def _header(post: Dict[str, Any], spindle_rpm: Optional[float]) -> List[str]:
+def _dwell(hdr: List[str], seconds: float) -> List[str]:
+    """POCKET-R8b: the spindle ramp-up dwell, placed after spindle-on; 0 removes it."""
+    if seconds < 0:
+        raise PlannerInputError(f"spindle dwell must be 0 or positive, got: {seconds} s")
+    out = [l for l in hdr if not _DWELL.match(l)]
+    if seconds == 0:
+        return out
+    at = max((i + 1 for i, l in enumerate(out) if _SPINDLE_ON.match(l)), default=len(out))
+    return out[:at] + [f"G4 P{seconds:g}"] + out[at:]
+
+
+def _header(post: Dict[str, Any], spindle_rpm: Optional[float], dwell_s: Optional[float]) -> List[str]:
     hdr = [l for l in post.get("header") or [] if not _UNITS.match(l)]
+    if dwell_s is not None:
+        hdr = _dwell(hdr, dwell_s)
     if spindle_rpm is not None:
         if spindle_rpm < 0:
             raise PlannerInputError(f"spindle_rpm must be 0 (dry run) or positive, got: {spindle_rpm}")
@@ -77,14 +91,17 @@ def build_program(
     spindle_rpm: Optional[float] = None,
     *,
     feed_override: Optional[Dict[str, Any]] = None,
+    spindle_dwell_s: Optional[float] = None,
 ) -> str:
     """The complete program text for ``moves`` on ``post_id``.
 
     ``feed_override`` is the adaptive-feed override merged into the post
     (``_merge_adaptive_override``); batch export uses it to pick the mode.
+    ``spindle_dwell_s`` replaces the post's spindle ramp-up dwell (0 removes
+    it); the DXF route takes it as input (POCKET-R8b).
     """
     post = _post(post_id, feed_override)
-    hdr = _header(post, spindle_rpm)
+    hdr = _header(post, spindle_rpm, spindle_dwell_s)
     _check_moves(moves, spindle_on=any(_SPINDLE_ON.match(l) for l in hdr))
     mode = (post.get("adaptive_feed") or {}).get("mode", "comment")
     meta = f"(POST={post_id};UNITS=mm;FEED_MODE={mode})"
