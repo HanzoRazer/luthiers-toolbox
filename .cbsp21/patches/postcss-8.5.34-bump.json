@@ -1,0 +1,71 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POSTCSS_8_5_34_BUMP",
+  "title": "build(deps-dev): bump postcss from 8.5.32 to 8.5.34 in /packages/client",
+  "intent": "Build-tooling currency, no advisory. 8.5.33 (2026-11-13) and 8.5.34 (2026-11-27) are fixes only: Declaration.important type includes undefined; source shown around long lines in errors without range; uppercase url() and unquoted url() after a comma tokenized as url; CRLF cleanup before source-map annotations; caret alignment in CssSyntaxError with tabs; a bareword !important after a long value parsed in linear time. Declared as a devDependency but NOT dev-only in effect: the single hoisted node_modules/postcss is what vite, @vue/compiler-sfc and @tailwindcss/postcss resolve, so it processes every stylesheet in the production build -- hence the A/B build below. Every GitHub advisory for postcss affects <= 8.5.22 only.",
+  "change_type": "chore",
+  "behavior_change": "None in shipped output, verified by building rather than assumed. Lockfile vs origin/main 57afceb4 (the PR head already contains origin/main; no merge needed): 407 entries before and after, ZERO added, ZERO removed, exactly TWO version-changed entries: node_modules/postcss 8.5.32 -> 8.5.34 and node_modules/source-map-js 1.2.2 -> 1.3.0. The source-map-js move is FORCED: postcss 8.5.34 declares source-map-js ^1.2.4 and main's 1.2.2 does not satisfy it; npm resolves the newest match, 1.3.0 (fixes for index source maps, typings, VLQ decoding up to 2^31-1, engines.node >=0.10.0 -> >=6.0.0; no API removal). Its other dependents (@vue/compiler-core ^1.2.2, @vue/compiler-sfc ^1.2.2, @tailwindcss/node ^1.2.1) accept 1.3.0, so one copy remains. Root differs only in devDependencies.postcss ^8.5.32 -> ^8.5.34. A/B production build: vite build with postcss 8.5.32 + source-map-js 1.2.2 and with 8.5.34 + 1.3.0: 199 vs 199 files (85 CSS), diff -rq reports no differences -- byte-identical dist. The production build emits no source maps, so source-map-js reaches only dev-server / compiler source maps.",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/postcss-8.5.34-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/postcss-8.5.34-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "packages/client/package.json moves devDependencies.postcss ^8.5.32 -> ^8.5.34. package-lock.json moves node_modules/postcss 8.5.32 -> 8.5.34 (version, resolved, integrity, its source-map-js range ^1.2.2 -> ^1.2.4) and node_modules/source-map-js 1.2.2 -> 1.3.0 (version, resolved, integrity, engines), plus the root range. Dependabot's incidental peer-flag churn (16 unchanged-version entries plus the 'peer' key on postcss itself) was dropped: package-lock.json was rebuilt as main's lockfile with only those three entries replaced, in main's key order and keeping main's 'peer' key.",
+    "why_not_redundant": "Dependabot currency; this manifest exists because Dependabot cannot author one (CBSP21-NOBORROW-001). postcss-8.5.32-bump.json covers the previous bump, not this diff; borrowing it is what the rule refuses -- PR #296's silent zod 4 -> 3 revert is why. No other open PR touches postcss or source-map-js."
+  },
+  "verification": {
+    "commands_run": [
+      "origin/main is an ancestor of the Dependabot head 706ae4e0, so no merge of main was needed. package-lock.json rebuilt = origin/main's lockfile with the root, node_modules/postcss and node_modules/source-map-js entries taken from the PR head; git diff origin/main -- packages/client shows only those lines.",
+      "Lockfile enumerated as data (every `packages` entry compared in full): 407 -> 407, two version changes, zero peer-flag differences vs main after the rebuild.",
+      "Integrity == `npm view <pkg>@<ver> dist.integrity` for postcss@8.5.34 and source-map-js@1.3.0. Publishers unchanged: postcss by GitHub Actions (maintainer ai), source-map-js by 7rulnik (same as 1.2.2). No install scripts. fileCount: postcss 55, source-map-js 18 (same as 1.2.2).",
+      "gh api graphql securityVulnerabilities: postcss ranges all <= 8.5.22; source-map-js >= 1.0.0 < 1.2.2 (main's 1.2.2 and 1.3.0 both outside).",
+      "npm diff postcss@8.5.32..8.5.34 (219 lines) and source-map-js@1.2.2..1.3.0 (3947 lines): added lines scanned for fetch/XMLHttpRequest/WebSocket/eval/new Function/child_process/net|http|fs|os|dns requires/process.env/URLs: only README text and doc-comment example URLs.",
+      "npm ci --ignore-scripts from the rebuilt lockfile: clean; npm ls shows one postcss 8.5.34 and one source-map-js 1.3.0, no invalid or unmet.",
+      "A/B production build in the same worktree: vite build with installed 8.5.34/1.3.0, then npm i --no-save postcss@8.5.32 source-map-js@1.2.2 (versions confirmed by require) and vite build again; both exit 0; diff -rq of dist: 199 vs 199 files, identical.",
+      "py -3.11 scripts/ci/check_cbsp21_gate.py --changed-files <PR files> and scripts/ci/check_cbsp21_patch_input.py run locally before push."
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/package.json",
+      "intent": "Declared version range bump.",
+      "risk": "low",
+      "behavior_change": "None. Range moves ^8.5.32 -> ^8.5.34."
+    },
+    {
+      "path": "packages/client/package-lock.json",
+      "intent": "Resolved tree for the bump.",
+      "risk": "low",
+      "behavior_change": "node_modules/postcss 8.5.32 -> 8.5.34 and the forced node_modules/source-map-js 1.2.2 -> 1.3.0. Production build byte-identical. Peer-flag churn dropped."
+    },
+    {
+      "path": ".cbsp21/patches/postcss-8.5.34-bump.json",
+      "intent": "Per-PR CBSP21 patch manifest, hand-authored because Dependabot cannot write one.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-09-POSTCSS-8-5-34",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Build-tool patch bump with byte-identical production output; no architectural surface."
+  }
+}
