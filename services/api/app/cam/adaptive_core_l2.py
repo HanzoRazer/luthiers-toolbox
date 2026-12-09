@@ -10,6 +10,7 @@ from .adaptive_spiralizer_utils import (
     adaptive_respace, compute_slowdown_factors, curvature
 )
 from .pocket_fillet_guard import FilletGuard
+from .planner_input_error import PlannerInputError  # POCKET-R7e
 from .pocket_links import LinkClearance, closed_from, has_breaks, join_runs, lanes_from_rings, orient_for_cut, split_runs
 
 # =============================================================================
@@ -21,8 +22,9 @@ MIN_CORNER_RADIUS_MM: float = 0.5    # Minimum fillet radius (micro corners)
 MAX_CORNER_RADIUS_MM: float = 25.0   # Maximum fillet radius (large rounds)
 
 # Feed slowdown bounds (percentage)
-MIN_FEED_SLOWDOWN_PCT: float = 20.0  # Minimum feed reduction (20% slower)
-MAX_FEED_SLOWDOWN_PCT: float = 80.0  # Maximum feed reduction (80% slower)
+# Feed in tight zones as a percent of feed_xy. 100 means full feed: slowdown off (POCKET-R7e).
+MIN_FEED_SLOWDOWN_PCT: float = 20.0  # tight zones may drop to 20% of feed_xy
+MAX_FEED_SLOWDOWN_PCT: float = 100.0  # 100 = no slowdown
 
 # Feed rate bounds (mm/min)
 MIN_FEED_RATE_MM_MIN: float = 50.0       # Minimum feed rate (safety)
@@ -178,10 +180,10 @@ def inject_min_fillet(
     if has_breaks(path):  # POCKET-R2b: fillet each run on its own
         done = [inject_min_fillet(run, corner_radius_min, guard) for run in split_runs(path)]
         return join_runs([m for m, _ in done]), [o for _, notes in done for o in notes]
-    # Validate corner radius
-    if not (MIN_CORNER_RADIUS_MM <= corner_radius_min <= MAX_CORNER_RADIUS_MM):
-        raise ValueError(
-            f"Corner radius must be in range [{MIN_CORNER_RADIUS_MM}, {MAX_CORNER_RADIUS_MM}], "
+    # Validate corner radius; 0 means fillets off (POCKET-R7e)
+    if corner_radius_min != 0 and not (MIN_CORNER_RADIUS_MM <= corner_radius_min <= MAX_CORNER_RADIUS_MM):
+        raise PlannerInputError(
+            f"Corner radius must be 0 (off) or in range [{MIN_CORNER_RADIUS_MM}, {MAX_CORNER_RADIUS_MM}] mm, "
             f"got: {corner_radius_min}"
         )
     
@@ -248,7 +250,7 @@ def adaptive_local_stepover(
     POCKET-R7d: target_stepover, which only had a range check left, is removed.
     """
     if not (MIN_TOOL_DIAMETER_MM <= tool_d <= MAX_TOOL_DIAMETER_MM):
-        raise ValueError(
+        raise PlannerInputError(
             f"Tool diameter must be in range [{MIN_TOOL_DIAMETER_MM}, {MAX_TOOL_DIAMETER_MM}], "
             f"got: {tool_d}"
         )
@@ -311,15 +313,16 @@ def analyze_overloads(
                 for o in analyze_overloads(run, tool_d, corner_radius_min, feed_xy, slowdown_feed_pct)]
     # Validate feed rate
     if not (MIN_FEED_RATE_MM_MIN <= feed_xy <= MAX_FEED_RATE_MM_MIN):
-        raise ValueError(
+        raise PlannerInputError(
             f"Feed rate must be in range [{MIN_FEED_RATE_MM_MIN}, {MAX_FEED_RATE_MM_MIN}], "
             f"got: {feed_xy}"
         )
     
     # Validate slowdown percentage
     if not (MIN_FEED_SLOWDOWN_PCT <= slowdown_feed_pct <= MAX_FEED_SLOWDOWN_PCT):
-        raise ValueError(
-            f"Feed slowdown must be in range [{MIN_FEED_SLOWDOWN_PCT}, {MAX_FEED_SLOWDOWN_PCT}]%, "
+        raise PlannerInputError(
+            f"Feed slowdown must be in range [{MIN_FEED_SLOWDOWN_PCT}, {MAX_FEED_SLOWDOWN_PCT}]% of feed_xy "
+            f"(100 = off), "
             f"got: {slowdown_feed_pct}"
         )
     
@@ -365,6 +368,8 @@ def analyze_overloads(
                 "radius": inferred_r
             })
             
+            if slowdown_feed_pct >= 100.0:  # POCKET-R7e: slowdown off
+                continue
             # Add slowdown annotation
             reduced_feed = feed_xy * (slowdown_feed_pct / 100.0)
             overlays.append({

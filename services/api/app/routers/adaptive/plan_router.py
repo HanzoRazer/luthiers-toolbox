@@ -12,6 +12,7 @@ Endpoints:
 - POST /sim: Simulate toolpath without G-code export
 """
 
+import functools
 import math
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Tuple
@@ -33,6 +34,7 @@ from ...cam.adaptive_core_l1 import (
 )
 from ...cam.adaptive_core_l2 import plan_adaptive_l2
 from ...cam.pocket_links import depth_passes, split_runs
+from ...cam.planner_input_error import PlannerInputError
 from ...cam.feedtime import estimate_time
 from ...cam.feedtime_l3 import (
     jerk_aware_time,
@@ -67,6 +69,25 @@ router = APIRouter(tags=["cam-adaptive"])
 
 #: POCKET-R7b (D4): refusal reason for any units other than millimetres.
 UNITS_NOT_SUPPORTED = "UNITS_NOT_SUPPORTED"
+PLANNER_INPUT_OUT_OF_RANGE = "PLANNER_INPUT_OUT_OF_RANGE"
+
+
+def _planner_input_errors_as_422(fn):
+    """POCKET-R7e: the planner's own input checks become 422 with their message.
+
+    Only PlannerInputError is converted. Any other exception, a plain
+    ValueError included, propagates and stays a 500 so a real defect shows.
+    """
+    @functools.wraps(fn)
+    def wrapper(body: PlanIn) -> PlanOut:
+        try:
+            return fn(body)
+        except PlannerInputError as e:
+            raise HTTPException(
+                status_code=422,
+                detail={"reason": PLANNER_INPUT_OUT_OF_RANGE, "message": str(e)},
+            ) from e
+    return wrapper
 
 
 def _validate_plan_inputs(body: PlanIn) -> None:
@@ -362,6 +383,7 @@ def _persist_plan_run(
 
 
 @router.post("/plan", response_model=PlanOut)
+@_planner_input_errors_as_422
 def plan(body: PlanIn) -> PlanOut:
     """
     Generate adaptive pocket toolpath from boundary loops.
@@ -378,7 +400,8 @@ def plan(body: PlanIn) -> PlanOut:
     Raises:
         HTTPException 400: If loops empty or outer loop has < 3 points
         HTTPException 409: If safety policy blocks the operation
-        HTTPException 422: If trochoids are requested (POCKET-R5)
+        HTTPException 422: If trochoids are requested (POCKET-R5), or a planner
+            input check fails (POCKET-R7e, reason PLANNER_INPUT_OUT_OF_RANGE)
     """
     _validate_plan_inputs(body)
     refuse_trochoids(body)  # POCKET-R5

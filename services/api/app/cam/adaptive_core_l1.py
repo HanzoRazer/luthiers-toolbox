@@ -6,6 +6,7 @@ import pyclipper
 from .pocket_links import LinkClearance, closed_from, lanes_from_rings, orient_for_cut, split_runs
 
 from app.core.safety import safety_critical
+from .planner_input_error import PlannerInputError  # POCKET-R7e
 
 # =============================================================================
 # VALIDATION CONSTANTS
@@ -172,11 +173,11 @@ def build_offset_stacks_robust(
     """
     # Validate inputs (fail-safe)
     if tool_d <= 0:
-        raise ValueError(f"Tool diameter must be positive, got: {tool_d}")
+        raise PlannerInputError(f"Tool diameter must be positive, got: {tool_d}")
     if not (0.0 < stepover <= 1.0):
-        raise ValueError(f"Stepover must be in range (0, 1], got: {stepover}")
+        raise PlannerInputError(f"Stepover must be in range (0, 1], got: {stepover}")
     if margin < 0:
-        raise ValueError(f"Margin must be non-negative, got: {margin}")
+        raise PlannerInputError(f"Margin must be non-negative, got: {margin}")
     
     # Clean and orient polygons for pyclipper
     outer, islands = _clean_and_orient(outer, islands)
@@ -363,13 +364,13 @@ def to_toolpath(
     """
     # Validate inputs (fail-safe)
     if feed_xy <= 0:
-        raise ValueError(f"Feed rate must be positive, got: {feed_xy}")
+        raise PlannerInputError(f"Feed rate must be positive, got: {feed_xy}")
     if feed_z <= 0:
-        raise ValueError(f"Plunge feed must be positive, got: {feed_z}")
+        raise PlannerInputError(f"Plunge feed must be positive, got: {feed_z}")
     if z_rough > 0:
-        raise ValueError(f"Cutting depth must be negative, got: {z_rough}")
+        raise PlannerInputError(f"Cutting depth must be negative, got: {z_rough}")
     if safe_z < 0:
-        raise ValueError(f"Safe Z must be positive, got: {safe_z}")
+        raise PlannerInputError(f"Safe Z must be positive, got: {safe_z}")
     
     moves = []
 
@@ -418,16 +419,16 @@ def plan_adaptive_l1(
     """
     # Validate inputs (fail-safe)
     if not loops or len(loops[0]) < 3:
-        raise ValueError("At least one loop with 3+ vertices required")
+        raise PlannerInputError("At least one loop with 3+ vertices required")
     
     if not (MIN_TOOL_DIAMETER_MM <= tool_d <= MAX_TOOL_DIAMETER_MM):
-        raise ValueError(
+        raise PlannerInputError(
             f"Tool diameter must be in range [{MIN_TOOL_DIAMETER_MM}, {MAX_TOOL_DIAMETER_MM}], "
             f"got: {tool_d}"
         )
     
     if not (MIN_STEPOVER <= stepover <= MAX_STEPOVER):
-        raise ValueError(
+        raise PlannerInputError(
             f"Stepover must be in range [{MIN_STEPOVER}, {MAX_STEPOVER}], "
             f"got: {stepover}"
         )
@@ -439,7 +440,7 @@ def plan_adaptive_l1(
     # Validate pocket is large enough for tool
     outer_area = polygon_area(outer)
     if outer_area < MIN_POLYGON_AREA_MM2:
-        raise ValueError(f"Outer boundary area too small: {outer_area:.2f} mm²")
+        raise PlannerInputError(f"Outer boundary area too small: {outer_area:.2f} mm²")
     
     # Generate offset rings with island subtraction
     rings = build_offset_stacks_robust(
@@ -455,7 +456,7 @@ def plan_adaptive_l1(
     )
     
     if not rings:
-        raise ValueError("No valid offset rings generated (pocket too small or tool too large)")
+        raise PlannerInputError("No valid offset rings generated (pocket too small or tool too large)")
     
     clear = LinkClearance(outer, islands, tool_d / 2.0 + margin)
     rings = orient_for_cut(rings, climb=climb)  # POCKET-R7c
