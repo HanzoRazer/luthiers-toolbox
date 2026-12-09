@@ -46,7 +46,7 @@
     "eslint": "^8.57.0",
     "eslint-plugin-vue": "^10.12.1",
     "happy-dom": "^21.0.4",
-    "postcss": "^8.5.32",
+    "postcss": "^8.5.34",
     "tailwindcss": "^4.3.3",
     "typescript": "^6.0.3",
     "vite": "^5.0.0",
