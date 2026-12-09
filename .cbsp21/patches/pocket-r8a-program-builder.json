@@ -15,6 +15,7 @@
       ".cbsp21/patches/pocket-r8a-program-builder.json",
       "services/api/app/cam/pocket_program.py",
       "services/api/app/cam/post_profiles.py",
+      "services/api/app/ci/complexity_baseline.json",
       "services/api/app/routers/adaptive/batch_router.py",
       "services/api/app/routers/adaptive/gcode_router.py",
       "services/api/app/routers/adaptive/helpers.py",
@@ -25,6 +26,7 @@
       ".cbsp21/patches/pocket-r8a-program-builder.json",
       "services/api/app/cam/pocket_program.py",
       "services/api/app/cam/post_profiles.py",
+      "services/api/app/ci/complexity_baseline.json",
       "services/api/app/routers/adaptive/batch_router.py",
       "services/api/app/routers/adaptive/gcode_router.py",
       "services/api/app/routers/adaptive/helpers.py",
@@ -67,6 +69,12 @@
       "behavior_change": "New app/cam/pocket_program.build_program writes each program: one G21, one M2/M30 as the last line, a meta line without a date, and the post's feed override applied. /gcode returns those exact bytes, "
     },
     {
+      "path": "services/api/app/ci/complexity_baseline.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "New app/cam/pocket_program.build_program writes each program: one G21, one M2/M30 as the last line, a meta line without a date, and the post's feed override applied. /gcode returns those exact bytes, "
+    },
+    {
       "path": "services/api/app/routers/adaptive/batch_router.py",
       "intent": "See what_changed.",
       "risk": "low",
@@ -102,7 +110,7 @@
     "risk_summary": {
       "critical": 0,
       "high": 0,
-      "medium": 5,
+      "medium": 6,
       "low": 3
     },
     "findings": [],
