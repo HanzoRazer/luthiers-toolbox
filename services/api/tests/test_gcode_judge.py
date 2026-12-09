@@ -57,6 +57,17 @@ def test_each_fault_is_caught(name):
     assert any(expect in f for f in found), found
 
 
+def test_xy_given_on_separate_lines_is_known():
+    """POCKET-R8a2: the headstock program sets Y, then X, on separate lines."""
+    prog = read_program("G21\nG90\nM3 S1\nG0 Z5\nG0 Y-11\nG0 X-26\nG1 Z-2 F100\nG0 Z5\nM30\n")
+    assert not [f for f in prog.faults if "before XY" in f], prog.faults
+
+
+def test_only_y_known_still_cuts_before_xy_is_known():
+    prog = read_program("G21\nG90\nM3 S1\nG0 Z5\nG0 Y-11\nG1 Z-2 F100\nG0 Z5\nM30\n")
+    assert any("cuts before XY is known" in f for f in prog.faults), prog.faults
+
+
 def test_arc_bulge_is_swept_not_chorded():
     prog = read_program("G21\nG90\nM3 S1\nG0 Z5\nG0 X0 Y0\nG1 Z-1 F100\nG3 X10 Y0 I5 J0 F100\nG0 Z5\nM30\n")
     assert not prog.faults

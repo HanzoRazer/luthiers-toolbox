@@ -38,6 +38,16 @@ from .plan_router import PLANNER_INPUT_OUT_OF_RANGE, plan
 router = APIRouter(tags=["cam-adaptive"])
 
 
+def _mode_plan(body: BatchExportIn, mode: str):
+    """Plan ``body`` with adaptive feed ``mode``: (moves, post_id, feed override)."""
+    body_copy = body.model_copy(deep=True)
+    if body_copy.adaptive_feed_override is None:
+        body_copy.adaptive_feed_override = AdaptiveFeedOverride()
+    body_copy.adaptive_feed_override.mode = mode  # type: ignore
+    plan_out = plan(body_copy)
+    return plan_out["moves"], body_copy.post_id or "GRBL", body_copy.adaptive_feed_override.dict()
+
+
 @router.post("/batch_export", response_class=StreamingResponse)
 def batch_export(body: BatchExportIn) -> StreamingResponse:
     """
@@ -116,36 +126,6 @@ def batch_export(body: BatchExportIn) -> StreamingResponse:
     post_id = body.post_id or "GRBL"
     stem = _safe_stem(body.job_name)
 
-    def render_with_mode(mode: str) -> str:
-        """
-        Render G-code with specific adaptive feed mode.
-
-        Args:
-            mode: Adaptive feed mode ("comment", "inline_f", or "mcode")
-
-        Returns:
-            Complete G-code program as string with headers/footers
-        """
-        # Clone body and set override mode
-        body_copy = body.model_copy(deep=True)
-
-        # Create override if not present
-        if body_copy.adaptive_feed_override is None:
-            body_copy.adaptive_feed_override = AdaptiveFeedOverride()
-
-        # Set mode
-        body_copy.adaptive_feed_override.mode = mode  # type: ignore
-
-        # Generate plan
-        plan_out = plan(body_copy)
-
-        # POCKET-R8a: the one program builder, with this mode's feed override
-        return build_program(
-            plan_out["moves"],
-            body_copy.post_id or "GRBL",
-            feed_override=body_copy.adaptive_feed_override.dict(),
-        )
-
     # -------------------------------------------------------------------------
     # Bundle 17: Wrap ZIP generation with exception handling
     # -------------------------------------------------------------------------
@@ -154,7 +134,11 @@ def batch_export(body: BatchExportIn) -> StreamingResponse:
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
             for m in modes:
-                z.writestr(f"{stem}_{m}.nc", render_with_mode(m))
+                # POCKET-R8a: the one program builder, with this mode's feed
+                # override. Called here, not in a nested helper, so the
+                # manufacturing-output inventory sees this route emit (R8a2).
+                moves, mode_post, override = _mode_plan(body, m)
+                z.writestr(f"{stem}_{m}.nc", build_program(moves, mode_post, feed_override=override))
 
             # Add manifest with modes list and run metadata
             manifest = {

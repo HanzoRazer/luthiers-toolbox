@@ -98,9 +98,15 @@ class PlanIn(BaseModel):
     # POCKET-R7a (P-04): an unknown name is refused (422), never silently dropped.
     model_config = ConfigDict(extra="forbid")
 
-    loops: List[Loop]
+    # POCKET-R8a2: schema examples only (validation unchanged). The output
+    # sweep builds each route's request from its schema; a required field
+    # with no example makes the route INCONCLUSIVE.
+    loops: List[Loop] = Field(..., examples=[[
+        {"pts": [[0, 0], [100, 0], [100, 60], [0, 60]]},
+        {"pts": [[40, 20], [60, 20], [60, 40], [40, 40]]},
+    ]])
     units: str = "mm"
-    tool_d: float
+    tool_d: float = Field(..., examples=[6.0])
     stepover: float = 0.45
     stepdown: float = 2.0
     margin: float = 0.5
@@ -195,7 +201,7 @@ class GcodeIn(PlanIn):
         ... )
     """
     # POCKET-R6b (D2): a G-code request must say its plunge feed; no default.
-    feed_z: float = Field(..., gt=0, description="Plunge feed in mm/min (required)")
+    feed_z: float = Field(..., gt=0, description="Plunge feed in mm/min (required)", examples=[300.0])
     post_id: Optional[str] = None
     adaptive_feed_override: Optional[AdaptiveFeedOverride] = None
     job_name: Optional[str] = Field(
