@@ -119,7 +119,7 @@ async def plan_from_dxf(
     Form Parameters:
         file: DXF file (closed polylines on GEOMETRY layer)
         tool_d: Tool diameter in mm (required)
-        units: "mm" or "inch" (default: "mm")
+        units: must be "mm" (default); anything else is 422 UNITS_NOT_SUPPORTED
         stepover: Stepover as fraction of tool diameter (default: 0.45)
         stepdown: Z depth per pass in mm (default: 2.0)
         margin: Clearance from boundary in mm (default: 0.5)

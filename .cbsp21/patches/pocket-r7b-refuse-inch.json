@@ -1,0 +1,86 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POCKET-R7b",
+  "title": "fix(cam): refuse units other than mm on the pocket planner (POCKET-R7b)",
+  "intent": "Handoff rev2 step 7b, decision D4. /plan with units=\"inch\" returned 200 and the same moves as \"mm\"; nothing converts, so an inch drawing was cut 25.4x too small.",
+  "change_type": "bugfix",
+  "behavior_change": "units other than \"mm\" on /plan, /sim and /api/cam/pocket/adaptive/plan_from_dxf is 422 UNITS_NOT_SUPPORTED, with a message naming millimetres. /gcode and /batch_export do the same check behind their readiness gate.",
+  "risk_level": "medium",
+  "risk_notes": "Callers sending inch now get 422 instead of a wrong-scale plan. Checked senders: workflows send mm; shipped AdaptiveLabView always posts units mm to /plan. Only the unshipped Adaptive Pocket Lab offers an inch option. The consolidated /api/cam/plan_from_dxf (loop extraction only) still accepts inch and plans nothing.",
+  "base_sha": "e74ea218222ce54c6bc42b93ef3ad4b1c08aab57",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r7b-refuse-inch.json",
+      "services/api/app/routers/adaptive/dxf_router.py",
+      "services/api/app/routers/adaptive/plan_router.py",
+      "services/api/app/schemas/adaptive_schemas.py",
+      "services/api/tests/test_pocket_r7b_refuse_inch.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r7b-refuse-inch.json",
+      "services/api/app/routers/adaptive/dxf_router.py",
+      "services/api/app/routers/adaptive/plan_router.py",
+      "services/api/app/schemas/adaptive_schemas.py",
+      "services/api/tests/test_pocket_r7b_refuse_inch.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "plan_router._validate_plan_inputs refuses non-mm units first; PlanIn and dxf_router docstrings no longer claim conversion; new test file.",
+    "why_not_redundant": "Prior-work check: no UNITS_NOT_SUPPORTED on main, no open PR or branch touching pocket units; SPRINTS and the Lab have no inch-conversion work."
+  },
+  "verification": {
+    "commands_run": [
+      "test_pocket_r7b_refuse_inch.py: without the app/ change 6 failed, 2 passed (the mm controls); with it 8 passed. Reproduction: inch and mm plans byte-identical.",
+      "Pre-push after merging main: affected tests 687 passed, 1 fixture error also on main (open item 13); debt gates, repo gates and fences pass; workflow replay passes except the trochoid step, which step 5 refuses on main too."
+    ]
+  },
+  "limitations": [
+    "No inch support is added. If inch input is wanted it needs a real conversion at the boundary, as its own change."
+  ],
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r7b-refuse-inch.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/app/routers/adaptive/dxf_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "units other than \"mm\" on /plan, /sim and /api/cam/pocket/adaptive/plan_from_dxf is 422 UNITS_NOT_SUPPORTED, with a message naming millimetres. /gcode and /batch_export do the same check behind their r"
+    },
+    {
+      "path": "services/api/app/routers/adaptive/plan_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "units other than \"mm\" on /plan, /sim and /api/cam/pocket/adaptive/plan_from_dxf is 422 UNITS_NOT_SUPPORTED, with a message naming millimetres. /gcode and /batch_export do the same check behind their r"
+    },
+    {
+      "path": "services/api/app/schemas/adaptive_schemas.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "units other than \"mm\" on /plan, /sim and /api/cam/pocket/adaptive/plan_from_dxf is 422 UNITS_NOT_SUPPORTED, with a message naming millimetres. /gcode and /batch_export do the same check behind their r"
+    },
+    {
+      "path": "services/api/tests/test_pocket_r7b_refuse_inch.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-POCKET-R7b",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 3,
+      "low": 2
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Planner-internal change; no route, authority or schema change."
+  }
+}
