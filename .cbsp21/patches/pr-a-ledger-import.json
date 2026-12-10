@@ -1,0 +1,62 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "pr-a-ledger-import",
+  "title": "docs(ledger): import audit findings F001, F051-F054 and carriers P-D3..P-D13 as open items 82-97 (PR-A)",
+  "intent": "Handoff HANDOFF_CONTAINMENT_ST1_CI_REPAIRS_2026-12-09, PR-A: nothing found may live only in an audit folder. Add the RSRA-001-LTB findings and proposed carriers to tests/pocket_open_items.json, one row per F-number absorbing every audit id it covers (owner ruling 2026-12-10), F054 as its own cause row, and the fret-preview inventory residual.",
+  "change_type": "docs",
+  "behavior_change": "None. Data-only: 16 rows appended to the open-items ledger; no code, test, route or baseline change.",
+  "risk_level": "low",
+  "risk_notes": "No G-code is produced or changed by this PR, so there is no finished program to judge; no route, readiness record or generator is touched. The ledger gate (test_no_pocket_route_reopens_past_an_open_item) is unaffected: no new row is due by now, step N or reopen, so no new row blocks a pocket reopen. Both-ways: a planted row 82 with due_by 'PR-C' fails test_rows_are_well_formed with (82, 'PR-C'); restored, 17 passed.",
+  "base_sha": "5dd1f6c8fe4d8d470c8878479abb5427ad872cbe",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pr-a-ledger-import.json",
+      "services/api/tests/pocket_open_items.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pr-a-ledger-import.json",
+      "services/api/tests/pocket_open_items.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "services/api/tests/pocket_open_items.json: rows 82-97 appended (row 81's line gains only its trailing comma). 82 F001 route walkers (PR-C); 83 F051 + P-D1, amends 19 (PR-F); 84 F052 + P-D2 + P-D6 + F055 (PR-G); 85 F053 + P-D15 (PR-H / after pocket close); 86 F054 = P-D14, cause of rows 66, 67, 69 (needs Ross); 87-96 carriers P-D3, P-D4, P-D5, P-D7, P-D8, P-D9, P-D10, P-D11, P-D12, P-D13; 97 fret-preview inventory classification (WO-0 residual). Audit working fields (rsra_*, carries_dup_matrix_rows) dropped; audit ids kept in each row's text. Lettered PRs go in closes_in; due_by uses the test's existing vocabulary.",
+    "why_not_redundant": "Prior-work check: no branch, worktree or open PR imports these rows; rows 1-81 on main record none of F001, F051-F055 or P-D3..P-D13 (row 19 and 49/51 are related and are cited, not duplicated). P-D1, P-D2, P-D6 and P-D15 are folded into their F-number rows, per the owner's ruling."
+  },
+  "verification": {
+    "commands_run": [
+      "py -3.11 -m pytest tests/test_pocket_open_items.py: 17 passed",
+      "both-ways: row 82 due_by set to 'PR-C' -> test_rows_are_well_formed fails (82, 'PR-C'); restored -> 17 passed",
+      "spot-checked on main 5dd1f6c8: app.routes loops at check_endpoint_governance.py L13, verify_api_wiring.py L118/L410, dump_and_assert_routes.py L64; technical_debt.yml check_duplication step continue-on-error: true; test_simulation_endpoint_smoke.py L28 xfail marker",
+      "pre-push gates: see PR body"
+    ]
+  },
+  "limitations": "Rows record the audit's claims as read against cef8d2e3; only the spot-checks above were re-run on current main. No fixes here: each row closes in the PR it names. Full suite left to GitHub.",
+  "files": [
+    {
+      "path": ".cbsp21/patches/pr-a-ledger-import.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-pr-a-ledger-import",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 2
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Ledger rows only; no route, authority, schema or baseline change."
+  }
+}
