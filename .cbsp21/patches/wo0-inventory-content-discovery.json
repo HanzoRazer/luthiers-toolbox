@@ -1,0 +1,158 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "wo0-inventory-content-discovery",
+  "title": "ci(inventory): find G-code emitters by program content, not writer name (WO-0, F004 partial; closes POCKET #23)",
+  "intent": "Owner order 2026-12-09, item 1: apply WO-0 from the RSRA-001-LTB audit transfer package. The manufacturing-output inventory recognised programs only by writer-function or variable names, so live ungated G-code routes had no row (post_v155, v1 machines probe surface/corner) or stayed UNEXAMINED. Recognise programs by content (motion words in program-line strings), follow one helper hop, and count feasibility as a keyless authority. Regenerate the inventory and add the routes the output sweep newly finds to its ledger.",
+  "change_type": "governance_tooling",
+  "behavior_change": "No served route changes. CI tooling and generated documents only. The inventory gains 3 rows (239 -> 242); LIVE_UNGOVERNED 8 -> 16; FAIL_CLOSED 44 -> 46; UNEXAMINED 187 -> 174. The output sweep now covers 16 more routes.",
+  "risk_level": "low",
+  "risk_notes": "Judge result on finished G-code: no route's output changes (no file under app/ outside app/ci is touched). The output sweep, which takes its routes from this inventory, now covers 68 routes (52 + 16). All 16 newly covered routes are INCONCLUSIVE, so 0 programs from them were judged: 14 cannot be called from their schema alone (12 required inputs with no example; pocketing/intent-gcode and roughing/gcode_intent reject the schema-built body with 422 in all three modes) and 2 return no program for their schema default (bridge/floyd-rose; v1 dxf/cam/gcode). Each is a ledger entry citing new open item 64. Results on the 52 existing routes are unchanged (sweep green). Risk of the change itself: a wrong classification hides or invents an inventory row; the 8 content tests fail 6/6 behaviour tests on main's code and the regenerated inventory matches the audit package's row-level diff exactly.",
+  "base_sha": "09b646dc16e01282e977c32e5a54a529c5a0f522",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/wo0-inventory-content-discovery.json",
+      "services/api/app/ci/manufacturing_output_ast.py",
+      "services/api/app/ci/manufacturing_output_classify.py",
+      "services/api/app/ci/manufacturing_output_helpers.py",
+      "services/api/governance/manufacturing_output_inventory.json",
+      "services/api/governance/manufacturing_output_inventory.md",
+      "services/api/tests/output_sweep_ledger.json",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/rmos/test_cf2_probe_output_containment.py",
+      "services/api/tests/rmos/test_cf2_rosette_design_containment.py",
+      "services/api/tests/rmos/test_cf2_rosette_output_containment.py",
+      "services/api/tests/test_manufacturing_output_inventory_content.py",
+      "services/api/tests/test_manufacturing_output_inventory_rows.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/wo0-inventory-content-discovery.json",
+      "services/api/app/ci/manufacturing_output_ast.py",
+      "services/api/app/ci/manufacturing_output_classify.py",
+      "services/api/app/ci/manufacturing_output_helpers.py",
+      "services/api/governance/manufacturing_output_inventory.json",
+      "services/api/governance/manufacturing_output_inventory.md",
+      "services/api/tests/output_sweep_ledger.json",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/rmos/test_cf2_probe_output_containment.py",
+      "services/api/tests/rmos/test_cf2_rosette_design_containment.py",
+      "services/api/tests/rmos/test_cf2_rosette_output_containment.py",
+      "services/api/tests/test_manufacturing_output_inventory_content.py",
+      "services/api/tests/test_manufacturing_output_inventory_rows.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "Applied the 4 code/test files of wo0.patch unchanged (byte-identical to the audit worktree C:/tmp/ltb-wo0-inventory): manufacturing_output_ast.py (content signatures motion_words/writes_program, inline_line), manufacturing_output_classify.py (uses helpers; one-hop helper following; compute_feasibility_internal and _authorize_profiling as keyless authority 'other'), new manufacturing_output_helpers.py, new test_manufacturing_output_inventory_content.py (8 tests). The generated inventory JSON/MD conflicted with main (#539 regenerated it) and were regenerated, not merged. tests/output_sweep_ledger.json: 16 entries citing row 64. tests/pocket_open_items.json: row 23 closed; rows 64 (16 routes the sweep cannot check) and 65 (3 emitters still undiscovered: vcarve/production/gcode, binding/channel/gcode, binding/purfling/gcode) added. test_manufacturing_output_inventory_rows.py: witness for row 23. Changed expectations: test_cf2_probe_output_containment.py LIVE_UNGOVERNED count 8 replaced by the exact 16 paths; test_cf2_rosette_design_containment.py and test_cf2_rosette_output_containment.py count 8 -> 16. Row 64 is due with the containment PR (PR-541), owner order.",
+    "why_not_redundant": "Prior-work check: no open PR; the only change to services/api/app/ci or governance since the package's base 7b872974 is #539 (POCKET-R8a2), which conflicts only in the generated files. The audit worktree's branch wo0/inventory-content-discovery is uncommitted and unpushed. Extends the existing inventory; the name list (incl. build_program) is kept."
+  },
+  "verification": {
+    "commands_run": [
+      "Package check: wo0.patch sha256 c9a63629... matches the README. The README's CHANGED_FILES.tsv 'patched' hashes do not match the files the patch produces, but those files are byte-identical to the audit worktree's files and the TSV's origin/main hashes match main's blobs: the TSV patched column is wrong, not the patch.",
+      "git apply --include app/* tests/*: clean on main 09b646dc. Inventory regenerated: OK candidates=242 live=1157 naive=10; row-level diff equals the package's evidence 11 (18 changed rows, 3 new).",
+      "Content tests both ways: on main's code and inventory (the two structure tests removed, as in the package control) 6 of 6 fail; with WO-0 8 of 8 pass.",
+      "Row 23 witness both ways: fails on main's inventory, passes on this PR's.",
+      "Sweep + open items + inventory tests + CF2 probe containment: 173 passed before the CF2 count update, then CF2 33 passed.",
+      "ruff on the 4 changed Python files: 4 findings, all pre-existing (main has 5 on the same rules). check_manifest_discipline --require-baseline --fail-on-healed: OK.",
+      "Pre-push (affected tests = pocket set + every test file naming a reclassified route or the inventory, 36 files): 1203 passed, 3 skipped, 74 xfailed; 3 failed, 2 errors. Two failures were the rosette LIVE_UNGOVERNED count 8 (changed expectation, updated to 16); sfc027 fails on main too (open item 53); both errors are the route_registered fixture defect (open item 13; pocketing on main, drilling only in a combined run, passes alone). Debt gates, repo gates, fences pass; every rc= line read. Workflow replay passes except trochoid (refused on main too).",
+      "After the count updates: CF2 probe/design/output containment, open items, sweep, inventory content/rows/check: 226 passed."
+    ]
+  },
+  "limitations": [
+    "PARTIALLY RESOLVED (package README section 6): vcarve/production/gcode, binding/channel/gcode and binding/purfling/gcode remain UNEXAMINED (open item 65). Helper following is one hop. Not a claim of complete manufacturing-boundary coverage.",
+    "16 routes are now LIVE_UNGOVERNED in the inventory; they are contained by the next PR, not this one.",
+    "0 programs judged from the 16 newly swept routes (open item 64)."
+  ],
+  "files": [
+    {
+      "path": ".cbsp21/patches/wo0-inventory-content-discovery.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/app/ci/manufacturing_output_ast.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "No served route changes. CI tooling and generated documents only. The inventory gains 3 rows (239 -> 242); LIVE_UNGOVERNED 8 -> 16; FAIL_CLOSED 44 -> 46; UNEXAMINED 187 -> 174. The output sweep now co"
+    },
+    {
+      "path": "services/api/app/ci/manufacturing_output_classify.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "No served route changes. CI tooling and generated documents only. The inventory gains 3 rows (239 -> 242); LIVE_UNGOVERNED 8 -> 16; FAIL_CLOSED 44 -> 46; UNEXAMINED 187 -> 174. The output sweep now co"
+    },
+    {
+      "path": "services/api/app/ci/manufacturing_output_helpers.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "No served route changes. CI tooling and generated documents only. The inventory gains 3 rows (239 -> 242); LIVE_UNGOVERNED 8 -> 16; FAIL_CLOSED 44 -> 46; UNEXAMINED 187 -> 174. The output sweep now co"
+    },
+    {
+      "path": "services/api/governance/manufacturing_output_inventory.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "No served route changes. CI tooling and generated documents only. The inventory gains 3 rows (239 -> 242); LIVE_UNGOVERNED 8 -> 16; FAIL_CLOSED 44 -> 46; UNEXAMINED 187 -> 174. The output sweep now co"
+    },
+    {
+      "path": "services/api/governance/manufacturing_output_inventory.md",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "No served route changes. CI tooling and generated documents only. The inventory gains 3 rows (239 -> 242); LIVE_UNGOVERNED 8 -> 16; FAIL_CLOSED 44 -> 46; UNEXAMINED 187 -> 174. The output sweep now co"
+    },
+    {
+      "path": "services/api/tests/output_sweep_ledger.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/rmos/test_cf2_probe_output_containment.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/rmos/test_cf2_rosette_design_containment.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/rmos/test_cf2_rosette_output_containment.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_manufacturing_output_inventory_content.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_manufacturing_output_inventory_rows.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-wo0-inventory-content-discovery",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 5,
+      "low": 8
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "CI/governance tooling, generated inventory and tests only; no served route, authority or schema change."
+  }
+}
