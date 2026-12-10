@@ -50,6 +50,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   generate:        [op: OpId, gcode: string, cycleTime: number]
+  rejected:        [op: OpId]
   'update:neckConfig': [patch: Record<string, any>]
   toast:           [msg: string]
 }>()
@@ -88,10 +89,12 @@ async function onGenerate() {
       const detail = await res.json()
       genError.value = detail.detail?.message ?? 'Gate RED — fix failures before generating'
       emit('toast', genError.value)
+      emit('rejected', props.op)
       return
     }
     if (!res.ok) {
       genError.value = `Server error ${res.status}`
+      emit('rejected', props.op)
       return
     }
 
@@ -104,6 +107,7 @@ async function onGenerate() {
   } catch (e) {
     genError.value = String(e)
     emit('toast', `Generate failed: ${genError.value}`)
+    emit('rejected', props.op)
   } finally {
     generating.value = false
   }

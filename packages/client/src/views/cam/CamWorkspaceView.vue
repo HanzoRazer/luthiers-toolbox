@@ -19,6 +19,7 @@ import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { useAgenticEvents } from '@/composables/useAgenticEvents'
 import { useContextTools } from '@/composables/useContextTools'
 import NeckOpPanel       from '@/components/cam/NeckOpPanel.vue'
+import CamOperationPlayback from '@/components/cam/CamOperationPlayback.vue'
 
 import GcodePreviewPanel from '@/components/cam/GcodePreviewPanel.vue'
 import GateStatusBadge   from '@/components/cam/GateStatusBadge.vue'
@@ -191,12 +192,21 @@ onMounted(async () => {
 const opGcodes = reactive<Record<string, string>>({})
 const opTimes  = reactive<Record<string, number>>({})
 const opsDone  = computed(() => Object.keys(opGcodes).filter(k => opGcodes[k]))
+const trussResultToken = ref(0)
 
 function onOpGenerated(op: OpId, gcode: string, cycleTime: number) {
   opGcodes[op] = gcode
   // E-1: Emit artifact created event for G-code generation
   emitArtifactCreated('cam_gcode', 0.9, { operation: op, cycleTime })
   opTimes[op]  = cycleTime
+  if (op === 'truss_rod') trussResultToken.value += 1
+}
+
+function onOpRejected(op: OpId) {
+  if (op !== 'truss_rod') return
+  opGcodes.truss_rod = ''
+  opTimes.truss_rod = 0
+  trussResultToken.value += 1
 }
 
 // Active G-code for preview: current op's output or summary
@@ -362,12 +372,19 @@ function stepStatus(id: number): 'done' | 'warn' | 'ok' | 'idle' {
               :gate-loading="gateLoading"
               :strict-mode="strictMode"
               @generate="onOpGenerated"
+              @rejected="onOpRejected"
               @update:neck-config="applyPatch"
               @toast="emit('toast', $event)"
             />
           </div>
-          <!-- Right half: G-code preview -->
-          <div class="caw-op-right">
+          <!-- Right half: G-code preview. OP10 also hosts one playback instance. -->
+          <div :class="['caw-op-right', { 'has-playback': s.op === 'truss_rod' }]">
+            <CamOperationPlayback
+              v-if="s.op === 'truss_rod' && activeStep === 1"
+              operation="truss_rod"
+              :gcode="opGcodes.truss_rod ?? ''"
+              :result-token="trussResultToken"
+            />
             <GcodePreviewPanel
               :gcode="opGcodes[s.op] ?? ''"
               :op-name="s.label"
@@ -647,6 +664,10 @@ function stepStatus(id: number): 'done' | 'warn' | 'ok' | 'idle' {
 }
 .caw-op-left  { border-right: 1px solid var(--w3); overflow-y: auto; background: var(--w1); }
 .caw-op-right { overflow: hidden; }
+.caw-op-right.has-playback { display: flex; flex-direction: column; }
+.caw-op-right.has-playback :deep(.gp-wrap) {
+  flex: 1 1 0%; min-height: 0; height: auto;
+}
 
 /* ── Summary step ───────────────────────────────────────────────────────────── */
 .summary-table { display: flex; flex-direction: column; gap: 5px; }

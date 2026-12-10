@@ -217,6 +217,7 @@ export const useToolpathPlayerStore = defineStore("toolpathPlayer", () => {
   let _rafHandle = 0;
   let _lastTimestamp = 0;
   let _cumulativeMs: number[] = [];
+  let _loadEpoch = 0;
 
   function _rebuildCumulative(): void {
     _cumulativeMs = [];
@@ -369,20 +370,33 @@ export const useToolpathPlayerStore = defineStore("toolpathPlayer", () => {
 
   // ── Actions ───────────────────────────────────────────────────────────────
 
-  async function loadGcode(gcode: string, options?: LoadOptions): Promise<void> {
+  function _ownsLoad(epoch: number): boolean {
+    return epoch === _loadEpoch;
+  }
+
+  function _clearPath(): void {
+    segments.value = [];
+    fullSegments.value = [];
+    bounds.value = null;
+    warnings.value = null;
+    tools.value = null;
+    sourceGcode.value = "";
+    selectedSegmentIndex.value = null;
+    _cumulativeMs = [];
+  }
+
+  async function loadGcode(gcode: string, options?: LoadOptions): Promise<boolean> {
+    const epoch = ++_loadEpoch;
     _stopRaf();
     playState.value = "idle";
     currentTimeMs.value = 0;
     loading.value = true;
     error.value = null;
-    warnings.value = null;
-    tools.value = null;
+    _clearPath();
     parseProgress.value = { percent: 10, stage: "uploading" };
 
     try {
       sourceGcode.value = gcode;
-      selectedSegmentIndex.value = null;
-
       const cacheKey = _cacheKey(gcode, options as Record<string, unknown>);
       const cached = _readCache(cacheKey) as Awaited<ReturnType<typeof simulate>> | null;
 
@@ -393,37 +407,31 @@ export const useToolpathPlayerStore = defineStore("toolpathPlayer", () => {
       } else {
         parseProgress.value = { percent: 30, stage: "simulating" };
         result = await simulate({ gcode, ...options });
+        if (!_ownsLoad(epoch)) return false;
         _writeCache(cacheKey, result);
       }
 
+      if (!_ownsLoad(epoch)) return false;
       parseProgress.value = { percent: 90, stage: "simulating" };
-
-      // Keep full resolution, then downsample for rendering if needed.
       fullSegments.value = result.segments;
       bounds.value = result.bounds;
       warnings.value = result.warnings ?? null;
       tools.value = result.tools ?? null;
-
-      if (result.segments.length > MAX_SEGMENTS) {
-        segments.value = downsampleSegments(result.segments, MAX_SEGMENTS);
-      } else {
-        segments.value = result.segments;
-      }
-
+      segments.value = result.segments.length > MAX_SEGMENTS
+        ? downsampleSegments(result.segments, MAX_SEGMENTS)
+        : result.segments;
       _rebuildCumulative();
       parseProgress.value = { percent: 100, stage: "complete" };
+      return true;
     } catch (e) {
+      if (!_ownsLoad(epoch)) return false;
       // Preserve the backend's message (e.g. ApiError carries status + detail)
       // rather than collapsing every failure to a generic string. (F-Z5)
       error.value = e instanceof Error ? e.message : "Simulation failed";
-      segments.value = [];
-      fullSegments.value = [];
-      bounds.value = null;
-      warnings.value = null;
-      tools.value = null;
-      _cumulativeMs = [];
+      _clearPath();
+      return true;
     } finally {
-      loading.value = false;
+      if (_ownsLoad(epoch)) loading.value = false;
     }
   }
 
@@ -553,8 +561,14 @@ export const useToolpathPlayerStore = defineStore("toolpathPlayer", () => {
   }
 
   function dispose(): void {
+    _loadEpoch += 1;
     _stopRaf();
     playState.value = "idle";
+    currentTimeMs.value = 0;
+    loading.value = false;
+    error.value = null;
+    _clearPath();
+    parseProgress.value = { percent: 0, stage: "idle" };
   }
 
   // ── Public API ────────────────────────────────────────────────────────────

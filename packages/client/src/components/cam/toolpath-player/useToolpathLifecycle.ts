@@ -42,10 +42,11 @@ export function useToolpathLifecycle(config: LifecycleConfig): ToolpathLifecycle
   async function doLoad(): Promise<void> {
     if (!config.gcode) return;
 
-    await config.store.loadGcode(config.gcode, {
+    const committed = await config.store.loadGcode(config.gcode, {
       units: config.units,
       arc_resolution_deg: 5,
     });
+    if (!committed) return;
     config.machine.buildStates(config.store.segments);
 
     // Initialize annotations for this G-code

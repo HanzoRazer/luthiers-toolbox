@@ -16,7 +16,7 @@ export interface LoaderConfig {
   enableCollisionDetection: boolean;
   enableOptimization: boolean;
   store: {
-    loadGcode: (gcode: string, options?: { arc_resolution_deg?: number }) => Promise<void>;
+    loadGcode: (gcode: string, options?: { arc_resolution_deg?: number }) => Promise<boolean | void>;
     segments: { length: number }[];
     currentSegmentIndex: number;
     play: () => void;
@@ -54,7 +54,8 @@ export function useToolpathLoader(config: LoaderConfig): ToolpathLoaderState {
     const gcode = config.gcode.value;
     if (!gcode) return;
 
-    await config.store.loadGcode(gcode, { arc_resolution_deg: 5 });
+    const committed = await config.store.loadGcode(gcode, { arc_resolution_deg: 5 });
+    if (committed === false) return;
     machineStates.value = buildMachineStates(config.store.segments as unknown as Parameters<typeof buildMachineStates>[0]);
 
     // Initialize annotations for this G-code
