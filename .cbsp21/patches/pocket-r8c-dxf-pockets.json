@@ -1,0 +1,103 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "pocket-r8c-dxf-pockets",
+  "title": "fix(pocket): read DXF pockets with islands, arcs and units in the MVP route (POCKET-R8c)",
+  "intent": "Pocket handoff step 8c: the MVP DXF-to-G-code route read closed LWPOLYLINEs only, took the first loop as the boundary by file order, ignored arcs, circles and drawing units, and planned one pocket. New app/cam/dxf_pockets.read_pockets returns every pocket with its islands by containment, flattening true curves, scaling by $INSUNITS and refusing what it cannot read; mvp_router validates the DXF, then plans each pocket and joins them at safe Z.",
+  "change_type": "bugfix",
+  "behavior_change": "POST /api/rmos/wrap/mvp/dxf-to-grbl (pocket-gated: BLOCKED in production, 409 before any of this runs): circles, arcs, splines, ellipses and bulged polylines are read as true curves (flattened at 0.01 mm); islands are found by containment, not file order; several pockets are all cut, joined by a G0 to safe Z; $INSUNITS scales coordinates (inch file = mm file); a unitless file is read as mm with a warning; open entities, crossing loops, unsupported entity types or units, and loops over 3000 mm answer 422 DXF_POCKETS_UNREADABLE naming the cause. Response adds pocket_count and warnings; the cam_plan attachment is the plan, or {pockets: [...]} for several.",
+  "risk_level": "medium",
+  "risk_notes": "Judge result on finished G-code, with 8b's recorded judge settings ($TEMP/claude_pocket/judge_mvp.py lines 17 and 23, written 2026-12-09 for #538): tool_d 6, z_rough -6, stepdown 2, feed_xy 500, feed_z 100, margin 0; judge_pocket min_feed_ratio 0.6, dialect 'GRBL' for GRBL else '' (code list checked for GRBL only). Only change: the rounded slot uses tool_d 4, the handoff case. 7 cases x 5 posts = 35 programs (two pockets judged pocket by pocket): 7 pass (LinuxCNC, all 7 cases); 28 carry only known feed faults, GRBL and MASSO plunge F120 for feed_z 100 (row 31) and Mach4 and PathPilot corners down to F180 for F500 (row 52), both step 9a; 0 other faults (no depth, coverage, outside-the-pocket, island or framing fault). 8c acceptance on all five posts, separately: island kept, both pockets cut, island-first program == island-last program, arcs within 0.05 mm (max X 77.997 >= 77.95; capsule excess -0.0002 mm), inch DXF program == mm DXF program: 25/25 PASS. Two earlier judge runs in this session used different settings (min_feed_ratio 1.0, then dialect = post name with the -3/3 ask) before 8b's recorded settings were looked up; the numbers above are from the 8b settings only. The route stays BLOCKED by pocket readiness.",
+  "base_sha": "feb03a39cd5e90e32001348d564693e354bfd648",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r8c-dxf-pockets.json",
+      "services/api/app/cam/dxf_pockets.py",
+      "services/api/app/rmos/mvp_router.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_pocket_r7a_unknown_inputs.py",
+      "services/api/tests/test_pocket_r8b_mvp_route.py",
+      "services/api/tests/test_pocket_r8c_dxf_pockets.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r8c-dxf-pockets.json",
+      "services/api/app/cam/dxf_pockets.py",
+      "services/api/app/rmos/mvp_router.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_pocket_r7a_unknown_inputs.py",
+      "services/api/tests/test_pocket_r8b_mvp_route.py",
+      "services/api/tests/test_pocket_r8c_dxf_pockets.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "New app/cam/dxf_pockets.py: read_pockets(dxf_bytes, layer, warnings) -> [(boundary, islands)], DxfPocketError(ValueError). app/rmos/mvp_router.py: enforce_dxf_validation, then read_pockets; _plan_pockets per pocket, worst risk reported; _join_at_safe_z; _sum_stats; the tempfile reader removed. New tests/test_pocket_r8c_dxf_pockets.py (17). Two earlier tests (r7a unknown inputs, r8b mvp route) set $INSUNITS=4 on their ezdxf documents, because ezdxf.new() writes metres. Open items 98 (dxf_compat R2000 documents default to metres) and 99 (two other DXF pocket readers not switched: not a thin swap). Review follow-up: test_pockets_are_joined_at_safe_z_and_the_program_is_clean now requires a rapid from the first pocket to the second (it passed on main, where only one pocket is cut); a comment in dxf_pockets.py reworded (the DXF-compat gate matched 'ezdxf.new()' in it). Rows 98-99 rewritten from reproduction; rows 100 (/api/cam/dxf_adaptive_plan_run 500 on any DXF) and 101 (read_pockets refuses LINE-built R12 outlines) added. Review follow-up 2 (owner review of #546): test_round_island_is_left_standing checks every straight cut segment's distance to the island centre (>= 13 - 0.05), not only move endpoints, and refuses arc moves rather than skipping them; a control test proves the segment check catches a cut that crosses the island between two outside endpoints. Rows 102 (unitless DXF read as mm: an assumption) and 103 (adaptive_core_l1 island-subtraction warning fires unconditionally although islands are subtracted) added.",
+    "why_not_redundant": "Prior-work check: contour_reconstruction.py chains open fragments (a different job); dxf_preprocessor.py flattens at 0.5 mm with no units, nesting or crossing checks; dxf_consolidator is retired; pocketing/feasibility.py validates islands it is given; no INSUNITS reader existed; no branch, worktree, Lab item or open PR defines read_pockets."
+  },
+  "verification": {
+    "commands_run": [
+      "py -3.11 -m pytest tests/test_pocket_r8c_dxf_pockets.py tests/test_pocket_r8b_mvp_route.py tests/test_pocket_r7a_unknown_inputs.py tests/test_pocket_open_items.py: 55 passed, 1 xfailed",
+      "both-ways on main feb03a39 + this PR: app changes reverse-applied -> test_pocket_r8c_dxf_pockets 16 failed, 2 passed (test_route_still_answers_409_first, the gate-order guard; the segment-check control, which tests the check itself); restored -> 18 passed",
+      "judge (8b settings): 35 programs, 7 pass, 28 known feed faults only (rows 31, 52), 0 other; acceptance 25/25",
+      "rows 98-101 reproduced: scratch repro_98_99.py and a route call (see PR body)",
+      "pre-push: affected tests 903 passed, 1 error (route_registered fixture, open item 13, as on main); debt gates rc=0; file size, router count 1228/1228; check_all precommit (after the comment fix) and ci as on main; fences rc=0"
+    ]
+  },
+  "limitations": "Pocket step 8c only. Feed faults (rows 31, 52) are step 9a. extract_loops_from_dxf keeps its old behaviour (row 99). LINE-built R12 outlines are refused (row 101, needs Ross). Producers writing mm through dxf_compat without $INSUNITS=4 are refused (row 98). Full suite left to GitHub.",
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r8c-dxf-pockets.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/app/cam/dxf_pockets.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "POST /api/rmos/wrap/mvp/dxf-to-grbl (pocket-gated: BLOCKED in production, 409 before any of this runs): circles, arcs, splines, ellipses and bulged polylines are read as true curves (flattened at 0.01"
+    },
+    {
+      "path": "services/api/app/rmos/mvp_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "POST /api/rmos/wrap/mvp/dxf-to-grbl (pocket-gated: BLOCKED in production, 409 before any of this runs): circles, arcs, splines, ellipses and bulged polylines are read as true curves (flattened at 0.01"
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r7a_unknown_inputs.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r8b_mvp_route.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r8c_dxf_pockets.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-pocket-r8c-dxf-pockets",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 2,
+      "low": 5
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Pocket-gated route behaviour changes behind a BLOCKED readiness record; no readiness, schema field removal or baseline change."
+  }
+}
