@@ -1,0 +1,415 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "contain-19-routes",
+  "title": "fix(cam): contain 18 ungoverned G-code routes behind readiness (CONTAIN-19)",
+  "intent": "Owner order and handoff HANDOFF_CONTAINMENT_ST1_CI_REPAIRS_2026-12-09 (PR-B, with the section 12 amendment A1-A6): refuse every G-code route that has no manufacturing authority and no readiness decision, before it generates anything. 18 routes (17 from the handoff plus /api/cam/rosette/post-gcode per A2). BLOCKED for the 7 routes with witnessed faults named in A3, REVIEW_REQUIRED for the other 11. Close open item 64 by putting request examples on each route's own OpenAPI model (D16).",
+  "change_type": "bugfix",
+  "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_multi; radius-dish generate-gcode; rmos toolpaths; saw batch toolpaths/from-decision; post_v155; v1 machines probe surface and corner; drilling gcode; bridge floyd-rose when generate_gcode is true; retract apply and lead_in; v1 dxf cam gcode; rosette post-gcode; vcarve production gcode; binding channel and purfling gcode. OpenAPI request schemas of 15 models and 3 handler bodies gain examples. Unchanged and still open: fret_slots/preview, saw/compare/toolpaths, floyd-rose design spec without G-code.",
+  "risk_level": "medium",
+  "risk_notes": "Judge result on finished G-code: after this PR the 18 routes write no program at all (each refusal test asserts 409, no G/M program line in the body, and the generator spy never called); the 3 routes kept open write none either (fret preview: status preview, no motion code, both modes; saw compare: exactly five response fields, no program; floyd-rose without generate_gcode: 200, no program). Before gating, the output sweep (gates opened inside the test only) judged: radius-dish FAULT (500 on its schema default, row 63); post_v155 2 FAULT (no M3 before the first cut, framing; rows 66, 67); probe surface 1 FAULT (G38.2 read as G0, row 70); drilling gcode 5 FAULT (G81 for GRBL, framing; rows 54, 67, 69); floyd-rose 1 FAULT (nested comment parentheses, row 62); retract apply 3 FAULT and lead_in 6 FAULT (rows 66, 67, 68); rosette post-gcode 1 FAULT (motion, row 68); probe corner, v1 dxf, geometry x3, rmos toolpaths, saw from-decision INCONCLUSIVE (rows 56, 70, 71; v1 dxf placeholder program row 73); vcarve and binding x2 not swept (Tier D UNEXAMINED, row 65). Risk of the change: client screens that call these routes through api() (which does not throw on non-2xx) will save or show the 409 body (row 77, pocket step 12a). Reverses ruling 1 (drilling). Both-ways: with the 18 gate lines removed all 18 refusal tests fail; restored, they pass.",
+  "base_sha": "924d20cd58a10ea7b837c7b25435dbf109f3ed2f",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/contain-19-routes.json",
+      "services/api/app/api_v1/dxf_workflow.py",
+      "services/api/app/api_v1/machines.py",
+      "services/api/app/cam/generator_readiness.py",
+      "services/api/app/cam/generator_readiness_contain.py",
+      "services/api/app/cam/routers/binding/binding_router.py",
+      "services/api/app/cam/routers/drilling/drill_modal_router.py",
+      "services/api/app/cam/routers/drilling/drill_pattern_router.py",
+      "services/api/app/cam/routers/pocketing/intent_router.py",
+      "services/api/app/cam/routers/rosette/rosette_toolpath_router.py",
+      "services/api/app/cam/routers/toolpath/biarc_router.py",
+      "services/api/app/cam/routers/toolpath/helical_router.py",
+      "services/api/app/cam/routers/toolpath/roughing_router.py",
+      "services/api/app/cam/routers/utility/polygon_router.py",
+      "services/api/app/cam/routers/vcarve/production_router.py",
+      "services/api/app/ci/boundary_imports/config.py",
+      "services/api/app/rmos/api_routes.py",
+      "services/api/app/routers/bridge_presets_router.py",
+      "services/api/app/routers/cam_post_v155_router.py",
+      "services/api/app/routers/cam_roughing_intent_router.py",
+      "services/api/app/routers/geometry/bundle_router.py",
+      "services/api/app/routers/geometry/export_router.py",
+      "services/api/app/routers/radius_dish_router.py",
+      "services/api/app/routers/retract/retract_apply_router.py",
+      "services/api/app/saw_lab/batch_router.py",
+      "services/api/governance/manufacturing_output_inventory.json",
+      "services/api/governance/manufacturing_output_inventory.md",
+      "services/api/tests/_output_sweep.py",
+      "services/api/tests/output_sweep_ledger.json",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/rmos/test_cf2_probe_output_containment.py",
+      "services/api/tests/rmos/test_cf2_rosette_design_containment.py",
+      "services/api/tests/rmos/test_cf2_rosette_output_containment.py",
+      "services/api/tests/rmos/test_drilling_authority_contract.py",
+      "services/api/tests/rmos/test_manufacturing_authority_stage2.py",
+      "services/api/tests/rmos/test_p3_governed_route_refusals.py",
+      "services/api/tests/rmos/test_vcarve_authority_convergence.py",
+      "services/api/tests/test_cam_drilling_smoke.py",
+      "services/api/tests/test_contain_19_routes.py",
+      "services/api/tests/test_generator_readiness.py",
+      "services/api/tests/test_generator_readiness_routes.py",
+      "services/api/tests/test_geometry_router.py",
+      "services/api/tests/test_manufacturing_output_inventory_content.py",
+      "services/api/tests/test_manufacturing_output_inventory_rows.py",
+      "services/api/tests/test_retract_endpoint_smoke.py",
+      "services/api/tests/test_safety_critical_annotation_binding.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/contain-19-routes.json",
+      "services/api/app/api_v1/dxf_workflow.py",
+      "services/api/app/api_v1/machines.py",
+      "services/api/app/cam/generator_readiness.py",
+      "services/api/app/cam/generator_readiness_contain.py",
+      "services/api/app/cam/routers/binding/binding_router.py",
+      "services/api/app/cam/routers/drilling/drill_modal_router.py",
+      "services/api/app/cam/routers/drilling/drill_pattern_router.py",
+      "services/api/app/cam/routers/pocketing/intent_router.py",
+      "services/api/app/cam/routers/rosette/rosette_toolpath_router.py",
+      "services/api/app/cam/routers/toolpath/biarc_router.py",
+      "services/api/app/cam/routers/toolpath/helical_router.py",
+      "services/api/app/cam/routers/toolpath/roughing_router.py",
+      "services/api/app/cam/routers/utility/polygon_router.py",
+      "services/api/app/cam/routers/vcarve/production_router.py",
+      "services/api/app/ci/boundary_imports/config.py",
+      "services/api/app/rmos/api_routes.py",
+      "services/api/app/routers/bridge_presets_router.py",
+      "services/api/app/routers/cam_post_v155_router.py",
+      "services/api/app/routers/cam_roughing_intent_router.py",
+      "services/api/app/routers/geometry/bundle_router.py",
+      "services/api/app/routers/geometry/export_router.py",
+      "services/api/app/routers/radius_dish_router.py",
+      "services/api/app/routers/retract/retract_apply_router.py",
+      "services/api/app/saw_lab/batch_router.py",
+      "services/api/governance/manufacturing_output_inventory.json",
+      "services/api/governance/manufacturing_output_inventory.md",
+      "services/api/tests/_output_sweep.py",
+      "services/api/tests/output_sweep_ledger.json",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/rmos/test_cf2_probe_output_containment.py",
+      "services/api/tests/rmos/test_cf2_rosette_design_containment.py",
+      "services/api/tests/rmos/test_cf2_rosette_output_containment.py",
+      "services/api/tests/rmos/test_drilling_authority_contract.py",
+      "services/api/tests/rmos/test_manufacturing_authority_stage2.py",
+      "services/api/tests/rmos/test_p3_governed_route_refusals.py",
+      "services/api/tests/rmos/test_vcarve_authority_convergence.py",
+      "services/api/tests/test_cam_drilling_smoke.py",
+      "services/api/tests/test_contain_19_routes.py",
+      "services/api/tests/test_generator_readiness.py",
+      "services/api/tests/test_generator_readiness_routes.py",
+      "services/api/tests/test_geometry_router.py",
+      "services/api/tests/test_manufacturing_output_inventory_content.py",
+      "services/api/tests/test_manufacturing_output_inventory_rows.py",
+      "services/api/tests/test_retract_endpoint_smoke.py",
+      "services/api/tests/test_safety_critical_annotation_binding.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "New app/cam/generator_readiness_contain.py (18 records, BLOCKED_KEYS, refusal detail, its own _readiness_gate). generator_readiness.py merges the records on the existing merge line (no net lines). One _readiness_gate(key) first statement in each of the 18 handlers (floyd-rose: only when generate_gcode). Request examples via json_schema_extra on route models and Body(examples=) where the model is shared (CamIntentV1, RetractStrategyIn). Output sweep reads bodies from the schema; tests/output_sweep_bodies.json deleted; the sweep opens a delegate's feasibility, reads a list of single lines as one program, and treats 422 INVALID_MODE as a mode refusal. New tests/test_contain_19_routes.py. Tests that asserted emission on a contained route now assert the 409 and open only their own key. Saw Lab fence allows app.cam.generator_readiness_contain (one module). Inventory regenerated (61 FAIL_CLOSED, 2 LIVE_UNGOVERNED). Open items: 64 and 74 closed; 66-73, 75-78 added; 54 and 62 extended.",
+    "why_not_redundant": "No other branch, worktree or open PR gates these routes (prior-work check: main, branches, worktrees, Lab, SPRINTS). The WIP b6573b1d (never pushed) covered 11 of the routes and was superseded by the owner order; its gate lines were carried over."
+  },
+  "verification": {
+    "commands_run": [
+      "py -3.11 -m pytest tests/test_contain_19_routes.py tests/test_output_sweep.py tests/test_pocket_open_items.py + 117 test files touching the gated routes: 3244 passed, 1 failed (binding annotation test, fixed and rerun: 14 passed), 2 errors (route_registered fixture, open item 13, on main)",
+      "post-rebase onto 924d20cd: 251 passed (sweep, containment, open items, inventory, readiness, machine-list contract, binding, debt gates)",
+      "both-ways: 18 gate lines removed in 14 files -> 18 refusal tests fail; restored byte-identical -> 137 passed",
+      "app.ci.check_complexity, check_file_sizes, manufacturing_output_inventory --check, check_bare_except, fence_checker_v2, check_duplication --threshold 100: all rc=0",
+      "ci/file_size_gate.py, ci/router_count_gate.py (1228/1228), check_all --tier precommit and --tier ci: OK; boundary_imports + check_all_fences: rc=0"
+    ]
+  },
+  "limitations": "Contains, does not fix: every witnessed fault stays open on its row. Client screens are not changed (row 77). The RMOS authority registry still reports these capabilities as ungated (row 78, needs owner). The Saw Lab fence allowance needs an owner ruling. vcarve and binding were gated without a sweep verdict (Tier D UNEXAMINED). Full suite left to GitHub.",
+  "files": [
+    {
+      "path": ".cbsp21/patches/contain-19-routes.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/app/api_v1/dxf_workflow.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/app/api_v1/machines.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/app/cam/generator_readiness.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/app/cam/generator_readiness_contain.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/app/cam/routers/binding/binding_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/app/cam/routers/drilling/drill_modal_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/app/cam/routers/drilling/drill_pattern_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/app/cam/routers/pocketing/intent_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/app/cam/routers/rosette/rosette_toolpath_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/app/cam/routers/toolpath/biarc_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/app/cam/routers/toolpath/helical_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/app/cam/routers/toolpath/roughing_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/app/cam/routers/utility/polygon_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/app/cam/routers/vcarve/production_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/app/ci/boundary_imports/config.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/app/rmos/api_routes.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/app/routers/bridge_presets_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/app/routers/cam_post_v155_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/app/routers/cam_roughing_intent_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/app/routers/geometry/bundle_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/app/routers/geometry/export_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/app/routers/radius_dish_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/app/routers/retract/retract_apply_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/app/saw_lab/batch_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/governance/manufacturing_output_inventory.json",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/governance/manufacturing_output_inventory.md",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": "services/api/tests/_output_sweep.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/output_sweep_ledger.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/rmos/test_cf2_probe_output_containment.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/rmos/test_cf2_rosette_design_containment.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/rmos/test_cf2_rosette_output_containment.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/rmos/test_drilling_authority_contract.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/rmos/test_manufacturing_authority_stage2.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/rmos/test_p3_governed_route_refusals.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/rmos/test_vcarve_authority_convergence.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_cam_drilling_smoke.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_contain_19_routes.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_generator_readiness.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_generator_readiness_routes.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_geometry_router.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_manufacturing_output_inventory_content.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_manufacturing_output_inventory_rows.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_retract_endpoint_smoke.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_safety_critical_annotation_binding.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-contain-19-routes",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 26,
+      "low": 20
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Route behaviour changes (18 routes refuse with 409); no schema field removed; one fence allow-list entry added, flagged for owner ruling."
+  }
+}
