@@ -64,6 +64,7 @@ def _dxf_rect() -> bytes:
     import ezdxf
 
     doc = ezdxf.new("R2000")
+    doc.header["$INSUNITS"] = 4  # mm; ezdxf.new() writes 6 (metres), which POCKET-R8c honours
     doc.modelspace().add_lwpolyline(RECT_100x60, close=True, dxfattribs={"layer": "0"})
     s = io.StringIO()
     doc.write(s)
