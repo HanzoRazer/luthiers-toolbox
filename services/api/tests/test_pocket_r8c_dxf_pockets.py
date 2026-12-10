@@ -98,12 +98,42 @@ def _program(r):
 
 # --- the six handoff cases, on the route -------------------------------------
 
+def _cut_segments(text):
+    """(start, end, line) of every straight feed move made below Z0. Arcs are refused, not skipped."""
+    x = y = z = 0.0
+    out = []
+    for line in text.splitlines():
+        w = dict(re.findall(r"([XYZ])(-?\d+\.?\d*)", line))
+        x0, y0 = x, y
+        x, y, z = float(w.get("X", x)), float(w.get("Y", y)), float(w.get("Z", z))
+        assert not re.match(r"^G0*[23]\b", line), f"arc move {line!r}: this check reads straight moves only"
+        if re.match(r"^G0*1\b", line) and z < 0 and ("X" in w or "Y" in w):
+            out.append(((x0, y0), (x, y), line))
+    return out
+
+
+def _segment_distance(p, a, b):
+    """Distance from point p to segment a-b."""
+    (px, py), (ax, ay), (bx, by) = p, a, b
+    dx, dy = bx - ax, by - ay
+    t = 0.0 if dx == dy == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+    return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+
+
+def test_segment_check_catches_a_cut_through_the_island_between_outside_endpoints():
+    """Non-vacuity: both endpoints are outside the island, the move between them crosses it."""
+    segs = _cut_segments("G1 Z-1 F100\nG1 X30 Y30 F500\nG1 X70 Y30\n")
+    assert min(_segment_distance((50, 30), a, b) for a, b, _ in segs) < 13 - 0.05
+    assert all(math.hypot(b[0] - 50, b[1] - 30) >= 13 - 0.05 for _, b, _ in segs)
+
+
 def test_round_island_is_left_standing(post):
     t = _program(post(_dxf(lambda m: (_rect(m, 0, 0, 100, 60), m.add_circle((50, 30), 10)))))
-    cuts = _cuts(t)
-    assert cuts
-    inside = [p for p in cuts if math.hypot(p[0] - 50, p[1] - 30) < 10 + 3 - 0.05]
-    assert inside == [], f"{len(inside)} cut points inside the r10 island (tool r3)"
+    segs = _cut_segments(t)
+    assert segs
+    # whole segment, not endpoints: the tool centre (r3) stays 10 + 3 mm from the island centre
+    inside = [ln for a, b, ln in segs if _segment_distance((50, 30), a, b) < 10 + 3 - 0.05]
+    assert inside == [], f"{len(inside)} cut segments pass inside the r10 island (tool r3), first {inside[:2]}"
 
 
 def test_two_pockets_are_both_cut(post):
