@@ -43,6 +43,8 @@ INVENTORY = API / "governance" / "manufacturing_output_inventory.json"
 POSTS = API / "app" / "assets" / "post_profiles.json"
 LEDGER = Path(__file__).resolve().parent / "output_sweep_ledger.json"
 OPEN_ITEMS = Path(__file__).resolve().parent / "pocket_open_items.json"
+BODIES = {path: entry["json"] for path, entry in json.loads(
+    (Path(__file__).resolve().parent / "output_sweep_bodies.json").read_text(encoding="utf-8"))["bodies"].items()}
 SWEPT = {"CONFIRMED_EMITTER", "CONFIRMED_DELEGATE"}
 POST_FIELDS = ("post_id", "post")
 PROSE_KEYS = {"reason", "evidence", "detail", "message", "exit_condition", "error"}
@@ -137,6 +139,9 @@ def base_request(spec: dict, path: str) -> Tuple[Optional[dict], str]:
     op = spec["paths"].get(path, {}).get("post")
     if op is None:
         return None, "route is not in the OpenAPI schema"
+    if path in BODIES:
+        # Open item 64: a recorded body where the schema alone cannot build one.
+        return {"json": json.loads(json.dumps(BODIES[path])), "params": {}}, ""
     for prm in op.get("parameters", []):
         if prm.get("required") and not example(spec, prm.get("schema", {}))[0]:
             return None, f"{prm['in']} parameter {prm['name']!r} has no example"
@@ -259,6 +264,14 @@ def open_gate(monkeypatch, row: dict) -> None:
             module = importlib.import_module(name)
             if hasattr(module, "compute_feasibility_internal"):
                 monkeypatch.setattr(module, "compute_feasibility_internal", _permit)
+    elif layer == "other":
+        # Keyless RMOS feasibility (WO-0): GREEN in the handler's module and,
+        # for a delegate row, in the module the delegate was imported from.
+        module = importlib.import_module(row["handler"].rpartition(".")[0])
+        delegate = getattr(module, row.get("delegates_to") or "", None)
+        for mod in {module, importlib.import_module(getattr(delegate, "__module__", module.__name__))}:
+            if hasattr(mod, "compute_feasibility_internal"):
+                monkeypatch.setattr(mod, "compute_feasibility_internal", _permit)
 
 
 # --- programs in a response ------------------------------------------------------
@@ -275,6 +288,10 @@ def _json_programs(node: Any, in_gcode: bool = False, where: str = "$") -> List[
         for k, v in node.items():
             if k not in PROSE_KEYS:
                 found += _json_programs(v, in_gcode or "gcode" in k.lower(), f"{where}.{k}")
+    elif isinstance(node, list) and in_gcode and node and all(
+            isinstance(v, str) and "\n" not in v for v in node):
+        # A list of single lines (retract /apply, /lead_in) is one program.
+        found += _json_programs("\n".join(node), True, where)
     elif isinstance(node, list):
         for i, v in enumerate(node):
             found += _json_programs(v, in_gcode, f"{where}[{i}]")
@@ -326,6 +343,15 @@ def _judge(case: Case, file: str, text: str) -> List[Issue]:
     return issues
 
 
+def _detail_error(r) -> str:
+    try:
+        body = r.json()
+    except ValueError:
+        return ""
+    detail = body.get("detail") if isinstance(body, dict) else None
+    return detail.get("error", "") if isinstance(detail, dict) else ""
+
+
 def run_case(client, case: Case) -> List[Issue]:
     if case.request is None:
         return [_issue(case, "-", "INCONCLUSIVE", f"cannot call: {case.why}")]
@@ -334,6 +360,8 @@ def run_case(client, case: Case) -> List[Issue]:
     r = client.post(case.path, **req)
     if r.status_code >= 500:
         return [_issue(case, "-", "FAULT", f"HTTP {r.status_code}")]
+    if r.status_code == 422 and case.mode and _detail_error(r) == "INVALID_MODE":
+        return []  # the route refuses this mode: it emits nothing to judge
     if r.status_code >= 300:
         return [_issue(case, "-", "INCONCLUSIVE", f"cannot call: HTTP {r.status_code}")]
     programs = program_texts(r.headers.get("content-type", ""), r.content)
