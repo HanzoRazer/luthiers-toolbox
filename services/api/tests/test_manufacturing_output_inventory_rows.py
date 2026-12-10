@@ -342,7 +342,9 @@ def test_polygon_and_geometry_drafts_stay_outside_the_governed_lane():
     assert export["authority_key"] == "geometry_export_gcode"
     assert export["containment"] == "FAIL_CLOSED"
     assert export["implementation_kind"] == "postprocessor"
-    assert export_draft["containment"] == "LIVE_UNGOVERNED"
+    # CONTAIN-19: the draft is refused by readiness, not governed.
+    assert export_draft["containment"] == "FAIL_CLOSED"
+    assert export_draft["authority_key"] == "geometry_export_gcode_ungoverned"
 
 
 def test_probe_downloads_use_distinct_tool_ids():

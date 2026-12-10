@@ -20,14 +20,11 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Literal, Optional, Tuple
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 # Import canonical arc/fillet math - NO inline math in routers (Fortran Rule)
-from ..cam.biarc_math import (
-    vec_len,
-    vec_dot,
-    fillet_between,
-)
+from ..cam.biarc_math import fillet_between, vec_dot, vec_len
+from app.cam.generator_readiness_contain import _readiness_gate
 
 router = APIRouter(tags=["cam_gcode"])
 Point = Tuple[float, float]
@@ -42,6 +39,7 @@ PRESET_PATH = os.environ.get(
 # Request Model
 # =============================================================================
 class V155Req(BaseModel):
+    model_config = ConfigDict(json_schema_extra={"examples": [{"contour": [[0, 0], [50, 0], [50, 30], [0, 30]]}]})  # output sweep body, open item 64  # noqa: E501
     contour: List[Point]  # open or closed polyline (XY mm)
     z_cut_mm: float = -1.0
     feed_mm_min: float = 600.0
@@ -458,6 +456,7 @@ def post_v155(req: V155Req) -> Dict[str, Any]:
     - Arc optimization (controller-aware sweep limits)
     - Axis modal optimization (suppress redundant coordinates)
     """
+    _readiness_gate("cam_post_v155")
     # Load preset and apply overrides
     post = _load_preset(req.preset)
     if req.custom_post:

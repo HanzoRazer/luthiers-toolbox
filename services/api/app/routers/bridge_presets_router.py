@@ -6,7 +6,8 @@ Provides preset data for acoustic bridge saddle geometry calculations.
 from typing import List, Optional
 
 from fastapi import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
+from app.cam.generator_readiness_contain import _readiness_gate
 
 
 router = APIRouter(prefix="/cam/bridge", tags=["cam", "bridge"])
@@ -183,6 +184,7 @@ from typing import Optional
 
 
 class FloydRoseRequest(BaseModel):
+    model_config = ConfigDict(json_schema_extra={"examples": [{"generate_gcode": True}]})  # output sweep body, open item 64  # noqa: E501
     scale_length_mm: float = 647.7
     body_depth_variant: str = "standard"
     fingerboard_radius_mm: Optional[float] = None
@@ -200,6 +202,8 @@ class FloydRoseResponse(BaseModel):
 @router.post("/floyd-rose", response_model=FloydRoseResponse)
 def get_floyd_rose_spec(req: FloydRoseRequest) -> FloydRoseResponse:
     """Floyd Rose Original tremolo — complete bridge design specification."""
+    if req.generate_gcode:  # the design spec stays open; only the program is gated
+        _readiness_gate("bridge_floyd_rose")
     preset = floyd_rose_bridge_preset(req.scale_length_mm, req.body_depth_variant)
     routing = compute_routing_spec(req.body_depth_variant)
     advisory = radius_match_note(req.fingerboard_radius_mm) if req.fingerboard_radius_mm else None

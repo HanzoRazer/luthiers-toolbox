@@ -97,12 +97,13 @@ def gcode_parser(text):
     return {"moves": count, "description": "Modal drilling cycles (G81 simple, G83 peck drilling)"}
 
 
-def test_formerly_absent_routes_are_ungoverned_emitter_rows():
+def test_formerly_absent_routes_are_emitter_rows_contained_by_readiness():
+    # WO-0 found them (LIVE_UNGOVERNED); CONTAIN-19 gated them (FAIL_CLOSED).
     for method, path in FORMERLY_ABSENT:
         row = _row(method, path)
         assert row["classification"] in {"CONFIRMED_EMITTER", "CONFIRMED_DELEGATE"}, path
-        assert row["containment"] == "LIVE_UNGOVERNED", path
-        assert row["authority_layer"] == "none", path
+        assert row["containment"] == "FAIL_CLOSED", path
+        assert row["authority_layer"] == "readiness", path
 
 
 def test_inline_program_under_any_variable_name_is_an_emitter():

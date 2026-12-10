@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Literal, Tuple
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Body
 from pydantic import BaseModel
 
 from app.observability.metrics import (
@@ -74,7 +74,7 @@ def _issues_summary(issues: List[Any]) -> Tuple[str, str]:
 @router.post("/roughing/gcode_intent", response_model=RoughingIntentResponse)
 async def roughing_gcode_intent(
     request: Request,
-    intent: CamIntentV1,
+    intent: CamIntentV1 = Body(..., examples=[{'mode': 'router_3axis', 'design': {'geometry': {'type': 'rectangle', 'width_mm': 100.0, 'height_mm': 50.0}, 'depth_mm': 10.0, 'stepdown_mm': 2.0, 'stepover_mm': 5.0, 'width_mm': 100.0, 'height_mm': 50.0}, 'context': {'feed_rate': 1000.0}, 'units': 'mm'}]),  # output sweep body, open item 64  # noqa: E501
     strict: bool = False,
 ) -> RoughingIntentResponse:
     """

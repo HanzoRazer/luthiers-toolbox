@@ -1,7 +1,13 @@
 """RMOS-DRILLING-CONTRACT-001 — truthful drilling authority contract.
 
-No production gate. Modal G81/G83 remain 200. Drilling stays
-AUTHORITY_CONTRACT_MISMATCH. Isolated TestClient. Ephemeral RMOS stores.
+No RMOS production gate. Drilling stays AUTHORITY_CONTRACT_MISMATCH. Isolated
+TestClient. Ephemeral RMOS stores.
+
+CONTAIN-19 (owner ruling 1, RSRA-001-LTB Session 3, 2026-12-09) supersedes the
+"modal G81/G83 remain 200" decision for containment: /api/cam/drilling/gcode now
+answers 409 through generator readiness (drilling_gcode, BLOCKED). Tests
+021, 022 and 024 assert that refusal, then open the record inside the test only
+and assert the generator's output is unchanged.
 """
 from __future__ import annotations
 
@@ -273,13 +279,35 @@ def test_drill_015_to_020_canonical_maps_to_evaluator():
 # --- production 021–025 ---
 
 
-def test_drill_021_modal_g81_still_200(client):
+def _open_drilling_gate(monkeypatch):
+    """Open the drilling_gcode readiness record inside this test only."""
+    import app.cam.generator_readiness as readiness
+    from app.cam.generator_readiness import GeneratorReadiness, GeneratorReadinessRecord
+
+    permitting = dict(readiness.GENERATOR_READINESS)
+    permitting["drilling_gcode"] = GeneratorReadinessRecord(
+        route="drilling_gcode", readiness=GeneratorReadiness.GOVERNED_BY_ASSET_AUTHORITY,
+        reason="test only", exit_condition="test only")
+    monkeypatch.setattr(readiness, "GENERATOR_READINESS", permitting)
+
+
+def _assert_contained(r):
+    assert r.status_code == 409, r.text
+    assert r.json()["detail"]["order_id"] == "CONTAIN-19"
+    assert r.json()["detail"]["readiness"]["route"] == "drilling_gcode"
+
+
+def test_drill_021_modal_g81_contained_generator_unchanged(client, monkeypatch):
+    _assert_contained(client.post("/api/cam/drilling/gcode", json=MODAL_G81))
+    _open_drilling_gate(monkeypatch)
     r = client.post("/api/cam/drilling/gcode", json=MODAL_G81)
     assert r.status_code == 200, r.text
     assert "G81" in r.text and "G80" in r.text
 
 
-def test_drill_022_modal_g83_still_200(client):
+def test_drill_022_modal_g83_contained_generator_unchanged(client, monkeypatch):
+    _assert_contained(client.post("/api/cam/drilling/gcode", json=MODAL_G83))
+    _open_drilling_gate(monkeypatch)
     r = client.post("/api/cam/drilling/gcode", json=MODAL_G83)
     assert r.status_code == 200, r.text
     assert "G83" in r.text and "Q2.000" in r.text
@@ -301,7 +329,9 @@ def test_drill_023_no_rmos_gate_on_modal():
     assert "compute_drilling_feasibility" not in called
 
 
-def test_drill_024_no_new_409(client):
+def test_drill_024_only_the_containment_409(client, monkeypatch):
+    _assert_contained(client.post("/api/cam/drilling/gcode", json=MODAL_G81))
+    _open_drilling_gate(monkeypatch)
     r = client.post("/api/cam/drilling/gcode", json=MODAL_G81)
     assert r.status_code != 409
     extra = dict(MODAL_G81)

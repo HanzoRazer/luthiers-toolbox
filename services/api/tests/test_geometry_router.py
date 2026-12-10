@@ -21,6 +21,23 @@ import io
 from pathlib import Path
 
 
+@pytest.fixture(autouse=True)
+def _open_contain_19_gates(monkeypatch):
+    """CONTAIN-19 refuses /api/geometry/export_gcode, /export_bundle and /export_bundle_multi (tests/test_contain_19_routes.py proves it).
+    These tests exercise the generators behind them, so the readiness records are
+    opened inside each test only; the routes stay blocked."""
+    import app.cam.generator_readiness as readiness
+    from app.cam.generator_readiness import GeneratorReadiness, GeneratorReadinessRecord
+
+    permitting = dict(readiness.GENERATOR_READINESS)
+    for key in ('geometry_export_gcode_ungoverned', 'geometry_export_bundle', 'geometry_export_bundle_multi'):
+        permitting[key] = GeneratorReadinessRecord(
+            route=key, readiness=GeneratorReadiness.GOVERNED_BY_ASSET_AUTHORITY,
+            reason="test only", exit_condition="test only")
+    monkeypatch.setattr(readiness, "GENERATOR_READINESS", permitting)
+
+
+
 # =============================================================================
 # GEOMETRY IMPORT TESTS
 # =============================================================================

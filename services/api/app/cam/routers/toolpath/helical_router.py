@@ -44,7 +44,7 @@ import logging
 from typing import Any, Dict, Literal, Optional
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
 
 from ...helical_core import (
     helical_plunge,
@@ -76,6 +76,7 @@ router = APIRouter()
 
 
 class HelicalReq(BaseModel):
+    model_config = ConfigDict(json_schema_extra={"examples": [{"cx": 0.0, "cy": 0.0, "radius_mm": 6.0, "z_target_mm": -3.0}]})  # output sweep body, open item 64  # noqa: E501
     # Geometry
     cx: float = Field(..., description="Arc center X (mm)")
     cy: float = Field(..., description="Arc center Y (mm)")

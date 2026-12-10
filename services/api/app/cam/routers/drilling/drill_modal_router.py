@@ -12,10 +12,11 @@ LANE: UTILITY (for /info endpoints)
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Body, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from app.cam.drilling.operation_contract import spec_from_modal
 from app.safety import safety_critical
+from app.cam.generator_readiness_contain import _readiness_gate
 
 try:
     from ....util.post_injection_helpers import build_post_context_v2, wrap_with_post_v2
@@ -56,6 +57,7 @@ class DrillReq(BaseModel):
     complete the manufacturing contract when supplied; they are not used
     by G-code generation (RMOS-DRILLING-CONTRACT-001).
     """
+    model_config = ConfigDict(json_schema_extra={"examples": [{"holes": [{"x": 10, "y": 10, "z": -40, "feed": 5000}]}]})  # output sweep body, open item 64  # noqa: E501
     holes: List[Hole]
     r_clear: Optional[float] = None
     peck_q: Optional[float] = None
@@ -84,6 +86,7 @@ class DrillReq(BaseModel):
 @safety_critical
 def drill_gcode(req: DrillReq = Body(...)) -> Response:
     """Generate drilling G-code using modal cycles."""
+    _readiness_gate("drilling_gcode")
     spec_from_modal(
         holes=[(h.x, h.y, h.z, h.feed) for h in req.holes],
         r_clear=req.r_clear,

@@ -11,36 +11,29 @@ Pinned base SHA: `cf3f1c131fbee4586d82780b865eb1d09af8a350`
 - Delegates: 11
 - Non-emitting: 0
 - Unexamined: 174
-- Fail-closed: 46
+- Fail-closed: 61
 - Permitted by authority: 0
-- Live-ungoverned: 16
-- Unknown containment: 180
+- Live-ungoverned: 2
+- Unknown containment: 179
 - Not applicable: 0
 
 ## Authority layers
 
 - `manufacturing_output`: 23
-- `none`: 16
-- `other`: 11
-- `readiness`: 23
-- `unknown`: 169
+- `none`: 2
+- `other`: 10
+- `readiness`: 41
+- `unknown`: 166
 
 ## Live-ungoverned families
 
-- `inline`: 8
 - `app.calculators.fret_slots_cam.generate_fret_slot_toolpaths`: 1
-- `app.rmos.api_contracts.generate_toolpaths_for_design`: 1
-- `app.routers.geometry.bundle_router.export_bundle`: 1
-- `app.routers.geometry.bundle_router.export_bundle_multi`: 1
-- `app.routers.geometry.export_router.export_gcode`: 1
-- `app.routers.radius_dish_router.generate_radius_dish_gcode`: 1
 - `app.services.saw_lab_toolpaths_from_decision_service.generate_toolpaths_from_decision`: 1
-- `generate_toolpaths_from_decision`: 1
 
 ## Unknown-containment families
 
 - `unresolved`: 174
-- `inline`: 6
+- `inline`: 5
 
 ## Reconciliation
 

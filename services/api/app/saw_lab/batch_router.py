@@ -13,6 +13,7 @@ from app.saw_lab.store import (
     get_artifact,
     query_job_logs_by_execution,
 )
+from app.cam.generator_readiness_contain import _readiness_gate
 
 router = APIRouter(prefix="/api/saw/batch", tags=["saw", "batch"])
 logger = logging.getLogger(__name__)
@@ -465,6 +466,7 @@ def toolpaths_from_decision(
     This is the critical link between DECISION and EXECUTE stages.
     Toolpaths artifact is parented to the decision and inherits lineage stamps.
     """
+    _readiness_gate("saw_batch_toolpaths_from_decision")
     from .saw_lab_toolpaths_from_decision_service import generate_toolpaths_from_decision
 
     out = generate_toolpaths_from_decision(
