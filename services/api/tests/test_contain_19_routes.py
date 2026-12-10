@@ -5,7 +5,8 @@ sixteen LIVE_UNGOVERNED routes (WO-0) and the three emitters no inventory finds
 (Tier D: vcarve/production, binding/channel, binding/purfling), plus
 /api/cam/rosette/post-gcode (handoff amendment A2). Eighteen are blocked with the
 generator-readiness gate (same pattern as #514 and #524): BLOCKED where a defect
-was witnessed, REVIEW_REQUIRED where evidence is absent (amendment A3).
+was witnessed in the output or response (15), REVIEW_REQUIRED where none was but
+evidence of safety is absent (3; owner ruling on #544, superseding amendment A3).
 Two stay open, each guarded here by a test that fails if it ever returns a
 program: /api/cam/fret_slots/preview (owner order) and /api/saw/compare/toolpaths
 (audit Tier C, "do not disable", ruling 5).
@@ -201,10 +202,10 @@ def _permit(monkeypatch, key):
 def test_every_contained_route_has_a_record_that_stops_emission():
     assert CONTAIN_ROUTE_KEYS == set(ROUTES)
     assert len(ROUTES) == 18
-    assert BLOCKED_KEYS == {
-        "cam_post_v155", "drilling_gcode", "v1_machines_probe_corner", "v1_machines_probe_surface",
-        "retract_lead_in", "v1_dxf_cam_gcode", "radius_dish_generate_gcode",
+    assert CONTAIN_ROUTE_KEYS - BLOCKED_KEYS == {
+        "binding_channel_gcode", "binding_purfling_gcode", "v1_machines_probe_surface",
     }
+    assert len(BLOCKED_KEYS) == 15 and BLOCKED_KEYS <= CONTAIN_ROUTE_KEYS
     for key in CONTAIN_ROUTE_KEYS:
         record = GENERATOR_READINESS[key]
         want = GeneratorReadiness.BLOCKED if key in BLOCKED_KEYS else GeneratorReadiness.REVIEW_REQUIRED

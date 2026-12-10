@@ -20,17 +20,18 @@ disable", ruling 5; handoff amendment A1). Neither returns program text.
 wraps any caller moves into a complete M3 ... M30 program, the same pass-through
 class as ``/api/geometry/export_gcode``.
 
-Readiness state (handoff amendment A3); both stop emission, they record
-different things. ``BLOCKED``: a defect was witnessed in the route's output
-(post_v155, drilling/gcode, v1 probe corner and surface, retract/lead_in,
-v1/dxf/cam/gcode, radius-dish). ``REVIEW_REQUIRED``: the evidence that it is
-safe is absent. Nothing here qualifies a route.
+Readiness state (owner ruling on #544, superseding handoff amendment A3); both
+stop emission, they record different things. ``BLOCKED``: a defect was witnessed
+in the route's output or response, per the evidence below (15 routes).
+``REVIEW_REQUIRED``: no defect witnessed, but the evidence that it is safe is
+absent (both binding routes; probe surface, whose judge verdict is
+INCONCLUSIVE). Nothing here qualifies a route.
 ``/api/cam/bridge/floyd-rose`` is gated only when it is asked for G-code; its
 design specification stays open.
 
 Judge result on each route's output before this gate
-(``tests/_gcode_judge.read_program``; the output sweep's request bodies in
-``tests/output_sweep_bodies.json``; open items in ``tests/pocket_open_items.json``):
+(``tests/_gcode_judge.read_program``; the output sweep's request bodies are each
+route's own OpenAPI example; open items in ``tests/pocket_open_items.json``):
 
 - ``post/post_v155``: cuts with the spindle off (M5, no M3); no M2/M30.
 - ``drilling/gcode``: no M3, no unit code, no M2/M30; G81 written for GRBL,
@@ -212,10 +213,13 @@ _ROUTES: Tuple[Tuple[str, str, str, Tuple[str, ...]], ...] = (
 
 CONTAIN_ROUTE_KEYS = frozenset(key for key, _, _, _ in _ROUTES)
 
-#: Routes whose output showed a defect (handoff amendment A3); the rest are REVIEW_REQUIRED.
+#: Routes whose output or response showed a defect (owner ruling on #544); the rest are REVIEW_REQUIRED.
 BLOCKED_KEYS = frozenset({
-    "cam_post_v155", "drilling_gcode", "v1_machines_probe_corner", "v1_machines_probe_surface",
-    "retract_lead_in", "v1_dxf_cam_gcode", "radius_dish_generate_gcode",
+    "cam_post_v155", "drilling_gcode", "v1_machines_probe_corner", "retract_apply",
+    "retract_lead_in", "v1_dxf_cam_gcode", "radius_dish_generate_gcode", "bridge_floyd_rose",
+    "vcarve_production_gcode", "rosette_post_gcode", "geometry_export_gcode_ungoverned",
+    "geometry_export_bundle", "geometry_export_bundle_multi", "rmos_toolpaths",
+    "saw_batch_toolpaths_from_decision",
 })
 
 

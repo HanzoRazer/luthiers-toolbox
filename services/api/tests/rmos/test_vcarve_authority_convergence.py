@@ -6,7 +6,7 @@ UNKNOWN, which D3 forbids without an owner availability ruling.
 
 CONTAIN-19 is that owner ruling for containment (owner order 2026-12-09,
 RSRA-001-LTB Tier D): /api/cam/vcarve/production/gcode answers 409 through
-generator readiness (vcarve_production_gcode, REVIEW_REQUIRED), an explicit
+generator readiness (vcarve_production_gcode, BLOCKED), an explicit
 refusal rather than a feasibility RED/UNKNOWN. Tests 001, 005, 006 and 009
 assert that refusal and, with the record opened inside the test only, that
 the generator's output is unchanged.

@@ -102,7 +102,8 @@ SAW_LAB_ALLOWED_IMPORTS: Tuple[str, ...] = (
     "app.services",
     "app.saw_lab_run_service",
     # CONTAIN-19 (PR #544): the readiness gate only, so the saw batch toolpath
-    # route can refuse before generating. One module, not app.cam. Owner ruling pending.
+    # route can refuse before generating. One module, not app.cam. Owner accepted (#544);
+    # move the gate out of Saw Lab before any extraction (open item 79).
     "app.cam.generator_readiness_contain",
 )
 

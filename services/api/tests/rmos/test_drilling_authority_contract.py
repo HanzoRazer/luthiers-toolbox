@@ -5,7 +5,7 @@ TestClient. Ephemeral RMOS stores.
 
 CONTAIN-19 (owner ruling 1, RSRA-001-LTB Session 3, 2026-12-09) supersedes the
 "modal G81/G83 remain 200" decision for containment: /api/cam/drilling/gcode now
-answers 409 through generator readiness (drilling_gcode, REVIEW_REQUIRED). Tests
+answers 409 through generator readiness (drilling_gcode, BLOCKED). Tests
 021, 022 and 024 assert that refusal, then open the record inside the test only
 and assert the generator's output is unchanged.
 """
