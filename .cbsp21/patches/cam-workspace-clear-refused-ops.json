@@ -1,0 +1,75 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "CAM_WORKSPACE_CLEAR_REFUSED_OPS",
+  "title": "A refused regeneration clears that operation's active program",
+  "intent": "Owner ruling 2026-12-09: after a failed OP10, OP40, OP45 or OP50 regeneration, clear that operation's active G-code and cycle time, close playback, remove its download, and show the rejection reason. Other operations keep their programs. A retained last successful program would belong in explicit history with its inputs, not in the active result panel. Stacked on PR #540, which added the rejected event for OP10 only.",
+  "change_type": "bugfix",
+  "behavior_change": "cam-workspace-refused-op-clears-active-program; neck-op-panel-refusal-reason",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/cam-workspace-clear-refused-ops.json",
+      "packages/client/src/views/cam/CamWorkspaceView.vue",
+      "packages/client/src/components/cam/NeckOpPanel.vue",
+      "packages/client/src/views/cam/__tests__/CamWorkspaceRefusedOp.spec.ts",
+      "scripts/ci/client_lint_baseline.json",
+      "scripts/ci/test_client_lint_ratchet.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/cam-workspace-clear-refused-ops.json",
+      "packages/client/src/views/cam/CamWorkspaceView.vue",
+      "packages/client/src/components/cam/NeckOpPanel.vue",
+      "packages/client/src/views/cam/__tests__/CamWorkspaceRefusedOp.spec.ts",
+      "scripts/ci/client_lint_baseline.json",
+      "scripts/ci/test_client_lint_ratchet.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "CamWorkspaceView.onOpRejected clears opGcodes[op] and opTimes[op] for every operation, not only truss_rod; OP10 still bumps its playback token so an open preview closes. With the program empty, GcodePreviewPanel hides the program text and the .nc download, and the step is no longer marked done. NeckOpPanel reads the refusal reason for every non-OK response: detail.message (gate 409), detail.code: detail.reason (readiness 422 GENERATOR_READINESS_BLOCKED), or a string detail, falling back to the 409 gate text or 'Server error <status>'. It also toasts that reason. Lint files_linted and FILES_LINTED move 1488 -> 1489 for the new spec; error and warning ceilings unchanged.",
+    "why_not_redundant": "On #540's head a refused OP40, OP45 or OP50 kept the previous program visible and downloadable, and a readiness 422 showed only 'Server error 422'. The new spec fails 8 of 9 cases there.",
+    "what_did_not_change": "Generation requests, the readiness gate, gate evaluation, the full-program download and the preview player are unchanged. A successful generation behaves as before. No backend file changes."
+  },
+  "verification": {
+    "commands_run": [
+      "Base: PR #540 head 7d07ad577 (branch cursor/ltb-cam-playback-001-6965). Branch fix/cam-workspace-clear-refused-ops.",
+      "packages/client: npx vitest run src/views/cam/__tests__/CamWorkspaceRefusedOp.spec.ts against #540's head: 8 failed, 1 passed (OP10 after a gate 409, which #540 already handled). After the change, with CamOperationPlayback.spec.ts and useToolpathPlayerStore.test.ts: 39 passed.",
+      "The 422 body in the spec is the shape POST /api/cam-workspace/neck/generate/profile_rough returns on main: detail.code GENERATOR_READINESS_BLOCKED with detail.reason.",
+      "npm run lint:report, then check_client_lint_ratchet.py: 1489 files, 34 errors (ceiling 34), 6967 warnings (ceiling 6967), PASS. pytest scripts/ci/test_client_lint_ratchet.py: 20 passed, 15 subtests passed.",
+      "vue-tsc: 87 errors (ceiling 87). The 3 in CamWorkspaceView.vue are identical on #540's head (TS2538 null index)."
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/src/views/cam/CamWorkspaceView.vue",
+      "intent": "Clear the refused operation's G-code and cycle time for every operation; keep OP10's playback token bump.",
+      "risk": "low",
+      "behavior_change": "A refused OP40, OP45 or OP50 regeneration no longer leaves the previous program visible or downloadable."
+    },
+    {
+      "path": "packages/client/src/components/cam/NeckOpPanel.vue",
+      "intent": "Show and toast the server's refusal reason for every non-OK generate response.",
+      "risk": "low",
+      "behavior_change": "A readiness 422 shows 'GENERATOR_READINESS_BLOCKED: <reason>' instead of 'Server error 422'."
+    },
+    {
+      "path": "packages/client/src/views/cam/__tests__/CamWorkspaceRefusedOp.spec.ts",
+      "intent": "Each of the four operations, refused by a gate 409 and by a readiness 422, after all four generated: its panel loses program and download and shows the reason; the others keep theirs; its step is not done. Plus an unreadable refusal body.",
+      "risk": "low",
+      "behavior_change": "New test only."
+    },
+    {
+      "path": "scripts/ci/client_lint_baseline.json",
+      "intent": "files_linted 1488 -> 1489 for the new spec.",
+      "risk": "low",
+      "behavior_change": "Coverage floor only."
+    },
+    {
+      "path": "scripts/ci/test_client_lint_ratchet.py",
+      "intent": "Pinned FILES_LINTED 1488 -> 1489, matching the baseline.",
+      "risk": "low",
+      "behavior_change": "Test constant only."
+    }
+  ]
+}

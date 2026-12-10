@@ -69,6 +69,30 @@ const canGenerate = computed(() =>
   !generating.value
 )
 
+/**
+ * The reason a generate request was refused, as the server states it:
+ * a gate 409 carries detail.message; a readiness 422 carries detail.code and
+ * detail.reason; a plain HTTPException carries a string detail. Anything
+ * unreadable falls back to the status.
+ */
+async function refusalReason(res: Response): Promise<string> {
+  const fallback = res.status === 409
+    ? 'Gate RED — fix failures before generating'
+    : `Server error ${res.status}`
+  let body: unknown
+  try { body = await res.json() } catch { return fallback }
+  const detail = (body as { detail?: unknown } | null)?.detail
+  if (typeof detail === 'string' && detail.trim()) return detail
+  if (detail && typeof detail === 'object') {
+    const d = detail as { message?: unknown; reason?: unknown; code?: unknown }
+    if (typeof d.message === 'string' && d.message.trim()) return d.message
+    if (typeof d.reason === 'string' && d.reason.trim()) {
+      return typeof d.code === 'string' && d.code ? `${d.code}: ${d.reason}` : d.reason
+    }
+  }
+  return fallback
+}
+
 async function onGenerate() {
   generating.value = true
   genError.value   = ''
@@ -85,15 +109,9 @@ async function onGenerate() {
       }),
     })
 
-    if (res.status === 409) {
-      const detail = await res.json()
-      genError.value = detail.detail?.message ?? 'Gate RED — fix failures before generating'
-      emit('toast', genError.value)
-      emit('rejected', props.op)
-      return
-    }
     if (!res.ok) {
-      genError.value = `Server error ${res.status}`
+      genError.value = await refusalReason(res)
+      emit('toast', genError.value)
       emit('rejected', props.op)
       return
     }
