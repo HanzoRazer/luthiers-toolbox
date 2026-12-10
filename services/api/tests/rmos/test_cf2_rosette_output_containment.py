@@ -495,8 +495,6 @@ def test_rex14_inventory_delta_moves_only_export_cnc():
     # export-gcode 12 -> 9 (the other three pocket routes were UNEXAMINED, not LIVE).
     ungoverned = [r for r in document["rows"] if r["containment"] == "LIVE_UNGOVERNED"]
     # POCKET-R5a moved /api/cam/polygon_offset.nc 9 -> 8 (N17 was UNEXAMINED).
-    # WO-0 (content-based discovery) found 8 more 8 -> 16; no route changed.
-    # The exact paths are pinned in test_cf2_probe_output_containment.py.
-    assert len(ungoverned) == 16
+    assert len(ungoverned) == 16  # WO-0 found 8 more; paths pinned in test_cf2_probe_output_*
     # true-A: the PERMITTED_BY_AUTHORITY set remains empty.
     assert all(r["containment"] != "PERMITTED_BY_AUTHORITY" for r in document["rows"])
