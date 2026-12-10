@@ -148,6 +148,47 @@ describe("CamOperationPlayback", () => {
   });
 });
 
+describe("CamOperationPlayback unit words", () => {
+  async function unitsSent(gcode: string) {
+    mockSimulate.mockClear();
+    const wrapper = mountHost({ gcode, resultToken: 1 });
+    await wrapper.get("[data-testid=preview-toolpath]").trigger("click");
+    await flushPromises();
+    const call = mockSimulate.mock.calls[0]?.[0] as { units?: string } | undefined;
+    return call?.units ?? null;
+  }
+
+  it.each([
+    ["a unit word packed against an axis word", "G20X1\nG1X2F10", "inch"],
+    ["several words packed on one block", "G21G90G0X0Y0Z5\nG1X12F400", "mm"],
+    ["a unit word after a line number", "N10G20\nN20G1X1F10", "inch"],
+    ["a lower-case unit word", "g21\ng1 x1 f100", "mm"],
+    ["a zero-padded unit word", "G021\nG1 X1 F100", "mm"],
+    ["a space between letter and number", "G 20\nG1 X1 F10", "inch"],
+  ])("reads %s", async (_label, gcode, expected) => {
+    expect(await unitsSent(gcode)).toBe(expected);
+  });
+
+  it("does not read a decimal G code as a unit word", async () => {
+    // G20.1 is not G20. Alone it states no units; beside G21 it does not conflict.
+    const decimalOnly = mountHost({ gcode: "G20.1\nG1 X1 F100", resultToken: 1 });
+    expect(decimalOnly.get("[data-testid=preview-toolpath]").attributes("disabled")).toBeDefined();
+    expect(await unitsSent("G20.1\nG21\nG1 X1 F100")).toBe("mm");
+    expect(await unitsSent("G21.1\nG20\nG1 X1 F10")).toBe("inch");
+  });
+
+  it("refuses a program whose compact or decimal-adjacent words conflict", async () => {
+    for (const gcode of ["G21\nG20X1", "G21G90\nN5G20", "G20.1\nG20\nG21"]) {
+      const wrapper = mountHost({ gcode, resultToken: 1 });
+      expect(wrapper.get("[data-testid=preview-toolpath]").attributes("disabled")).toBeDefined();
+      expect(wrapper.get("[data-testid=playback-unavailable]").text()).toContain(
+        "does not state a single G20 or G21",
+      );
+    }
+    expect(mockSimulate).not.toHaveBeenCalled();
+  });
+});
+
 describe("CamOperationPlayback result binding", () => {
   it("closes on a replacement result and does not keep the old program", async () => {
     const gcode = ref(PROGRAM_A);

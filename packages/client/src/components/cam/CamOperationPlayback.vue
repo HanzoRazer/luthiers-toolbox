@@ -21,12 +21,22 @@ const playerKey = ref(0);
 const capturedGcode = ref("");
 const capturedUnits = ref<"mm" | "inch" | null>(null);
 
+/**
+ * Read every complete G word (letter G, then its whole number) after removing
+ * comments. Words may be packed (`G20X1`, `N10G21`) or spaced (`G 21`).
+ * A word counts only when its value is exactly 20 or 21, so G20.1 or G21.1
+ * is not a unit word. Any mix of G20 and G21 gives null: units unknown.
+ */
 function unitsFromGcodeProgram(gcode: string): "mm" | "inch" | null {
   const stripped = gcode
     .replace(/\([^)]*\)/g, " ")
     .replace(/;.*$/gm, " ");
-  const words = stripped.match(/\bG0*20\b|\bG0*21\b/gi) ?? [];
-  const kinds = new Set(words.map((word) => (/21$/i.test(word) ? "mm" : "inch")));
+  const kinds = new Set<"mm" | "inch">();
+  for (const word of stripped.matchAll(/G\s*([+-]?(?:\d+\.?\d*|\.\d+))/gi)) {
+    const value = Number(word[1]);
+    if (value === 20) kinds.add("inch");
+    else if (value === 21) kinds.add("mm");
+  }
   if (kinds.size !== 1) return null;
   return kinds.has("mm") ? "mm" : "inch";
 }
