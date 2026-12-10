@@ -18,7 +18,8 @@
       "packages/client/src/components/cam/toolpath-player/useToolpathLoader.ts",
       "packages/client/src/stores/useToolpathPlayerStore.ts",
       "packages/client/src/views/cam/CamWorkspaceView.vue",
-      "scripts/ci/client_lint_baseline.json"
+      "scripts/ci/client_lint_baseline.json",
+      "scripts/ci/test_client_lint_ratchet.py"
     ],
     "files_expected_to_change": [
       ".cbsp21/patches/ltb-consolidation-cam-playback-001.json",
@@ -29,11 +30,12 @@
       "packages/client/src/components/cam/toolpath-player/useToolpathLoader.ts",
       "packages/client/src/stores/useToolpathPlayerStore.ts",
       "packages/client/src/views/cam/CamWorkspaceView.vue",
-      "scripts/ci/client_lint_baseline.json"
+      "scripts/ci/client_lint_baseline.json",
+      "scripts/ci/test_client_lint_ratchet.py"
     ]
   },
   "diff_articulation": {
-    "what_changed": "CamWorkspaceView mounts one CamOperationPlayback for OP10 only, outside every other step. The host previews the program captured at the click, with units taken from a single G20 or G21 word, and labels the result simulation only. A new result, a refused OP10 result, an operation change, or leaving the step closes it. useToolpathPlayerStore.loadGcode commits only the latest request, including a committed error, and dispose() drops an in-flight load so a closed preview cannot be restored. The player lifecycle and the unused loader skip follow-on work when a load does not commit. NeckOpPanel emits rejected on a failed generate so only the OP10 result is cleared. client_lint_baseline.json files_linted moves 1486 -> 1488 for the two new client files. Error and warning ceilings stay 34 and 6967.",
+    "what_changed": "CamWorkspaceView mounts one CamOperationPlayback for OP10 only, outside every other step. The host previews the program captured at the click, with units taken from a single G20 or G21 word, and labels the result simulation only. A new result, a refused OP10 result, an operation change, or leaving the step closes it. useToolpathPlayerStore.loadGcode commits only the latest request, including a committed error, and dispose() drops an in-flight load so a closed preview cannot be restored. The player lifecycle and the unused loader skip follow-on work when a load does not commit. NeckOpPanel emits rejected on a failed generate so only the OP10 result is cleared. client_lint_baseline.json files_linted and the pinned FILES_LINTED constant move 1486 -> 1488 for the two new client files. Error and warning ceilings stay 34 and 6967.",
     "why_not_redundant": "The workspace stored the OP10 program and rendered it as text. Nothing passed that program to the existing ToolpathPlayer. The shared store also wrote whichever simulation finished last, so unmounting the player could not keep an older response from replacing the current one.",
     "what_did_not_change": "OP40, OP45, OP50, and the summary full-program control. GcodePreviewPanel text preview and its .nc download. How a program is generated. POST /api/cam-workspace/neck/generate/{op} and its neck_pipeline_full readiness gate. The simulate SDK and the gcode router. No new route, parser, persistence, machine profile, or dependency. ToolpathPlayer props and defaults are unchanged, including the DXF page, which still passes no units and autoPlay false. The player's existing canvas-animation export is not a machine release and was not given a new switch. Error ceiling 34, warning ceiling 6967, and the type-check ceiling 87 are unchanged."
   },
@@ -96,6 +98,12 @@
       "intent": "Raise the lint file floor from 1486 to 1488 so the two new client files stay in the lint set.",
       "risk": "low",
       "behavior_change": "The file floor is 1488. Error and warning ceilings are unchanged."
+    },
+    {
+      "path": "scripts/ci/test_client_lint_ratchet.py",
+      "intent": "Pin FILES_LINTED to 1488 so the committed baseline test matches the new floor.",
+      "risk": "low",
+      "behavior_change": "The committed file-floor pin is 1488. Error and warning pins stay 34 and 6967."
     },
     {
       "path": ".cbsp21/patches/ltb-consolidation-cam-playback-001.json",
