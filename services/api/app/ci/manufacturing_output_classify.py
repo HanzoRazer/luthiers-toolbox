@@ -13,14 +13,13 @@ import textwrap
 from app.ci.manufacturing_output_ast import (
     Facts,
     authentication_posture,
-    facts_of,
     function_node,
     handler_id,
     handler_source,
     relative_source,
     unwrap,
 )
-
+from app.ci.manufacturing_output_helpers import _lookup, handler_facts
 
 BASE_SHA = "cf3f1c131fbee4586d82780b865eb1d09af8a350"
 HISTORICAL_CANDIDATES = 420
@@ -74,16 +73,6 @@ ENUMS = {
     "proof_status": {"RUNTIME_PROVED", "SOURCE_PROVED", "MECHANICALLY_DISCOVERED", "UNEXAMINED"},
     "response_carrier": {"json_field", "attachment", "stream", "websocket", "none", "unknown"},
 }
-
-
-def _lookup(endpoint, name: str):
-    module = inspect.getmodule(unwrap(endpoint))
-    if module is None:
-        return None
-    value = getattr(module, name, None)
-    if inspect.isfunction(value) or inspect.iscoroutinefunction(value):
-        return value
-    return None
 
 
 def _authentication_dependency(endpoint, name: str):
@@ -257,7 +246,10 @@ def composed_authority_order(caller: Facts, callee: Facts) -> str:
 
 
 def _first_inline_line(facts: Facts) -> int:
-    return min((lineno for lineno, _name, owner in facts.program if owner == "gcode_lines"), default=10**9)
+    lines = [lineno for lineno, _name, owner in facts.program if owner == "gcode_lines"]
+    if facts.inline_line is not None:
+        lines.append(facts.inline_line)
+    return min(lines, default=10**9)
 
 
 def _model_fields(model) -> str:
@@ -282,7 +274,7 @@ def signal_set(route, source: str, fn) -> set[str]:
         signals.add("media_type")
     if _FILENAME.search(source):
         signals.add("program_filename")
-    facts = facts_of(fn, source)
+    facts = handler_facts(route.endpoint, fn, source)
     if facts.emits:
         signals.add("generator")
     if facts.delegates:
@@ -341,7 +333,7 @@ def _apply_delegate(endpoint, facts: Facts, source: str):
         return facts, ("delegate", None), None, None
     callee_source = handler_source(callee)
     callee_fn = function_node(callee_source, getattr(callee, "__name__", None))
-    callee_facts = facts_of(callee_fn, callee_source)
+    callee_facts = handler_facts(callee, callee_fn, callee_source)
     kind, symbol = implementation_of(callee, callee_facts, callee_source)
     if not callee_facts.emits:
         return facts, (kind, symbol), None, None
@@ -433,7 +425,7 @@ def classify_route(route) -> dict | None:
     signals = signal_set(route, source, fn)
     if not signals:
         return None
-    facts = facts_of(fn, source)
+    facts = handler_facts(route.endpoint, fn, source)
     used, (kind, symbol), order_override, authority_override = _apply_delegate(
         route.endpoint, facts, source,
     )

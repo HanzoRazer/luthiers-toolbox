@@ -364,4 +364,23 @@ def test_inventory_moves_only_the_ten_probe_rows():
     # export-gcode 12 -> 9 (the other three pocket routes were UNEXAMINED, not LIVE).
     # POCKET-R5a moved /api/cam/polygon_offset.nc 9 -> 8 (polygon_offset_n17.nc
     # was UNEXAMINED, not LIVE).
-    assert len(ungoverned) == 8
+    # WO-0 (content-based discovery) found 8 more ungoverned emitters 8 -> 16;
+    # no route changed, the inventory now sees them. Listed, not counted.
+    assert sorted(row["path"] for row in ungoverned) == [
+        "/api/acoustics/radius-dish/generate-gcode",
+        "/api/cam/bridge/floyd-rose",
+        "/api/cam/drilling/gcode",
+        "/api/cam/fret_slots/preview",
+        "/api/cam/post/post_v155",
+        "/api/cam/retract/apply",
+        "/api/cam/retract/lead_in",
+        "/api/geometry/export_bundle",
+        "/api/geometry/export_bundle_multi",
+        "/api/geometry/export_gcode",
+        "/api/rmos/toolpaths",
+        "/api/saw/batch/toolpaths/from-decision",
+        "/api/saw/compare/toolpaths",
+        "/api/v1/dxf/cam/gcode",
+        "/api/v1/machines/probe/corner",
+        "/api/v1/machines/probe/surface",
+    ]
