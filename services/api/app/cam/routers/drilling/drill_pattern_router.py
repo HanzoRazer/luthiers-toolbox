@@ -16,7 +16,7 @@ from math import cos, pi, sin
 from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, HTTPException, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from app.safety import safety_critical
 
@@ -79,6 +79,7 @@ class LineSpec(BaseModel):
 
 class Pattern(BaseModel):
     """Pattern definition for drilling."""
+    model_config = ConfigDict(json_schema_extra={"examples": [{"type": "grid", "grid": {"cols": 2, "rows": 2, "dx": 20, "dy": 20}}]})  # output sweep body, open item 64  # noqa: E501
     type: Literal["grid", "circle", "line"]
     origin_x: float = 0.0
     origin_y: float = 0.0
@@ -89,6 +90,7 @@ class Pattern(BaseModel):
 
 class DrillParams(BaseModel):
     """Drilling parameters for pattern operations."""
+    model_config = ConfigDict(json_schema_extra={"examples": [{"z": -5.0, "feed": 300.0}]})  # output sweep body, open item 64  # noqa: E501
     z: float
     feed: float
     cycle: Literal["G81", "G83"] = "G81"

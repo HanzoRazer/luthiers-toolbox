@@ -32,6 +32,7 @@ from app.cam.vcarve import (
     MATERIAL_CHIPLOAD,
 )
 from app.cam.vcarve.toolpath import MLPath
+from app.cam.generator_readiness_contain import _readiness_gate
 
 router = APIRouter()
 
@@ -136,6 +137,7 @@ def generate_production_vcarve_gcode(req: VCarveProductionRequest) -> Response:
     Multi-pass stepdown prevents tool breakage.
     Corner slowdown improves surface finish.
     """
+    _readiness_gate("vcarve_production_gcode")
     if not req.paths:
         raise HTTPException(
             status_code=400,

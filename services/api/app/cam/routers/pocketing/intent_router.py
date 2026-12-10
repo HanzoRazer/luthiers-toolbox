@@ -19,7 +19,7 @@ import math
 
 from typing import Any, Dict, List
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Body
 from pydantic import BaseModel, Field
 
 from app.cam.generator_readiness_pocket import _readiness_gate
@@ -133,7 +133,7 @@ def _estimate_time(
 
 
 @router.post("/intent-gcode", response_model=PocketingIntentResponse)
-async def generate_pocketing_intent_gcode(intent: CamIntentV1) -> PocketingIntentResponse:
+async def generate_pocketing_intent_gcode(intent: CamIntentV1 = Body(..., examples=[{'mode': 'router_3axis', 'units': 'mm', 'context': {}, 'options': {}, 'design': {'boundary': [{'x': 0.0, 'y': 0.0}, {'x': 100.0, 'y': 0.0}, {'x': 100.0, 'y': 60.0}, {'x': 0.0, 'y': 60.0}], 'islands': [], 'pocket_depth_mm': 6.0, 'tool_diameter_mm': 6.0, 'stepover_percent': 50.0}}])) -> PocketingIntentResponse:  # output sweep body, open item 64  # noqa: E501
     """
     Generate adaptive pocket-clearing G-code from CamIntentV1.
 

@@ -10,8 +10,8 @@ LANE: OPERATION
 """
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, HTTPException, Body
+from pydantic import BaseModel, Field, ConfigDict
 
 from ...cam.retract_patterns import (
     LeadInConfig,
@@ -23,6 +23,7 @@ from ...cam.retract_patterns import (
     generate_safe_retract,
     optimize_path_order,
 )
+from app.cam.generator_readiness_contain import _readiness_gate
 
 router = APIRouter(tags=["Retract", "Apply"])
 
@@ -53,6 +54,7 @@ class RetractStrategyOut(BaseModel):
 
 class LeadInPatternIn(BaseModel):
     """Input for lead-in pattern generation."""
+    model_config = ConfigDict(json_schema_extra={"examples": [{"start_x": 0, "start_y": 0, "start_z": -40, "entry_x": 0, "entry_y": 0, "feed_rate": 5000}]})  # output sweep body, open item 64  # noqa: E501
     start_x: float
     start_y: float
     start_z: float
@@ -76,12 +78,13 @@ class LeadInPatternOut(BaseModel):
 # ---------------------------------------------------------------------------
 
 @router.post("/apply", response_model=RetractStrategyOut)
-def apply_retract_strategy(body: RetractStrategyIn) -> Dict[str, Any]:
+def apply_retract_strategy(body: RetractStrategyIn = Body(..., examples=[{'features': [[[0, 0, -3], [20, 0, -3]], [[50, 0, -3], [70, 0, -3]]], 'strategy': 'safe'}])) -> Dict[str, Any]:  # output sweep body, open item 64  # noqa: E501
     """
     Apply retract strategy to features.
 
     Optimizes toolpath with smart retract heights based on strategy.
     """
+    _readiness_gate("retract_apply")
     # Validate strategy
     valid_strategies = ["minimal", "safe", "incremental"]
     if body.strategy not in valid_strategies:
@@ -154,6 +157,7 @@ def generate_lead_in(body: LeadInPatternIn) -> Dict[str, Any]:
 
     Supports linear and arc patterns with configurable parameters.
     """
+    _readiness_gate("retract_lead_in")
     # Validate pattern
     valid_patterns = ["linear", "arc"]
     if body.pattern not in valid_patterns:

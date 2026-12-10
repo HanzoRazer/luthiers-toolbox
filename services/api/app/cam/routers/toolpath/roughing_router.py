@@ -35,7 +35,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, HTTPException, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 # Import post injection utilities (already in codebase from Phase 2)
 try:
@@ -66,6 +66,7 @@ router = APIRouter()
 
 class RoughReq(BaseModel):
     """Request model for rectangular roughing operation"""
+    model_config = ConfigDict(json_schema_extra={"examples": [{"width": 50.0, "height": 30.0, "stepdown": 2.0, "stepover": 3.0, "feed": 800.0}]})  # output sweep body, open item 64  # noqa: E501
     width: float
     height: float
     stepdown: float

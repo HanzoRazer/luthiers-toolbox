@@ -1,8 +1,15 @@
 """RMOS-VCARVE-CONVERGE-001 — HOLD: no authorized V-carve feasibility path.
 
-This module proves the authority gap. It does not gate production G-code.
+This module proves the authority gap. It does not add a feasibility gate.
 Gating without a truthful evaluator would turn valid 200 jobs into 409
 UNKNOWN, which D3 forbids without an owner availability ruling.
+
+CONTAIN-19 is that owner ruling for containment (owner order 2026-12-09,
+RSRA-001-LTB Tier D): /api/cam/vcarve/production/gcode answers 409 through
+generator readiness (vcarve_production_gcode, REVIEW_REQUIRED), an explicit
+refusal rather than a feasibility RED/UNKNOWN. Tests 001, 005, 006 and 009
+assert that refusal and, with the record opened inside the test only, that
+the generator's output is unchanged.
 
 Isolated TestClient witnesses. Ephemeral RMOS stores. No machine hardware.
 """
@@ -128,7 +135,29 @@ def _called_names(fn: ast.FunctionDef) -> set[str]:
 # ---------------------------------------------------------------------------
 
 
-def test_vcarve_001_production_route_reachable(client):
+def _open_vcarve_gate(monkeypatch):
+    """Open the vcarve_production_gcode readiness record inside this test only."""
+    import app.cam.generator_readiness as readiness
+    from app.cam.generator_readiness import GeneratorReadiness, GeneratorReadinessRecord
+
+    permitting = dict(readiness.GENERATOR_READINESS)
+    permitting["vcarve_production_gcode"] = GeneratorReadinessRecord(
+        route="vcarve_production_gcode", readiness=GeneratorReadiness.GOVERNED_BY_ASSET_AUTHORITY,
+        reason="test only", exit_condition="test only")
+    monkeypatch.setattr(readiness, "GENERATOR_READINESS", permitting)
+
+
+def _assert_contained(r):
+    assert r.status_code == 409, r.text
+    detail = r.json()["detail"]
+    assert detail["order_id"] == "CONTAIN-19"
+    assert detail["readiness"]["route"] == "vcarve_production_gcode"
+    assert not r.headers.get("X-Risk-Level")
+
+
+def test_vcarve_001_production_route_contained_generator_unchanged(client, monkeypatch):
+    _assert_contained(client.post("/api/cam/vcarve/production/gcode", json=VALID_BODY))
+    _open_vcarve_gate(monkeypatch)
     r = client.post("/api/cam/vcarve/production/gcode", json=VALID_BODY)
     assert r.status_code == 200, r.text
     assert _has_gcode(r.text)
@@ -210,8 +239,11 @@ def test_vcarve_004_units_not_mapped_because_no_evaluator():
 # ---------------------------------------------------------------------------
 
 
-def test_vcarve_005_016_valid_request_remains_available(client):
-    """D3: HOLD preserves the existing 200. Do not newly darken valid jobs."""
+def test_vcarve_005_016_contained_by_owner_ruling_not_by_feasibility(client, monkeypatch):
+    """D3 HOLD kept the 200 until an owner ruling; CONTAIN-19 is that ruling.
+    The refusal is readiness, and the opened path still carries no RMOS headers."""
+    _assert_contained(client.post("/api/cam/vcarve/production/gcode", json=VALID_BODY))
+    _open_vcarve_gate(monkeypatch)
     r = client.post("/api/cam/vcarve/production/gcode", json=VALID_BODY)
     assert r.status_code == 200, r.text
     assert _has_gcode(r.text)
@@ -225,8 +257,10 @@ def test_vcarve_006_007_008_hold_does_not_silently_409(client):
     Wiring unavailable_feasibility here would 409 every valid job. HOLD
     forbids that availability change. Intent-gcode already fail-closes.
     """
+    # CONTAIN-19: an explicit readiness refusal, not a silent feasibility 409.
     prod = client.post("/api/cam/vcarve/production/gcode", json=VALID_BODY)
-    assert prod.status_code == 200, prod.text
+    _assert_contained(prod)
+    assert prod.json()["detail"]["reason"] == "GCODE_ROUTE_NOT_GOVERNED"
     intent = client.post(
         "/api/cam/vcarve/intent-gcode",
         json={
@@ -261,11 +295,10 @@ def test_vcarve_009_client_cannot_assert_authority(client):
         }
     )
     r = client.post("/api/cam/vcarve/production/gcode", json=body)
-    # Ignore (200, extra dropped) or reject (422) — never treat as authority.
-    assert r.status_code in (200, 422), r.text
-    if r.status_code == 200:
-        assert _has_gcode(r.text)
-        assert not r.headers.get("X-Risk-Level")
+    # Client-asserted authority never opens the route: refused (409) or rejected (422).
+    assert r.status_code in (409, 422), r.text
+    if r.status_code == 409:
+        _assert_contained(r)
         assert not r.headers.get("X-Run-ID")
 
 

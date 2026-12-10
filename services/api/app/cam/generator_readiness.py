@@ -454,9 +454,9 @@ GENERATOR_READINESS: Mapping[str, GeneratorReadinessRecord] = {
         ),
     ),
 }
-# POCKET-GCODE-CONTAINMENT-001 + POCKET-R5a: eight pocket-clearing routes, all BLOCKED (own module: file-size limit).
-from .generator_readiness_pocket import build_pocket_records  # noqa: E402
-GENERATOR_READINESS = {**GENERATOR_READINESS, **build_pocket_records(GeneratorReadinessRecord, GeneratorReadiness)}
+# POCKET-GCODE-CONTAINMENT-001 + POCKET-R5a: 8 pocket routes BLOCKED; CONTAIN-19: 18 ungoverned routes (own modules: size limit).
+from . import generator_readiness_contain as _contain, generator_readiness_pocket as _pocket  # noqa: E402
+GENERATOR_READINESS = {**GENERATOR_READINESS, **_pocket.build_pocket_records(GeneratorReadinessRecord, GeneratorReadiness), **_contain.build_contain_records(GeneratorReadinessRecord, GeneratorReadiness)}  # noqa: E501
 
 
 def resolve_generator_readiness(

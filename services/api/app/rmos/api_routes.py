@@ -17,6 +17,7 @@ from .api_contracts import (
     compute_bom_for_design,
     generate_toolpaths_for_design
 )
+from app.cam.generator_readiness_contain import _readiness_gate
 
 try:
     from ..art_studio.schemas import RosetteParamSpec
@@ -151,6 +152,7 @@ async def generate_toolpaths(request: ToolpathRequest):
           }
         }
     """
+    _readiness_gate("rmos_toolpaths")
     try:
         # Use provided context or create default
         ctx = request.context if request.context else RmosContext()

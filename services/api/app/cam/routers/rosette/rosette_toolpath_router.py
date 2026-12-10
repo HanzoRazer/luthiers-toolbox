@@ -28,7 +28,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 
 # Import CAM bridge
 from ....services.rosette_cam_bridge import (
@@ -52,6 +52,7 @@ from ....rmos.runs_v2 import (
 # Import feasibility functions (Phase 2: server-side enforcement)
 from ....rmos.api.rmos_feasibility_router import compute_feasibility_internal
 from ....rmos.policies import SafetyPolicy
+from app.cam.generator_readiness_contain import _readiness_gate
 
 logger = logging.getLogger(__name__)
 
@@ -94,6 +95,7 @@ class RosetteToolpathPlanResponse(BaseModel):
 
 class RosettePostGcodeRequest(BaseModel):
     """Request to generate G-code from toolpath moves."""
+    model_config = ConfigDict(json_schema_extra={"examples": [{"moves": [{"code": "G0", "x": 0, "y": 0, "z": 5}, {"code": "G1", "x": 10, "y": 0, "z": -1, "f": 300}]}]})  # output sweep body, open item 64  # noqa: E501
     moves: List[Dict[str, Any]] = Field(..., description="Toolpath moves to convert")
     units: str = Field("mm", description="Units (mm or inch)")
     spindle_rpm: int = Field(18000, ge=0, description="Spindle RPM")
@@ -278,6 +280,7 @@ def post_rosette_gcode(body: RosettePostGcodeRequest) -> Dict[str, Any]:
     3. Generate G-code if safe
     4. Persist run artifact for audit trail
     """
+    _readiness_gate("rosette_post_gcode")
     now = datetime.now(timezone.utc).isoformat()
     request_hash = sha256_of_obj(body.model_dump())
     tool_id = body.tool_id or "rosette:default"

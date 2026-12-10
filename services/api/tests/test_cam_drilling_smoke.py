@@ -4,6 +4,23 @@ import pytest
 from fastapi.testclient import TestClient
 
 
+@pytest.fixture(autouse=True)
+def _open_contain_19_gates(monkeypatch):
+    """CONTAIN-19 refuses /api/cam/drilling/gcode (tests/test_contain_19_routes.py proves it).
+    These tests exercise the generators behind them, so the readiness records are
+    opened inside each test only; the routes stay blocked."""
+    import app.cam.generator_readiness as readiness
+    from app.cam.generator_readiness import GeneratorReadiness, GeneratorReadinessRecord
+
+    permitting = dict(readiness.GENERATOR_READINESS)
+    for key in ('drilling_gcode',):
+        permitting[key] = GeneratorReadinessRecord(
+            route=key, readiness=GeneratorReadiness.GOVERNED_BY_ASSET_AUTHORITY,
+            reason="test only", exit_condition="test only")
+    monkeypatch.setattr(readiness, "GENERATOR_READINESS", permitting)
+
+
+
 @pytest.fixture
 def client():
     """Create test client."""

@@ -15,7 +15,8 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
+from app.cam.generator_readiness_contain import _readiness_gate
 
 router = APIRouter(prefix="/machines", tags=["Machines"])
 
@@ -42,6 +43,7 @@ class ProbeRequest(BaseModel):
 
 class SurfaceProbeRequest(ProbeRequest):
     """Surface probing parameters."""
+    model_config = ConfigDict(json_schema_extra={"examples": [{"machine_id": "GRBL_3018_Default", "probe_type": "surface"}]})  # output sweep body, open item 64  # noqa: E501
     grid_x: int = Field(3, description="Grid points in X")
     grid_y: int = Field(3, description="Grid points in Y")
     x_min: float = Field(0.0, description="Start X")
@@ -52,6 +54,7 @@ class SurfaceProbeRequest(ProbeRequest):
 
 class CornerProbeRequest(ProbeRequest):
     """Corner finding parameters."""
+    model_config = ConfigDict(json_schema_extra={"examples": [{"machine_id": "GRBL_3018_Default", "probe_type": "corner"}]})  # output sweep body, open item 64  # noqa: E501
     corner: str = Field("front_left", description="Corner: front_left, front_right, back_left, back_right")
     approach_x: float = Field(10.0, description="Approach distance X")
     approach_y: float = Field(10.0, description="Approach distance Y")
@@ -167,6 +170,7 @@ def generate_surface_probe(req: SurfaceProbeRequest) -> V1Response:
 
     Creates a grid of probe points for workpiece surface mapping.
     """
+    _readiness_gate("v1_machines_probe_surface")
     points = []
     step_x = (req.x_max - req.x_min) / (req.grid_x - 1) if req.grid_x > 1 else 0
     step_y = (req.y_max - req.y_min) / (req.grid_y - 1) if req.grid_y > 1 else 0
@@ -219,6 +223,7 @@ def generate_corner_probe(req: CornerProbeRequest) -> V1Response:
 
     Probes X and Y edges to establish workpiece origin.
     """
+    _readiness_gate("v1_machines_probe_corner")
     # Generate corner finding routine
     lines = [
         "; Corner Finding Routine",

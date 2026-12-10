@@ -37,6 +37,7 @@ from .helpers import (
     _safe_stem,
     _units_gcode,
 )
+from app.cam.generator_readiness_contain import _readiness_gate
 
 logger = logging.getLogger(__name__)
 
@@ -174,6 +175,7 @@ def export_gcode(body: GcodeExportIn) -> Response:
     Raises:
         None (uses generic header/footer if post_id invalid)
     """
+    _readiness_gate("geometry_export_gcode_ungoverned")
     posts = _load_posts()
     hdr = []
     ftr = []

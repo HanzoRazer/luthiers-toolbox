@@ -35,7 +35,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 # Import post injection utilities
 try:
@@ -72,6 +72,7 @@ class Seg(BaseModel):
 
 class BiarcReq(BaseModel):
     """Request model for bi-arc contour following"""
+    model_config = ConfigDict(json_schema_extra={"examples": [{"path": [{"x": 0, "y": 0}, {"x": 20, "y": 0}, {"x": 20, "y": 20}], "z": -1.0, "feed": 600.0}]})  # output sweep body, open item 64  # noqa: E501
     path: List[Seg]  # Array of (x, y) points
     z: float  # Cutting depth
     feed: float  # Feed rate (mm/min)

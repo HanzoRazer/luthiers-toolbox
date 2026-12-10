@@ -84,6 +84,14 @@ def test_all_exposed_routes_are_represented():
         # POCKET-R5a: /api/cam/polygon_offset.nc, /api/cam/polygon_offset_n17.nc
         "polygon_offset_nc",
         "polygon_offset_n17_nc",
+        # CONTAIN-19 (owner order 2026-12-09): 14 WO-0 LIVE_UNGOVERNED routes, rosette/post-gcode and 3
+        # undetected emitters (RSRA-001-LTB Tier D); BLOCKED or REVIEW_REQUIRED
+        "geometry_export_gcode_ungoverned", "geometry_export_bundle", "geometry_export_bundle_multi",
+        "radius_dish_generate_gcode", "rmos_toolpaths", "saw_batch_toolpaths_from_decision",
+        "cam_post_v155", "v1_machines_probe_surface", "v1_machines_probe_corner",
+        "drilling_gcode", "bridge_floyd_rose", "retract_apply", "retract_lead_in",
+        "v1_dxf_cam_gcode", "rosette_post_gcode", "vcarve_production_gcode", "binding_channel_gcode",
+        "binding_purfling_gcode",
     }
 
 

@@ -21,6 +21,19 @@ REGISTRY_PATH = (
 
 GCODE_MARKERS = ("G21", "G90", "M30", "G0 Z", "G1 Z")
 
+
+def _contained(r, key):
+    """CONTAIN-19 (owner order 2026-12-09): the exposure this witness proved is now
+    refused by generator readiness. The registry's classification is unchanged
+    (open item 78)."""
+    assert r.status_code == 409, r.text
+    detail = r.json()["detail"]
+    assert detail["order_id"] == "CONTAIN-19" and detail["readiness"]["route"] == key
+    # Line-start check: the refusal's evidence text names codes ("no M2/M30").
+    import re
+    assert not re.search(r"(?m)^\s*(?:N\d+\s+)?[GM]\d+(?:\.\d+)?(?=\s|$|[A-Z(;])", r.json()["detail"]["message"])
+    assert set(detail) == {"ok", "error", "reason", "order_id", "message", "readiness"}
+
 SANE_ADAPTIVE = {
     "loops": [{"pts": [[0, 0], [100, 0], [100, 60], [0, 60]]}],
     "units": "mm",
@@ -124,8 +137,7 @@ def test_mar_011_and_016_drilling_modal_cannot_feed_evaluator(registry, client):
             "units": "mm",
         },
     )
-    assert r.status_code == 200, r.text
-    assert _has_gcode(r.text)
+    _contained(r, "drilling_gcode")
     assert cap["ungated_output_exposure"] == "YES"
 
 
@@ -282,8 +294,7 @@ def test_mar_018_vcarve_production_reachable_without_rmos(registry, client):
             "target_line_width_mm": 2.0,
         },
     )
-    assert prod.status_code == 200, prod.text
-    assert _has_gcode(prod.text)
+    _contained(prod, "vcarve_production_gcode")
 
     intent = client.post(
         "/api/cam/vcarve/intent-gcode",
@@ -354,15 +365,14 @@ def test_mar_020_rosette_plan_does_not_fail_open(client):
 # ---------------------------------------------------------------------------
 
 
-def test_binding_channel_emits_ungated_gcode(registry, client):
+def test_binding_channel_registry_says_ungated_route_is_contained(registry, client):
     cap = _by_id(registry)["binding"]
     assert cap["authority_disposition"] == "LIVE_UNGOVERNED_OUTPUT"
     r = client.post(
         "/api/cam/binding/channel/gcode",
         json={"body_outline": RECT},
     )
-    assert r.status_code == 200, r.text
-    assert _has_gcode(r.text)
+    _contained(r, "binding_channel_gcode")
 
 
 def test_feeds_speeds_is_advisory_json(registry, client):
