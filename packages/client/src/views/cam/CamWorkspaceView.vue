@@ -202,11 +202,14 @@ function onOpGenerated(op: OpId, gcode: string, cycleTime: number) {
   if (op === 'truss_rod') trussResultToken.value += 1
 }
 
+// Owner ruling 2026-12-09: a refused regeneration of any operation clears
+// that operation's active program (G-code, cycle time, playback, download).
+// Other operations keep theirs. A retained "last successful program" would
+// belong in explicit history with its inputs, not in the active result.
 function onOpRejected(op: OpId) {
-  if (op !== 'truss_rod') return
-  opGcodes.truss_rod = ''
-  opTimes.truss_rod = 0
-  trussResultToken.value += 1
+  opGcodes[op] = ''
+  opTimes[op] = 0
+  if (op === 'truss_rod') trussResultToken.value += 1
 }
 
 // Active G-code for preview: current op's output or summary
