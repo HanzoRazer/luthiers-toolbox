@@ -215,7 +215,7 @@ def test_profiling_gcode_accepts_json_body_and_emits_gcode(
     assert ok.headers.get("x-pass-count")
 
 
-def test_binding_channel_gcode_accepts_json_body_and_emits_gcode() -> None:
+def test_binding_channel_gcode_accepts_json_body_and_emits_gcode(monkeypatch) -> None:
     from app.cam.routers.binding.binding_router import router
 
     app = FastAPI()
@@ -227,6 +227,15 @@ def test_binding_channel_gcode_accepts_json_body_and_emits_gcode() -> None:
     locs = [tuple(err.get("loc", ())) for err in missing.json()["detail"]]
     assert all(loc[:1] != ("query",) for loc in locs), locs
 
+    # CONTAIN-19 (PR #544): the bound body now reaches the readiness gate, which refuses.
+    contained = client.post("/channel/gcode", json={"body_outline": _RECT})
+    assert contained.status_code == 409 and "G21" not in contained.text, contained.text
+    import app.cam.generator_readiness as readiness
+    from app.cam.generator_readiness import GeneratorReadiness, GeneratorReadinessRecord
+    opened = dict(readiness.GENERATOR_READINESS, binding_channel_gcode=GeneratorReadinessRecord(
+        route="binding_channel_gcode", readiness=GeneratorReadiness.GOVERNED_BY_ASSET_AUTHORITY,
+        reason="test only", exit_condition="test only"))
+    monkeypatch.setattr(readiness, "GENERATOR_READINESS", opened)  # the generator behind the gate, unchanged
     ok = client.post("/channel/gcode", json={"body_outline": _RECT})
     assert ok.status_code == 200, ok.text
     assert "G21" in ok.text

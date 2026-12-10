@@ -32,6 +32,7 @@ from app.cam.binding import (
     generate_binding_offset,
     generate_purfling_offset,
 )
+from app.cam.generator_readiness_contain import _readiness_gate
 
 router = APIRouter()
 
@@ -134,6 +135,7 @@ def generate_binding_channel_gcode(req: BindingChannelRequest) -> Response:
     - Rabbeting tool compensation
     - Smooth corner handling
     """
+    _readiness_gate("binding_channel_gcode")
     if len(req.body_outline) < 3:
         raise HTTPException(
             status_code=400,
@@ -179,6 +181,7 @@ def generate_purfling_ledge_gcode(req: PurflingLedgeRequest) -> Response:
     Creates a shallow ledge inside the binding channel for
     purfling strip inlay.
     """
+    _readiness_gate("binding_purfling_gcode")
     if len(req.body_outline) < 3:
         raise HTTPException(
             status_code=400,

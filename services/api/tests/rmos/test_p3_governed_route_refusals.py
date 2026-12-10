@@ -185,8 +185,21 @@ def test_both_gates_permit_the_existing_export_contract(
     assert artifact.hashes.gcode_sha256 == response.headers["X-GCode-SHA256"]
 
 
-def test_export_draft_sibling_is_unchanged(client):
-    """Outside P-3 containment."""
+def test_export_draft_sibling_is_contained_and_otherwise_unchanged(client, monkeypatch):
+    """Outside P-3 containment; refused by CONTAIN-19 readiness. Opened inside this
+    test only, it is still the draft lane."""
+    import app.cam.generator_readiness as readiness
+    from app.cam.generator_readiness import GeneratorReadiness, GeneratorReadinessRecord
+
+    response = client.post(EXPORT_DRAFT, json={"gcode": "G1 X1\n"})
+    assert response.status_code == 409
+    assert response.json()["detail"]["order_id"] == "CONTAIN-19"
+    key = "geometry_export_gcode_ungoverned"
+    permitting = dict(readiness.GENERATOR_READINESS)
+    permitting[key] = GeneratorReadinessRecord(
+        route=key, readiness=GeneratorReadiness.GOVERNED_BY_ASSET_AUTHORITY,
+        reason="test only", exit_condition="test only")
+    monkeypatch.setattr(readiness, "GENERATOR_READINESS", permitting)
     response = client.post(EXPORT_DRAFT, json={"gcode": "G1 X1\n"})
     assert response.status_code == 200
     assert response.headers.get("X-ToolBox-Lane") == "draft"

@@ -44,6 +44,7 @@ from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
 from ..core.safety import safety_critical
+from app.cam.generator_readiness_contain import _readiness_gate
 
 router = APIRouter(prefix="/radius-dish", tags=["Radius Dish"])
 
@@ -246,6 +247,7 @@ def generate_gcode(req: RadiusDishRequest) -> PlainTextResponse:
     Accepts any radius (not just 15ft / 25ft). Produces a real raster
     toolpath from the sphere equation Z = R - sqrt(R² - x² - y²).
     """
+    _readiness_gate("radius_dish_generate_gcode")
     r_mm = req.resolved_radius_mm()
     gcode = generate_radius_dish_gcode(
         radius_mm=r_mm,

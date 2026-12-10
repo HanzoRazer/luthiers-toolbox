@@ -92,6 +92,9 @@ def _object_example(spec: dict, s: dict) -> Tuple[bool, Any]:
 
 def example(spec: dict, s: dict) -> Tuple[bool, Any]:
     """(True, value) built from the schema alone, or (False, what is missing)."""
+    # A route-level example sits next to the $ref (Body(examples=...) on a shared model).
+    if "$ref" in s and isinstance(s.get("examples"), list) and s["examples"]:
+        return True, s["examples"][0]
     s = _resolve(spec, s)
     if "example" in s or "default" in s:
         return True, s.get("example", s.get("default"))
@@ -112,7 +115,9 @@ def _body_schema(spec: dict, op: dict) -> Tuple[Optional[str], dict]:
     content = op.get("requestBody", {}).get("content", {})
     for kind in ("application/json", "multipart/form-data", "application/x-www-form-urlencoded"):
         if kind in content:
-            return kind, _resolve(spec, content[kind]["schema"])
+            raw = content[kind]["schema"]
+            # Keep a route-level example that sits next to the $ref (see example()).
+            return kind, raw if raw.get("examples") else _resolve(spec, raw)
     return None, {}
 
 
@@ -200,7 +205,7 @@ def cases_for(spec: dict, path: str) -> List[Case]:
     if request is None:
         return [Case(path, why=why)]
     op = spec["paths"][path]["post"]
-    _, schema = _body_schema(spec, op)
+    schema = _resolve(spec, _body_schema(spec, op)[1])
     props = schema.get("properties", {})
     post_field = next((f for f in POST_FIELDS if f in props), None)
     posts = post_ids() if post_field else [None]
@@ -259,6 +264,14 @@ def open_gate(monkeypatch, row: dict) -> None:
             module = importlib.import_module(name)
             if hasattr(module, "compute_feasibility_internal"):
                 monkeypatch.setattr(module, "compute_feasibility_internal", _permit)
+    elif layer == "other":
+        # Keyless RMOS feasibility (WO-0): GREEN in the handler's module and,
+        # for a delegate row, in the module the delegate was imported from.
+        module = importlib.import_module(row["handler"].rpartition(".")[0])
+        delegate = getattr(module, row.get("delegates_to") or "", None)
+        for mod in {module, importlib.import_module(getattr(delegate, "__module__", module.__name__))}:
+            if hasattr(mod, "compute_feasibility_internal"):
+                monkeypatch.setattr(mod, "compute_feasibility_internal", _permit)
 
 
 # --- programs in a response ------------------------------------------------------
@@ -268,6 +281,11 @@ def open_gate(monkeypatch, row: dict) -> None:
 _PROGRAM_LINE = re.compile(r"(?im)^\s*(N\d+\s*)?[GM]\d")
 
 
+def _is_line_list(node: Any) -> bool:
+    """A non-empty list of single-line strings (retract /apply, /lead_in) is one program."""
+    return isinstance(node, list) and bool(node) and all(isinstance(v, str) and "\n" not in v for v in node)
+
+
 def _json_programs(node: Any, in_gcode: bool = False, where: str = "$") -> List[Tuple[str, str]]:
     """Strings under any key naming gcode (at any depth) that read as programs."""
     found: List[Tuple[str, str]] = []
@@ -275,6 +293,8 @@ def _json_programs(node: Any, in_gcode: bool = False, where: str = "$") -> List[
         for k, v in node.items():
             if k not in PROSE_KEYS:
                 found += _json_programs(v, in_gcode or "gcode" in k.lower(), f"{where}.{k}")
+    elif in_gcode and _is_line_list(node):
+        found += _json_programs("\n".join(node), True, where)
     elif isinstance(node, list):
         for i, v in enumerate(node):
             found += _json_programs(v, in_gcode, f"{where}[{i}]")
@@ -326,6 +346,15 @@ def _judge(case: Case, file: str, text: str) -> List[Issue]:
     return issues
 
 
+def _detail_error(r) -> str:
+    try:
+        body = r.json()
+    except ValueError:
+        return ""
+    detail = body.get("detail") if isinstance(body, dict) else None
+    return detail.get("error", "") if isinstance(detail, dict) else ""
+
+
 def run_case(client, case: Case) -> List[Issue]:
     if case.request is None:
         return [_issue(case, "-", "INCONCLUSIVE", f"cannot call: {case.why}")]
@@ -334,6 +363,8 @@ def run_case(client, case: Case) -> List[Issue]:
     r = client.post(case.path, **req)
     if r.status_code >= 500:
         return [_issue(case, "-", "FAULT", f"HTTP {r.status_code}")]
+    if r.status_code == 422 and case.mode and _detail_error(r) == "INVALID_MODE":
+        return []  # the route refuses this mode: it emits nothing to judge
     if r.status_code >= 300:
         return [_issue(case, "-", "INCONCLUSIVE", f"cannot call: HTTP {r.status_code}")]
     programs = program_texts(r.headers.get("content-type", ""), r.content)

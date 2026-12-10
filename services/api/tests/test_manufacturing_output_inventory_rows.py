@@ -342,7 +342,9 @@ def test_polygon_and_geometry_drafts_stay_outside_the_governed_lane():
     assert export["authority_key"] == "geometry_export_gcode"
     assert export["containment"] == "FAIL_CLOSED"
     assert export["implementation_kind"] == "postprocessor"
-    assert export_draft["containment"] == "LIVE_UNGOVERNED"
+    # CONTAIN-19: the draft is refused by readiness, not governed.
+    assert export_draft["containment"] == "FAIL_CLOSED"
+    assert export_draft["authority_key"] == "geometry_export_gcode_ungoverned"
 
 
 def test_probe_downloads_use_distinct_tool_ids():
@@ -454,3 +456,13 @@ def test_inventory_does_not_permit_and_keeps_drafts_ungoverned():
     assert all(row["containment"] != "PERMITTED_BY_AUTHORITY" for row in rows)
     assert _row("POST", "/api/probe/boss/gcode/download")["containment"] == "FAIL_CLOSED"
     assert _row("POST", "/api/probe/boss/gcode/download")["authority_key"] == "boss_probe_gcode"
+
+
+def test_polygon_offset_n17_is_a_gated_delegate_row():
+    # POCKET open item 23 (WO-0): the n17 route was UNEXAMINED/UNKNOWN because the
+    # classifier did not follow its program helper; content discovery now does.
+    row = _row("POST", "/api/cam/polygon_offset_n17.nc")
+    assert row["classification"] == "CONFIRMED_DELEGATE"
+    assert row["containment"] == "FAIL_CLOSED"
+    assert row["authority_layer"] == "readiness"
+    assert row["authority_key"] == "polygon_offset_n17_nc"

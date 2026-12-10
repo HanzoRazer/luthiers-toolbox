@@ -633,12 +633,11 @@ async def generate_full_neck(req: GenerateRequest):
 
 @router.get("/machines")
 async def list_machines():
-    """Return available machine profiles for the machine context selector."""
+    """Return available machine profiles for the machine context selector.
+
+    Rows come from app.cam.machines.workspace_machine_row.
+    """
     if not PIPELINE_AVAILABLE:
         return {"machines": []}
-    from app.cam.machines import list_machines as _list
-    return {"machines": [
-        {"id": m.machine_id, "label": m.label, "post_dialect": m.post_dialect,
-         "max_z_mm": m.max_z_mm, "safe_z_mm": m.safe_z_mm}
-        for m in _list()
-    ]}
+    from app.cam.machines import list_machines as _list, workspace_machine_row
+    return {"machines": [workspace_machine_row(m) for m in _list()]}

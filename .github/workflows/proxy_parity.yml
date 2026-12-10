@@ -131,39 +131,30 @@ jobs:
           head -n 3 export.svg | cat
           grep -q "POST=GRBL" export.svg && echo "✓ GRBL metadata found in SVG"
 
-      - name: Export G-code via proxy (with post headers)
+      # CONTAIN-19 (#544): /api/geometry/export_gcode, export_bundle and
+      # export_bundle_multi refuse before generating (generator readiness BLOCKED).
+      # These steps check the proxy carries the refusal unchanged: HTTP 409 and a
+      # body that is only the containment detail (no program, no zip).
+      # Post-header parity on a program through the proxy is open item 81.
+      - name: Export G-code via proxy is refused (CONTAIN-19)
         run: |
-          curl -s -X POST "http://127.0.0.1:${FRONT_PORT}/api/geometry/export_gcode" \
+          code=$(curl -s -o refusal.json -w '%{http_code}' -X POST "http://127.0.0.1:${FRONT_PORT}/api/geometry/export_gcode" \
             -H 'Content-Type: application/json' \
-            -d '{"gcode":"G90\nM30\n","units":"mm","post_id":"GRBL"}' \
-            -o program.nc
-          echo "G-code content (first 10 lines):"
-          head -n 10 program.nc | cat
-          grep -q "(POST=GRBL" program.nc && echo "✓ GRBL metadata found in G-code"
-          grep -q "G21" program.nc && echo "✓ G21 (mm) found in G-code"
+            -d '{"gcode":"G90\nM30\n","units":"mm","post_id":"GRBL"}')
+          echo "HTTP $code"; cat refusal.json; echo
+          test "$code" = "409"
+          jq -e 'keys == ["detail"] and .detail.order_id == "CONTAIN-19" and .detail.reason == "GCODE_ROUTE_NOT_GOVERNED"' refusal.json
 
-      - name: Export Bundle via proxy
+      - name: Export Bundle via proxy is refused (CONTAIN-19)
         run: |
-          curl -s -X POST "http://127.0.0.1:${FRONT_PORT}/api/geometry/export_bundle" \
+          code=$(curl -s -o refusal.json -w '%{http_code}' -X POST "http://127.0.0.1:${FRONT_PORT}/api/geometry/export_bundle" \
             -H 'Content-Type: application/json' \
-            -d '{"geometry":{"units":"mm","paths":[{"type":"line","x1":0,"y1":0,"x2":60,"y2":0}]}, "gcode":"G90\nM30\n", "post_id":"GRBL"}' \
-            -o ToolBox_Export_Bundle.zip
-          echo "Bundle ZIP contents:"
-          unzip -l ToolBox_Export_Bundle.zip
-          echo ""
-          echo "Checking program.nc in bundle:"
-          unzip -p ToolBox_Export_Bundle.zip program.nc | grep -q "(POST=GRBL" && echo "✓ GRBL metadata in bundled G-code"
-          echo ""
-          echo "Checking export.dxf in bundle:"
-          unzip -p ToolBox_Export_Bundle.zip export.dxf | head -n 6 | cat
-          echo ""
-          echo "Checking export.svg in bundle:"
-          unzip -p ToolBox_Export_Bundle.zip export.svg | head -n 3 | cat
-          echo ""
-          echo "Checking manifest.json:"
-          unzip -p ToolBox_Export_Bundle.zip manifest.json | cat
+            -d '{"geometry":{"units":"mm","paths":[{"type":"line","x1":0,"y1":0,"x2":60,"y2":0}]}, "gcode":"G90\nM30\n", "post_id":"GRBL"}')
+          echo "HTTP $code"; cat refusal.json; echo
+          test "$code" = "409"
+          jq -e 'keys == ["detail"] and .detail.order_id == "CONTAIN-19" and .detail.reason == "GCODE_ROUTE_NOT_GOVERNED"' refusal.json
 
-      - name: Multi-post bundle via proxy (mm → bundle in mm)
+      - name: Multi-post bundle via proxy is refused (CONTAIN-19)
         run: |
           cat > payload.json <<'JSON'
           {
@@ -179,47 +170,12 @@ jobs:
             "target_units": "mm"
           }
           JSON
-          curl -s -X POST "http://127.0.0.1:${FRONT_PORT}/api/geometry/export_bundle_multi" \
+          code=$(curl -s -o refusal.json -w '%{http_code}' -X POST "http://127.0.0.1:${FRONT_PORT}/api/geometry/export_bundle_multi" \
             -H 'Content-Type: application/json' \
-            --data-binary @payload.json \
-            -o ToolBox_Export_MultiPost.zip
-
-          echo "Multi-post bundle ZIP contents:"
-          unzip -l ToolBox_Export_MultiPost.zip
-          echo ""
-          unzip -p ToolBox_Export_MultiPost.zip program_GRBL.nc   | grep -q "(POST=GRBL" && echo "✓ GRBL metadata found"
-          unzip -p ToolBox_Export_MultiPost.zip program_Mach4.nc  | grep -q "(POST=Mach4" && echo "✓ Mach4 metadata found"
-          unzip -p ToolBox_Export_MultiPost.zip program_LinuxCNC.nc | grep -q "(POST=LinuxCNC" && echo "✓ LinuxCNC metadata found"
-          unzip -p ToolBox_Export_MultiPost.zip program_PathPilot.nc | grep -q "(POST=PathPilot" && echo "✓ PathPilot metadata found"
-          unzip -p ToolBox_Export_MultiPost.zip program_MASSO.nc  | grep -q "(POST=MASSO" && echo "✓ MASSO metadata found"
-
-      - name: Multi-post bundle via proxy (inch target scaling)
-        run: |
-          cat > payload_in.json <<'JSON'
-          {
-            "geometry": {
-              "units": "mm",
-              "paths": [
-                {"type":"line","x1":0,"y1":0,"x2":25.4,"y2":0}
-              ]
-            },
-            "gcode": "G21\nG1 X25.4 Y0 F1200\nM30\n",
-            "post_ids": ["GRBL"],
-            "target_units": "inch"
-          }
-          JSON
-          curl -s -X POST "http://127.0.0.1:${FRONT_PORT}/api/geometry/export_bundle_multi" \
-            -H 'Content-Type: application/json' \
-            --data-binary @payload_in.json \
-            -o ToolBox_Export_MultiPost_inch.zip
-
-          echo "Inch-scaled bundle ZIP contents:"
-          unzip -l ToolBox_Export_MultiPost_inch.zip
-          echo ""
-          echo "Checking for G20 and POST metadata:"
-          unzip -p ToolBox_Export_MultiPost_inch.zip program_GRBL.nc | head -n 10
-          unzip -p ToolBox_Export_MultiPost_inch.zip program_GRBL.nc | grep -q "G20" && echo "✓ G20 (inch units) found"
-          unzip -p ToolBox_Export_MultiPost_inch.zip program_GRBL.nc | grep -q "(POST=GRBL" && echo "✓ GRBL metadata found"
+            --data-binary @payload.json)
+          echo "HTTP $code"; cat refusal.json; echo
+          test "$code" = "409"
+          jq -e 'keys == ["detail"] and .detail.order_id == "CONTAIN-19" and .detail.reason == "GCODE_ROUTE_NOT_GOVERNED"' refusal.json
 
       - name: Down stack
         if: always()

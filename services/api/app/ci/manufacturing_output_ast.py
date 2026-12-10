@@ -13,6 +13,11 @@ from pathlib import Path
 from typing import Callable
 
 _COMMAND = re.compile(r"^[GM]\d+$", re.IGNORECASE)
+# Program words that move the machine, cut, probe or start/end a program.
+# Content, not names: a function holding two distinct words of this set
+# writes a machine program, whatever its helpers and variables are called.
+_MOTION = re.compile(r"^(?:G0?[0-3]|G38\.[2-5]|G7[36]|G8[1-9]|M0?[345]|M30)$", re.IGNORECASE)
+MOTION_WORDS_MIN = 2
 _FILENAME = re.compile(r"\.(?:nc|tap|ngc|gcode)\b", re.IGNORECASE)
 _PROGRAMISH = ("gcode", "toolpath", "nc_program", "postprocess")
 _AUTHORITY = {
@@ -22,7 +27,12 @@ _AUTHORITY = {
     "require_probe_manufacturing_authority": "manufacturing_output",
     "require_manufacturing_authority": "asset",
     "_authorize_retract": "manufacturing_output",
+    # RMOS feasibility (ADR-003 OPERATION lane): an authority, but it scores
+    # parameters and has no registry key, so it never proves FAIL_CLOSED.
+    "compute_feasibility_internal": "other",
+    "_authorize_profiling": "other",
 }
+_KEYLESS_AUTHORITY = {"compute_feasibility_internal", "_authorize_profiling"}
 _DELEGATES = {
     "generate_neck_gcode",
     "generate_simple_retract_gcode",
@@ -218,6 +228,8 @@ def render_expr(node: ast.AST) -> str | None:
 
 
 def authority_key(call: ast.Call, name: str) -> str | None:
+    if name in _KEYLESS_AUTHORITY:
+        return None
     if name in _READINESS_ARG and call.args:
         return render_expr(call.args[0])
     for item in call.keywords:
@@ -281,6 +293,78 @@ def inline_commands(fn: ast.AST) -> bool:
     return False
 
 
+def _program_line_words(text: str) -> set[str]:
+    """_MOTION words of a string that reads as a program line.
+
+    A program line starts with a G/M word, after an optional N number:
+    "G0 Z10 ; retract", f"G1 X{x}". Prose ("cycles (G81 simple, G83 peck)")
+    and a parser's bare comparison word ("G0") are not program lines.
+    """
+    tokens = [token.strip("()") for token in text.replace(",", " ").split()]
+    if tokens and re.match(r"^N\d+$", tokens[0], re.IGNORECASE):
+        tokens = tokens[1:]
+    if len(tokens) < 2 or not _COMMAND.match(tokens[0]) and not _MOTION.match(tokens[0].upper()):
+        return set()
+    return {token.upper() for token in tokens if _MOTION.match(token.upper())}
+
+
+def _string_text(node: ast.AST) -> str | None:
+    """Text of a string constant, or of an f-string with "{}" placeholders."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.JoinedStr):
+        return "".join(
+            part.value if isinstance(part, ast.Constant) and isinstance(part.value, str) else "{}"
+            for part in node.values
+        )
+    return None
+
+
+def _program_lines(fn: ast.AST | None) -> list[tuple[int, set[str]]]:
+    """(line, _MOTION words) for each program-line string in this function.
+
+    Strings and f-strings (placeholders as "{}") are read line by line
+    (_program_line_words). Nested functions and the docstring are skipped,
+    as in inline_commands.
+    """
+    if fn is None:
+        return []
+    body = list(getattr(fn, "body", []))
+    if body and _is_docstring(body[0]):
+        body = body[1:]
+    found: list[tuple[int, set[str]]] = []
+
+    def visit(node):
+        if _skip_nested(node):
+            return
+        text = _string_text(node)
+        if text is not None:
+            words = set()
+            for line in text.splitlines():
+                words |= _program_line_words(line)
+            if words:
+                found.append((node.lineno, words))
+            return
+        for child in ast.iter_child_nodes(node):
+            visit(child)
+
+    for stmt in body:
+        visit(stmt)
+    return found
+
+
+def motion_words(fn: ast.AST | None) -> set[str]:
+    """Distinct _MOTION words in this function's program-line strings."""
+    words: set[str] = set()
+    for _lineno, found in _program_lines(fn):
+        words |= found
+    return words
+
+
+def writes_program(fn: ast.AST | None) -> bool:
+    return len(motion_words(fn)) >= MOTION_WORDS_MIN
+
+
 def _is_docstring(stmt: ast.AST) -> bool:
     return (
         isinstance(stmt, ast.Expr)
@@ -295,6 +379,9 @@ class Facts:
     authority: list[tuple[int, str, str | None]] = field(default_factory=list)
     delegates: list[tuple[int, str]] = field(default_factory=list)
     inline: bool = False
+    # First program-line string when inline was proven by content
+    # (writes_program) rather than by a gcode_lines variable.
+    inline_line: int | None = None
 
     @property
     def emits(self) -> bool:
@@ -338,5 +425,7 @@ def facts_of(fn: ast.AST | None, source: str) -> Facts:
         assigned = _assigned_program_line(fn)
         if assigned is not None:
             facts.program.append((assigned, "postprocess_wrap", ""))
-    facts.inline = inline_commands(fn) and "gcode_lines" in source
+    facts.inline = inline_commands(fn) and ("gcode_lines" in source or writes_program(fn))
+    if facts.inline and "gcode_lines" not in source:
+        facts.inline_line = min(lineno for lineno, _words in _program_lines(fn))
     return facts

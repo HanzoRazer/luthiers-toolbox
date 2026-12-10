@@ -25,7 +25,7 @@ from __future__ import annotations
 from typing import List, Optional, Tuple
 
 from fastapi import APIRouter, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from ...generator_readiness_pocket import _readiness_gate
 from ...polygon_offset_n17 import toolpath_offsets
@@ -38,6 +38,7 @@ Pt = Tuple[float, float]
 
 
 class PolyOffsetReq(BaseModel):
+    model_config = ConfigDict(json_schema_extra={"examples": [{"polygon": [[0.0, 0.0], [50.0, 0.0], [50.0, 30.0], [0.0, 30.0], [0.0, 0.0]]}]})  # output sweep body, open item 64  # noqa: E501
     polygon: List[Tuple[float, float]]
     tool_dia: float = 6.0
     stepover: float = 2.0

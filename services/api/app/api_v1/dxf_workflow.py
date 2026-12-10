@@ -16,11 +16,12 @@ import binascii
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 
 from app.middleware.rate_limit import limiter, rate_limit_tier
 
 from app.core.safety import safety_critical
+from app.cam.generator_readiness_contain import _readiness_gate
 
 router = APIRouter(prefix="/dxf", tags=["DXF Workflow"])
 
@@ -95,6 +96,7 @@ class CamPlanResponse(V1Response):
 
 class GcodeRequest(BaseModel):
     """Request to generate G-code."""
+    model_config = ConfigDict(json_schema_extra={"examples": [{"plan_id": "plan_anything", "feed_z": 0}]})  # output sweep body, open item 64  # noqa: E501
     plan_id: Optional[str] = Field(None, description="Plan ID from /cam/plan")
     dxf_base64: Optional[str] = Field(None, description="Or provide DXF directly")
     dialect: str = Field("grbl", description="Post-processor: grbl, linuxcnc, fanuc, haas")
@@ -269,6 +271,7 @@ def generate_gcode(req: GcodeRequest) -> GcodeResponse:
     - fanuc: FANUC industrial
     - haas: Haas VF/UMC
     """
+    _readiness_gate("v1_dxf_cam_gcode")
     if not req.dxf_base64 and not req.plan_id:
         return GcodeResponse(
             ok=False,

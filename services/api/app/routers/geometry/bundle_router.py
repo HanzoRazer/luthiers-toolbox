@@ -37,6 +37,7 @@ from .export_router import export_gcode
 
 from ...util.exporters import export_dxf, export_svg
 from ...util.units import scale_geom_units
+from app.cam.generator_readiness_contain import _readiness_gate
 
 router = APIRouter(tags=["geometry"])
 
@@ -68,6 +69,7 @@ def export_bundle(body: ExportBundleIn) -> Response:
     Raises:
         None (uses generic post if post_id invalid)
     """
+    _readiness_gate("geometry_export_bundle")
     units = body.geometry.units or "mm"
     target_units = (body.target_units or units).lower()
 
@@ -146,6 +148,7 @@ def export_bundle_multi(body: ExportBundleMultiIn) -> Response:
     Raises:
         HTTPException 400: No valid post_ids provided after filtering
     """
+    _readiness_gate("geometry_export_bundle_multi")
     units = body.geometry.units or "mm"
     target_units = (body.target_units or units).lower()
 

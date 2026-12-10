@@ -485,7 +485,9 @@ def test_rds33_37_inventory_design_moves_only():
     # export-gcode 12 -> 9 (the other three pocket routes were UNEXAMINED, not LIVE).
     # POCKET-R5a moved /api/cam/polygon_offset.nc 9 -> 8 (polygon_offset_n17.nc
     # was UNEXAMINED, not LIVE).
-    assert len(ung) == 8
+    # WO-0 (content-based discovery) found 8 more 8 -> 16; CONTAIN-19 gated 14 16 -> 2.
+    # The exact paths are pinned in test_cf2_probe_output_containment.py.
+    assert len(ung) == 2
     assert all(r["containment"] != "PERMITTED_BY_AUTHORITY" for r in doc["rows"])
 
 

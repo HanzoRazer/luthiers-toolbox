@@ -72,11 +72,15 @@ jobs:
           grep -q "G90" gcode.nc && echo "N2 G90 found"
           echo "N2 Adaptive pocket G-code passed"
 
-      - name: N3 - Drilling endpoint
+      # CONTAIN-19 (#544): /api/cam/drilling/gcode refuses before generating
+      # (generator readiness BLOCKED; open items 54, 67, 69).
+      - name: N3 - Drilling endpoint is refused (CONTAIN-19)
         run: |
-          curl -s -X POST $API_BASE/api/cam/drilling/gcode -H 'Content-Type: application/json' -d '{"holes":[{"x":10,"y":10,"diameter":3.0,"depth":5.0},{"x":30,"y":10,"diameter":3.0,"depth":5.0}],"units":"mm","peck_depth":1.0,"retract_height":5.0,"feed_z":100,"post_id":"GRBL"}' > drill.nc
-          grep -q "G21" drill.nc && echo "N3 G21 found"
-          echo "N3 Drilling endpoint passed"
+          code=$(curl -s -o drill.json -w '%{http_code}' -X POST $API_BASE/api/cam/drilling/gcode -H 'Content-Type: application/json' -d '{"holes":[{"x":10,"y":10,"diameter":3.0,"depth":5.0},{"x":30,"y":10,"diameter":3.0,"depth":5.0}],"units":"mm","peck_depth":1.0,"retract_height":5.0,"feed_z":100,"post_id":"GRBL"}')
+          echo "HTTP $code"; cat drill.json; echo
+          test "$code" = "409"
+          jq -e '.detail.order_id == "CONTAIN-19"' drill.json
+          echo "N3 Drilling endpoint refused as contained"
 
       - name: N4 - Roughing toolpath endpoint
         run: |

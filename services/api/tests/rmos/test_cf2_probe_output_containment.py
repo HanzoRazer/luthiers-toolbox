@@ -355,7 +355,7 @@ def test_inventory_moves_only_the_ten_probe_rows():
     assert all(row["containment"] != "PERMITTED_BY_AUTHORITY" for row in rows.values())
     # POCKET-R5a: polygon_offset.nc is now refused by the pocket readiness gate.
     assert rows[("POST", "/api/cam/polygon_offset.nc")]["containment"] == "FAIL_CLOSED"
-    assert rows[("POST", "/api/geometry/export_gcode")]["containment"] == "LIVE_UNGOVERNED"
+    assert rows[("POST", "/api/geometry/export_gcode")]["containment"] == "FAIL_CLOSED"
     ungoverned = [row for row in rows.values() if row["containment"] == "LIVE_UNGOVERNED"]
     # CF2-ROSETTE-OUTPUT-CONTAINMENT-001 (Phase A) moved /export-cnc 15 -> 14;
     # CF2-ROSETTE-DESIGN-CONTAINMENT-003R (Phase B) moved /design 14 -> 13;
@@ -364,4 +364,11 @@ def test_inventory_moves_only_the_ten_probe_rows():
     # export-gcode 12 -> 9 (the other three pocket routes were UNEXAMINED, not LIVE).
     # POCKET-R5a moved /api/cam/polygon_offset.nc 9 -> 8 (polygon_offset_n17.nc
     # was UNEXAMINED, not LIVE).
-    assert len(ungoverned) == 8
+    # WO-0 (content-based discovery) found 8 more ungoverned emitters 8 -> 16;
+    # no route changed, the inventory now sees them.
+    # CONTAIN-19 gated 14 of them 16 -> 2. The two left are open by order and
+    # guarded by tests/test_contain_19_routes.py (no program ever). Listed, not counted.
+    assert sorted(row["path"] for row in ungoverned) == [
+        "/api/cam/fret_slots/preview",
+        "/api/saw/compare/toolpaths",
+    ]
