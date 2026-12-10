@@ -43,7 +43,8 @@ _MM_PER_UNIT = {1: 25.4, 2: 304.8, 4: 1.0, 5: 10.0, 6: 1000.0, 14: 100.0}
 _UNIT_NAMES = {0: "unitless", 1: "inches", 2: "feet", 4: "millimetres", 5: "centimetres", 6: "metres", 14: "decimetres"}
 
 # No instrument part is this big. A larger loop means the file's units are
-# wrong (ezdxf.new() writes $INSUNITS=6, metres, unless told otherwise).
+# wrong (a new ezdxf document says $INSUNITS=6, metres, unless told otherwise;
+# open item 98).
 MAX_EXTENT_MM = 3000.0
 
 _CURVES = {"LINE", "ARC", "CIRCLE", "ELLIPSE", "SPLINE", "LWPOLYLINE", "POLYLINE"}

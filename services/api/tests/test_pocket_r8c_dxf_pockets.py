@@ -170,12 +170,17 @@ def test_crossing_loops_are_422(post):
 
 def test_pockets_are_joined_at_safe_z_and_the_program_is_clean(post):
     t = _program(post(_dxf(lambda m: (_rect(m, 0, 0, 40, 40), _rect(m, 60, 0, 100, 40)))))
-    z = 0.0
+    x = z = 0.0
+    joins = []  # XY rapids that travel from pocket A (x < 50) to pocket B (x > 50)
     for line in t.splitlines():
         w = dict(re.findall(r"([XYZ])(-?\d+\.?\d*)", line))
-        z = float(w.get("Z", z))
+        x0, x, z = x, float(w.get("X", x)), float(w.get("Z", z))
         if line.startswith("G0") and ("X" in w or "Y" in w):
             assert z >= 10, f"rapid in XY below safe Z: {line!r} at Z{z}"
+            if x0 < 50 < x:
+                joins.append(line)
+    # Without a join there is nothing for the safe-Z check to judge (one pocket cut).
+    assert joins, "no rapid from the first pocket to the second: the second pocket was not reached"
     assert read_program(t).faults == []
 
 
