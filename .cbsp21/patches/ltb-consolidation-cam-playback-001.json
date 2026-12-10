@@ -1,0 +1,117 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "LTB-CONSOLIDATION-CAM-PLAYBACK-001",
+  "title": "Open OP10 toolpath playback from the CAM workspace",
+  "intent": "From the existing OP10 truss-rod result, open the existing animated player in the workspace. Preview is an explicit action, stays paused, and is bound to that result. Generation, the text preview, the full program, and the other operations stay as they are.",
+  "change_type": "feature",
+  "behavior_change": "op10-workspace-preview-toolpath; shared-player-load-epoch",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/ltb-consolidation-cam-playback-001.json",
+      "packages/client/src/components/cam/CamOperationPlayback.vue",
+      "packages/client/src/components/cam/__tests__/CamOperationPlayback.spec.ts",
+      "packages/client/src/components/cam/NeckOpPanel.vue",
+      "packages/client/src/components/cam/toolpath-player/useToolpathLifecycle.ts",
+      "packages/client/src/components/cam/toolpath-player/useToolpathLoader.ts",
+      "packages/client/src/stores/useToolpathPlayerStore.ts",
+      "packages/client/src/views/cam/CamWorkspaceView.vue",
+      "scripts/ci/client_lint_baseline.json",
+      "scripts/ci/test_client_lint_ratchet.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/ltb-consolidation-cam-playback-001.json",
+      "packages/client/src/components/cam/CamOperationPlayback.vue",
+      "packages/client/src/components/cam/__tests__/CamOperationPlayback.spec.ts",
+      "packages/client/src/components/cam/NeckOpPanel.vue",
+      "packages/client/src/components/cam/toolpath-player/useToolpathLifecycle.ts",
+      "packages/client/src/components/cam/toolpath-player/useToolpathLoader.ts",
+      "packages/client/src/stores/useToolpathPlayerStore.ts",
+      "packages/client/src/views/cam/CamWorkspaceView.vue",
+      "scripts/ci/client_lint_baseline.json",
+      "scripts/ci/test_client_lint_ratchet.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "CamWorkspaceView mounts one CamOperationPlayback for OP10 only, outside every other step. The host previews the program captured at the click, with units taken from a single G20 or G21 word, and labels the result simulation only. A new result, a refused OP10 result, an operation change, or leaving the step closes it. useToolpathPlayerStore.loadGcode commits only the latest request, including a committed error, and dispose() drops an in-flight load so a closed preview cannot be restored. The player lifecycle and the unused loader skip follow-on work when a load does not commit. NeckOpPanel emits rejected on a failed generate so only the OP10 result is cleared. client_lint_baseline.json files_linted and the pinned FILES_LINTED constant move 1486 -> 1488 for the two new client files. Error and warning ceilings stay 34 and 6967.",
+    "why_not_redundant": "The workspace stored the OP10 program and rendered it as text. Nothing passed that program to the existing ToolpathPlayer. The shared store also wrote whichever simulation finished last, so unmounting the player could not keep an older response from replacing the current one.",
+    "what_did_not_change": "OP40, OP45, OP50, and the summary full-program control. GcodePreviewPanel text preview and its .nc download. How a program is generated. POST /api/cam-workspace/neck/generate/{op} and its neck_pipeline_full readiness gate. The simulate SDK and the gcode router. No new route, parser, persistence, machine profile, or dependency. ToolpathPlayer props and defaults are unchanged, including the DXF page, which still passes no units and autoPlay false. The player's existing canvas-animation export is not a machine release and was not given a new switch. Error ceiling 34, warning ceiling 6967, and the type-check ceiling 87 are unchanged."
+  },
+  "verification": {
+    "commands_run": [
+      "Base origin/main 09b646dc16e01282e977c32e5a54a529c5a0f522. Branch cursor/ltb-cam-playback-001-6965. No open pull request touched this surface.",
+      "packages/client: npx vitest run src/components/cam/__tests__/CamOperationPlayback.spec.ts src/stores/__tests__/useToolpathPlayerStore.test.ts: 20 passed.",
+      "packages/client: npm run lint:report then scripts/ci/check_client_lint_ratchet.py: PASS, 1488 files, 34 errors, 6967 warnings.",
+      "packages/client: NODE_OPTIONS=--max-old-space-size=6144 npm run type-check (vue-tsc exit 2) then check_client_type_check_ratchet.py: PASS, 87 errors, ceiling 87.",
+      "packages/client: npm run build: vite build succeeded.",
+      "Live POST /api/cam-workspace/neck/generate/truss_rod with the workspace default body returns 422 GENERATOR_READINESS_BLOCKED for neck_pipeline_full. That gate was not changed. The unstubbed /cam/workspace page throws on selectedMachine.envelope because GET /api/cam-workspace/machines returns {id,label,post_dialect,max_z_mm,safe_z_mm}. That crash is pre-existing and was not patched.",
+      "Smoke on http://127.0.0.1:5173 with machines and evaluate stubbed and OP10 generation stubbed to a five-line G21 fixture. Text preview showed the fixture and the .nc control before any player. No simulate request until Preview toolpath. The continued request to /api/cam/gcode/simulate carried that exact program, units mm, and arc_resolution_deg 5. The player mounted paused (Play), then played (Pause). No generate-full request. /cam/dxf-to-gcode still shows the upload prompt and does not mount a player before a file.",
+      "Review fix (units): packages/client: npx vitest run src/components/cam/__tests__/CamOperationPlayback.spec.ts src/stores/__tests__/useToolpathPlayerStore.test.ts: 28 passed. The 8 new unit-word cases ran first against the unfixed reader: 6 failed (G20X1, G21G90..., N10G20, G 20, decimal G20.1 alone enabled preview as inch, conflicts hidden by packed words) and 2 passed (lower case, zero padded). vue-tsc: 87 errors (ceiling 87), none in changed files. eslint on the two changed files: clean.",
+      "Review fix (decimal G codes): end to end, not committed: a vitest spec mounted CamOperationPlayback and forwarded its simulate call to the real FastAPI app (uvicorn 127.0.0.1:8765, POST /api/cam/gcode/simulate). Each program cuts X2 after stating units. Before: G21 then G20.1 was previewed and ended at X=50.8 (inch), because app/util/gcode/simulator.py:57 rounds G values; G21 then G91.1 ended at X=4 (G91.1 run as G91). After: preview refuses any G word with a fractional value and names it; G21-only still ends at X=2. Real generated programs for all four neck operations (readiness gate bypassed in-process for inspection only) contain no decimal G words. Committed: one refusal test (6 programs), failing against 23118399 and passing now; packages/client vitest on the two affected files: 30 passed. vue-tsc 87 (ceiling 87); eslint clean on changed files."
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/src/views/cam/CamWorkspaceView.vue",
+      "intent": "Mount one OP10 playback host beside the existing text preview. Increment a local result token when OP10 generates or is refused, and clear only the OP10 program on refusal.",
+      "risk": "low",
+      "behavior_change": "OP10 gains Preview toolpath. Other steps and the full program are unchanged."
+    },
+    {
+      "path": "packages/client/src/components/cam/CamOperationPlayback.vue",
+      "intent": "Host the existing player for one captured program. Disable preview when the program or a single G20/G21 word is missing, and close on result replacement. Units come from complete G words after comments are removed: packed (G20X1, N10G21) and spaced (G 21) words count; only the value 20 or 21 counts, so G20.1 and G21.1 are not unit words; any mix of G20 and G21 disables preview. A G word with a fractional value (G20.1, G91.1, G38.2) disables preview with a reason naming it, because the simulator rounds G values to whole numbers.",
+      "risk": "low",
+      "behavior_change": "new component"
+    },
+    {
+      "path": "packages/client/src/components/cam/NeckOpPanel.vue",
+      "intent": "Emit rejected when generate returns 409, another non-OK status, or throws. Success still emits generate.",
+      "risk": "low",
+      "behavior_change": "Failed generate notifies the parent. Only OP10 clears its stored program."
+    },
+    {
+      "path": "packages/client/src/stores/useToolpathPlayerStore.ts",
+      "intent": "Commit simulation segments, errors, and loading only for the latest load. dispose() invalidates an in-flight load and clears the path.",
+      "risk": "low",
+      "behavior_change": "An older simulate response cannot overwrite a newer or closed preview."
+    },
+    {
+      "path": "packages/client/src/components/cam/toolpath-player/useToolpathLifecycle.ts",
+      "intent": "Skip collision, optimization, and autoplay when the load did not commit.",
+      "risk": "low",
+      "behavior_change": "A superseded load does not start playback of the program that replaced it."
+    },
+    {
+      "path": "packages/client/src/components/cam/toolpath-player/useToolpathLoader.ts",
+      "intent": "Apply the same commit check on the unused loader path.",
+      "risk": "low",
+      "behavior_change": "A false commit stops the loader's follow-on work. A void return still continues."
+    },
+    {
+      "path": "packages/client/src/components/cam/__tests__/CamOperationPlayback.spec.ts",
+      "intent": "Cover the OP10 host, the workspace result boundary, late success and late failure, a closed preview, and the DXF player's default mount.",
+      "risk": "low",
+      "behavior_change": "Adds a client test."
+    },
+    {
+      "path": "scripts/ci/client_lint_baseline.json",
+      "intent": "Raise the lint file floor from 1486 to 1488 so the two new client files stay in the lint set.",
+      "risk": "low",
+      "behavior_change": "The file floor is 1488. Error and warning ceilings are unchanged."
+    },
+    {
+      "path": "scripts/ci/test_client_lint_ratchet.py",
+      "intent": "Pin FILES_LINTED to 1488 so the committed baseline test matches the new floor.",
+      "risk": "low",
+      "behavior_change": "The committed file-floor pin is 1488. Error and warning pins stay 34 and 6967."
+    },
+    {
+      "path": ".cbsp21/patches/ltb-consolidation-cam-playback-001.json",
+      "intent": "Per-PR CBSP21 patch manifest.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}
