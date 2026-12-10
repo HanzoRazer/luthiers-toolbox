@@ -13,6 +13,8 @@
   "scope": {
     "paths_in_scope": [
       ".cbsp21/patches/contain-19-routes.json",
+      ".github/workflows/cam_essentials.yml",
+      ".github/workflows/proxy_parity.yml",
       "services/api/app/api_v1/dxf_workflow.py",
       "services/api/app/api_v1/machines.py",
       "services/api/app/cam/generator_readiness.py",
@@ -61,6 +63,8 @@
     ],
     "files_expected_to_change": [
       ".cbsp21/patches/contain-19-routes.json",
+      ".github/workflows/cam_essentials.yml",
+      ".github/workflows/proxy_parity.yml",
       "services/api/app/api_v1/dxf_workflow.py",
       "services/api/app/api_v1/machines.py",
       "services/api/app/cam/generator_readiness.py",
@@ -109,7 +113,7 @@
     ]
   },
   "diff_articulation": {
-    "what_changed": "New app/cam/generator_readiness_contain.py (18 records, BLOCKED_KEYS, refusal detail, its own _readiness_gate). generator_readiness.py merges the records on the existing merge line (no net lines). One _readiness_gate(key) first statement in each of the 18 handlers (floyd-rose: only when generate_gcode). Request examples via json_schema_extra on route models and Body(examples=) where the model is shared (CamIntentV1, RetractStrategyIn). Output sweep reads bodies from the schema; tests/output_sweep_bodies.json deleted; the sweep opens a delegate's feasibility, reads a list of single lines as one program, and treats 422 INVALID_MODE as a mode refusal. New tests/test_contain_19_routes.py. Tests that asserted emission on a contained route now assert the 409 and open only their own key. Saw Lab fence allows app.cam.generator_readiness_contain (one module). Inventory regenerated (61 FAIL_CLOSED, 2 LIVE_UNGOVERNED). Open items: 64 and 74 closed; 66-73, 75-78 added; 54 and 62 extended. Owner ruling on #544: 15 BLOCKED / 3 REVIEW_REQUIRED; Saw Lab fence allowance accepted (open item 79: move the gate out of Saw Lab before extraction); open item 80: the safety_critical wrapper logs every 409 refusal at CRITICAL (7 of 18 routes).",
+    "what_changed": "New app/cam/generator_readiness_contain.py (18 records, BLOCKED_KEYS, refusal detail, its own _readiness_gate). generator_readiness.py merges the records on the existing merge line (no net lines). One _readiness_gate(key) first statement in each of the 18 handlers (floyd-rose: only when generate_gcode). Request examples via json_schema_extra on route models and Body(examples=) where the model is shared (CamIntentV1, RetractStrategyIn). Output sweep reads bodies from the schema; tests/output_sweep_bodies.json deleted; the sweep opens a delegate's feasibility, reads a list of single lines as one program, and treats 422 INVALID_MODE as a mode refusal. New tests/test_contain_19_routes.py. Tests that asserted emission on a contained route now assert the 409 and open only their own key. Saw Lab fence allows app.cam.generator_readiness_contain (one module). Inventory regenerated (61 FAIL_CLOSED, 2 LIVE_UNGOVERNED). Open items: 64 and 74 closed; 66-73, 75-78 added; 54 and 62 extended. Owner ruling on #544: 15 BLOCKED / 3 REVIEW_REQUIRED; Saw Lab fence allowance accepted (open item 79: move the gate out of Saw Lab before extraction); open item 80: the safety_critical wrapper logs every 409 refusal at CRITICAL (7 of 18 routes). CI: proxy_parity.yml export steps and cam_essentials.yml N3 now assert the proxied 409 (CONTAIN-19) instead of a program; lost post-header coverage recorded as open item 81.",
     "why_not_redundant": "No other branch, worktree or open PR gates these routes (prior-work check: main, branches, worktrees, Lab, SPRINTS). The WIP b6573b1d (never pushed) covered 11 of the routes and was superseded by the owner order; its gate lines were carried over."
   },
   "verification": {
@@ -129,6 +133,18 @@
       "intent": "See what_changed.",
       "risk": "low",
       "behavior_change": "None."
+    },
+    {
+      "path": ".github/workflows/cam_essentials.yml",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
+    },
+    {
+      "path": ".github/workflows/proxy_parity.yml",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "18 served routes now answer 409 (detail error SAFETY_BLOCKED, reason GCODE_ROUTE_NOT_GOVERNED, order_id CONTAIN-19) instead of a G-code program: geometry export_gcode, export_bundle, export_bundle_mul"
     },
     {
       "path": "services/api/app/api_v1/dxf_workflow.py",
@@ -406,7 +422,7 @@
     "risk_summary": {
       "critical": 0,
       "high": 0,
-      "medium": 26,
+      "medium": 28,
       "low": 20
     },
     "findings": [],
