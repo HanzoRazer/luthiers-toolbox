@@ -115,6 +115,22 @@
     {"route": "/api/cam-workspace/neck/generate-full", "kind": "FAULT", "match": "^unreadable: '\\(.*\\(", "row": 62},
     {"route": "/api/cam/guitar/flying_v/toolpath/pickup", "kind": "FAULT", "match": "^unreadable: '\\(.*\\(", "row": 62},
 
-    {"route": "/api/acoustics/radius-dish/generate-gcode", "kind": "FAULT", "match": "^HTTP 500$", "row": 63}
+    {"route": "/api/acoustics/radius-dish/generate-gcode", "kind": "FAULT", "match": "^HTTP 500$", "row": 63},
+    {"route": "/api/cam/drilling/gcode", "kind": "INCONCLUSIVE", "match": "^cannot call: json field ", "row": 64, "note": "WO-0: required input has no schema example"},
+    {"route": "/api/cam/drilling/pattern/gcode", "kind": "INCONCLUSIVE", "match": "^cannot call: json field ", "row": 64, "note": "WO-0: required input has no schema example"},
+    {"route": "/api/cam/polygon_offset_n17.nc", "kind": "INCONCLUSIVE", "match": "^cannot call: json field ", "row": 64, "note": "WO-0: required input has no schema example"},
+    {"route": "/api/cam/post/post_v155", "kind": "INCONCLUSIVE", "match": "^cannot call: json field ", "row": 64, "note": "WO-0: required input has no schema example"},
+    {"route": "/api/cam/retract/apply", "kind": "INCONCLUSIVE", "match": "^cannot call: json field ", "row": 64, "note": "WO-0: required input has no schema example"},
+    {"route": "/api/cam/retract/lead_in", "kind": "INCONCLUSIVE", "match": "^cannot call: json field ", "row": 64, "note": "WO-0: required input has no schema example"},
+    {"route": "/api/cam/rosette/post-gcode", "kind": "INCONCLUSIVE", "match": "^cannot call: json field ", "row": 64, "note": "WO-0: required input has no schema example"},
+    {"route": "/api/cam/toolpath/biarc/gcode", "kind": "INCONCLUSIVE", "match": "^cannot call: json field ", "row": 64, "note": "WO-0: required input has no schema example"},
+    {"route": "/api/cam/toolpath/helical_entry", "kind": "INCONCLUSIVE", "match": "^cannot call: json field ", "row": 64, "note": "WO-0: required input has no schema example"},
+    {"route": "/api/cam/toolpath/roughing/gcode", "kind": "INCONCLUSIVE", "match": "^cannot call: json field ", "row": 64, "note": "WO-0: required input has no schema example"},
+    {"route": "/api/v1/machines/probe/corner", "kind": "INCONCLUSIVE", "match": "^cannot call: json field ", "row": 64, "note": "WO-0: required input has no schema example"},
+    {"route": "/api/v1/machines/probe/surface", "kind": "INCONCLUSIVE", "match": "^cannot call: json field ", "row": 64, "note": "WO-0: required input has no schema example"},
+    {"route": "/api/cam/pocketing/intent-gcode", "kind": "INCONCLUSIVE", "match": "^cannot call: HTTP 422$", "row": 64, "note": "WO-0: schema-built body rejected with 422"},
+    {"route": "/api/cam/roughing/gcode_intent", "kind": "INCONCLUSIVE", "match": "^cannot call: HTTP 422$", "row": 64, "note": "WO-0: schema-built body rejected with 422"},
+    {"route": "/api/cam/bridge/floyd-rose", "kind": "INCONCLUSIVE", "match": "^response holds no program$", "row": 64, "note": "WO-0: no program for the schema default"},
+    {"route": "/api/v1/dxf/cam/gcode", "kind": "INCONCLUSIVE", "match": "^response holds no program$", "row": 64, "note": "WO-0: no program for the schema default"}
   ]
 }
