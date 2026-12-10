@@ -24,27 +24,39 @@ const capturedUnits = ref<"mm" | "inch" | null>(null);
 /**
  * Read every complete G word (letter G, then its whole number) after removing
  * comments. Words may be packed (`G20X1`, `N10G21`) or spaced (`G 21`).
- * A word counts only when its value is exactly 20 or 21, so G20.1 or G21.1
- * is not a unit word. Any mix of G20 and G21 gives null: units unknown.
+ * Units come only from the values 20 and 21; any mix of the two gives null.
+ * A G word with a fractional value (G20.1, G91.1, G38.2) is listed apart:
+ * the simulator (app/util/gcode/simulator.py) rounds G values to whole
+ * numbers, so it would run G20.1 as G20 and G91.1 as G91. Preview refuses
+ * such a program rather than show a path in the wrong units or mode.
  */
-function unitsFromGcodeProgram(gcode: string): "mm" | "inch" | null {
+function readProgram(gcode: string): { units: "mm" | "inch" | null; decimalGWords: string[] } {
   const stripped = gcode
     .replace(/\([^)]*\)/g, " ")
     .replace(/;.*$/gm, " ");
   const kinds = new Set<"mm" | "inch">();
+  const decimals = new Set<string>();
   for (const word of stripped.matchAll(/G\s*([+-]?(?:\d+\.?\d*|\.\d+))/gi)) {
     const value = Number(word[1]);
-    if (value === 20) kinds.add("inch");
+    if (!Number.isInteger(value)) decimals.add(`G${word[1]}`);
+    else if (value === 20) kinds.add("inch");
     else if (value === 21) kinds.add("mm");
   }
-  if (kinds.size !== 1) return null;
-  return kinds.has("mm") ? "mm" : "inch";
+  return {
+    units: kinds.size === 1 ? (kinds.has("mm") ? "mm" : "inch") : null,
+    decimalGWords: [...decimals],
+  };
 }
 
-const units = computed(() => unitsFromGcodeProgram(props.gcode));
+const program = computed(() => readProgram(props.gcode));
+const units = computed(() => program.value.units);
 
 const unavailableReason = computed(() => {
   if (!props.gcode.trim()) return "Generate OP10 before previewing the toolpath.";
+  if (program.value.decimalGWords.length) {
+    return `This program uses ${program.value.decimalGWords.join(", ")}. The simulator reads `
+      + "decimal G codes as whole numbers, so the preview could show the wrong units or mode.";
+  }
   if (units.value === null) {
     return "This program does not state a single G20 or G21, so simulation units are not known.";
   }
@@ -61,7 +73,7 @@ function close() {
 
 function preview() {
   const resolved = units.value;
-  if (!props.gcode.trim() || resolved === null) return;
+  if (unavailableReason.value || resolved === null) return;
   store.dispose();
   capturedGcode.value = props.gcode;
   capturedUnits.value = resolved;

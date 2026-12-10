@@ -169,16 +169,35 @@ describe("CamOperationPlayback unit words", () => {
     expect(await unitsSent(gcode)).toBe(expected);
   });
 
-  it("does not read a decimal G code as a unit word", async () => {
-    // G20.1 is not G20. Alone it states no units; beside G21 it does not conflict.
-    const decimalOnly = mountHost({ gcode: "G20.1\nG1 X1 F100", resultToken: 1 });
-    expect(decimalOnly.get("[data-testid=preview-toolpath]").attributes("disabled")).toBeDefined();
-    expect(await unitsSent("G20.1\nG21\nG1 X1 F100")).toBe("mm");
-    expect(await unitsSent("G21.1\nG20\nG1 X1 F10")).toBe("inch");
+  it("refuses any decimal G code, because the simulator would round it", async () => {
+    // app/util/gcode/simulator.py rounds G values: against the real simulator,
+    // G21 then G20.1 ran a 2 mm cut as 50.8 mm, and G91.1 ran as G91.
+    for (const [gcode, word] of [
+      ["G20.1\nG1 X1 F100", "G20.1"],
+      ["G21\nG20.1\nG1 X2 F100", "G20.1"],
+      ["G20.1\nG21\nG1 X2 F100", "G20.1"],
+      ["G21.1\nG20\nG1 X1 F10", "G21.1"],
+      ["G21\nG90\nG91.1\nG1 X2 F100", "G91.1"],
+      ["G21G38.2Z-1F50", "G38.2"],
+    ]) {
+      const wrapper = mountHost({ gcode, resultToken: 1 });
+      expect(wrapper.get("[data-testid=preview-toolpath]").attributes("disabled")).toBeDefined();
+      expect(wrapper.get("[data-testid=playback-unavailable]").text()).toContain(`uses ${word}.`);
+      await wrapper.get("[data-testid=preview-toolpath]").trigger("click");
+    }
+    expect(mockSimulate).not.toHaveBeenCalled();
   });
 
-  it("refuses a program whose compact or decimal-adjacent words conflict", async () => {
-    for (const gcode of ["G21\nG20X1", "G21G90\nN5G20", "G20.1\nG20\nG21"]) {
+  it("still previews a whole-number G code written with a zero fraction", async () => {
+    expect(await unitsSent("G21.0\nG1 X1 F100")).toBe("mm");
+  });
+
+  it("ignores decimal G codes inside comments", async () => {
+    expect(await unitsSent("(G20.1 note)\nG21 ; G91.1 later\nG1 X1 F100")).toBe("mm");
+  });
+
+  it("refuses a program whose compact words conflict", async () => {
+    for (const gcode of ["G21\nG20X1", "G21G90\nN5G20", "G20\nG21G90"]) {
       const wrapper = mountHost({ gcode, resultToken: 1 });
       expect(wrapper.get("[data-testid=preview-toolpath]").attributes("disabled")).toBeDefined();
       expect(wrapper.get("[data-testid=playback-unavailable]").text()).toContain(
