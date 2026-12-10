@@ -1,0 +1,49 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "CAM_WORKSPACE_MACHINE_LIST_CONTRACT",
+  "title": "Machine list carries the fields the CAM workspace reads",
+  "intent": "GET /api/cam-workspace/machines returned {id, label, post_dialect, max_z_mm, safe_z_mm}, but its only client, CamWorkspaceView.vue, reads machine_id, name, envelope, z_travel_mm, spindle range, dialect and tool_change_style. The view picked a machine with an undefined id, threw on selectedMachine.envelope, and sent machine: {} so the backend silently used its bcam_2030a default whatever the selector showed. The route now adds the client's fields, read from each preset, beside the original keys.",
+  "change_type": "bugfix",
+  "behavior_change": "cam-workspace-machine-list-client-fields",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/cam-workspace-machine-list-contract.json",
+      "services/api/app/routers/cam/cam_workspace_router.py",
+      "services/api/tests/test_cam_workspace_machine_list_contract.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/cam-workspace-machine-list-contract.json",
+      "services/api/app/routers/cam/cam_workspace_router.py",
+      "services/api/tests/test_cam_workspace_machine_list_contract.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "list_machines() in cam_workspace_router.py adds machine_id, name, envelope {x_mm, y_mm, z_mm}, z_travel_mm, spindle_rpm_min, spindle_rpm_max, dialect and tool_change_style to each row. Every value is read from the BCamMachineSpec preset: envelope is travel_x/y/z_mm, z_travel_mm equals travel_z_mm (the same number as max_z_mm), dialect equals post_dialect, tool_change_style is ATC when has_atc else manual. A new test checks every row against its preset.",
+    "why_not_redundant": "No open PR or branch touches this route or the view's machine loading. The client was written against a richer shape than the route ever returned (session log 2026-03-18, SB-MACHINE-SELECTOR); the PR #540 smoke test stubbed the machine list to avoid this crash.",
+    "what_did_not_change": "The original keys id, label, post_dialect, max_z_mm, safe_z_mm keep their names and values. No client file changes. The machine presets, evaluate, generate, generate-full and the readiness gate are unchanged. The empty list returned when the pipeline is unavailable is unchanged."
+  },
+  "verification": {
+    "commands_run": [
+      "Base origin/main caa05d401. Branch fix/cam-workspace-machine-list-contract. No open pull request touches this route.",
+      "services/api: pytest tests/test_cam_workspace_machine_list_contract.py against main's route: 3 failed. After the change, with tests/test_cam_workspace_router_smoke.py and tests/test_cam_workspace_smoke.py: 31 passed.",
+      "Not committed, run once: a vitest spec mounted the real CamWorkspaceView with fetch stubbed to (a) main's row shape and (b) the fixed route's real response captured from the FastAPI app. (a) Vue error TypeError reading 'x_mm', no option labels, evaluate body machine {}. (b) no errors, select value bcam_2030a, grid shows 600 x 900 x 120 mm, 6,000 - 24,000 RPM, GRBL manual, evaluate body machine {machine_id: bcam_2030a}. The spec was deleted so the client lint file count does not move."
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/app/routers/cam/cam_workspace_router.py",
+      "intent": "Add the client's machine fields to each row of GET /api/cam-workspace/machines, read from the preset, keeping the original keys.",
+      "risk": "low",
+      "behavior_change": "Each machine row gains nine keys; existing keys unchanged."
+    },
+    {
+      "path": "services/api/tests/test_cam_workspace_machine_list_contract.py",
+      "intent": "Pin every key CamWorkspaceView reads and every original key, and check each value against its preset.",
+      "risk": "low",
+      "behavior_change": "New test only."
+    }
+  ]
+}
