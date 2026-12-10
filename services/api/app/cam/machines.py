@@ -26,7 +26,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Dict, List, Optional, Literal
+from typing import Any, Dict, List, Optional, Literal
 
 
 class ControllerType(str, Enum):
@@ -326,6 +326,30 @@ def get_machine(machine_id: str) -> BCamMachineSpec:
     raise KeyError(f"Unknown machine: {machine_id}. Available: {list(MACHINE_PRESETS.keys())}")
 
 
+def workspace_machine_row(m: BCamMachineSpec) -> Dict[str, Any]:
+    """One row of GET /api/cam-workspace/machines.
+
+    Carries the fields CamWorkspaceView.vue's MachineInfo reads (machine_id,
+    name, envelope, z_travel_mm, spindle range, dialect, tool_change_style)
+    beside the original keys (id, label, post_dialect, max_z_mm, safe_z_mm),
+    which stay unchanged. Every value is read from the preset; z_travel_mm is
+    the same number as max_z_mm and envelope.z_mm.
+    """
+    return {
+        "id": m.machine_id, "label": m.label, "post_dialect": m.post_dialect,
+        "max_z_mm": m.max_z_mm, "safe_z_mm": m.safe_z_mm,
+        "machine_id": m.machine_id,
+        "name": m.label,
+        "envelope": {"x_mm": m.travel_x_mm, "y_mm": m.travel_y_mm,
+                     "z_mm": m.travel_z_mm},
+        "z_travel_mm": m.travel_z_mm,
+        "spindle_rpm_min": m.min_spindle_rpm,
+        "spindle_rpm_max": m.max_spindle_rpm,
+        "dialect": m.post_dialect,
+        "tool_change_style": "ATC" if m.has_atc else "manual",
+    }
+
+
 __all__ = [
     "BCamMachineSpec",
     "ControllerType",
@@ -333,5 +357,6 @@ __all__ = [
     "MACHINE_PRESETS",
     "BCAM_2030A",
     "get_machine",
+    "workspace_machine_row",
     "list_machines",
 ]
