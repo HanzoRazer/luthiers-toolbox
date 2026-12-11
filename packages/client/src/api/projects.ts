@@ -211,6 +211,100 @@ export async function putDesignState(
   return response.json()
 }
 
+/** POST /api/cam/guitar/acoustic/preview — a saved project's stored body. */
+export const PROJECT_BODY_PREVIEW_PATH = '/api/cam/guitar/acoustic/preview'
+
+export interface ProjectBodyPreviewGeometry {
+  ok: boolean
+  project_id: string
+  style: string
+  width_mm: number
+  length_mm: number
+  point_count: number
+  points: Array<[number, number]>
+  vertex_count?: number
+  arc_count?: number
+  soundhole: {
+    center: { x: number; y: number } | null
+    diameter_mm: number
+  }
+  geometry_source?: {
+    revision?: string
+    status?: string
+    edited_fields?: string[]
+  }
+  svg?: string
+  notes?: string[]
+  evidence_class?: string | null
+  provisional?: boolean
+}
+
+/** The preview refused. `reason` is the server's text; the request is not repeated. */
+export class ProjectBodyPreviewError extends Error {
+  readonly status: number
+  readonly code: string | null
+  readonly reason: string
+
+  constructor(status: number, code: string | null, reason: string) {
+    super(reason)
+    this.name = 'ProjectBodyPreviewError'
+    this.status = status
+    this.code = code
+    this.reason = reason
+  }
+}
+
+function previewFailure(status: number, body: unknown): ProjectBodyPreviewError {
+  const detail = body && typeof body === 'object' && 'detail' in body
+    ? (body as { detail?: unknown }).detail
+    : null
+  if (typeof detail === 'string' && detail.trim()) {
+    return new ProjectBodyPreviewError(status, null, detail)
+  }
+  if (detail && typeof detail === 'object' && !Array.isArray(detail)) {
+    const record = detail as { code?: unknown; reason?: unknown }
+    const reason = typeof record.reason === 'string' && record.reason.trim()
+      ? record.reason
+      : `Preview refused (${status})`
+    const code = typeof record.code === 'string' ? record.code : null
+    return new ProjectBodyPreviewError(status, code, reason)
+  }
+  if (Array.isArray(detail)) {
+    const text = detail
+      .map((item) => {
+        if (item && typeof item === 'object' && 'msg' in item) return String((item as { msg: unknown }).msg)
+        return String(item)
+      })
+      .filter((item) => item.trim())
+      .join('; ')
+    if (text) return new ProjectBodyPreviewError(status, null, text)
+  }
+  return new ProjectBodyPreviewError(status, null, `Preview failed (${status})`)
+}
+
+/**
+ * Preview the loaded project's stored J-45 body.
+ * The request always carries project_id. A refusal is returned as-is and is
+ * never followed by an unscoped preview.
+ */
+export async function previewProjectBody(projectId: string): Promise<ProjectBodyPreviewGeometry> {
+  const response = await api(PROJECT_BODY_PREVIEW_PATH, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      style: 'j45',
+      scale: 1,
+      include_svg: true,
+      project_id: projectId,
+    }),
+  })
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+    throw previewFailure(response.status, body)
+  }
+  return response.json()
+}
+
 /** GET /api/projects/{id} — lightweight summary without design state blob */
 export async function getProjectSummary(projectId: string): Promise<ProjectSummaryResponse> {
   const response = await api(`/api/projects/${projectId}`)

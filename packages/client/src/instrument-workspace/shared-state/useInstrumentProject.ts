@@ -71,6 +71,16 @@ let _loadGen = 0
 // flag above is the *display* signal and tracks only the active Project.
 let _saveInFlight = false
 
+const J45_STARTING_GEOMETRY_KEY = 'j45_starting_geometry'
+
+function savedJ45StartingGeometry(state: InstrumentProjectData | null): unknown {
+  const custom = state?.custom_data
+  if (custom == null || typeof custom !== 'object' || Array.isArray(custom)) return null
+  if (!Object.prototype.hasOwnProperty.call(custom, J45_STARTING_GEOMETRY_KEY)) return null
+  const record = (custom as Record<string, unknown>)[J45_STARTING_GEOMETRY_KEY]
+  return record == null ? null : record
+}
+
 // ---------------------------------------------------------------------------
 // Public composable
 // ---------------------------------------------------------------------------
@@ -106,6 +116,12 @@ export function useInstrumentProject() {
   const materialSelection = computed(() => _state.value?.material_selection ?? null)
   const analyzerObservations = computed(() => _state.value?.analyzer_observations ?? [])
   const manufacturingState = computed(() => _state.value?.manufacturing_state ?? null)
+
+  // Saved Brunel record on the loaded design state. Presence is enough: a
+  // malformed value is still exposed so the server can refuse it. Unsaved
+  // form edits do not change this.
+  const j45StartingGeometry = computed(() => savedJ45StartingGeometry(_state.value))
+  const hasJ45StartingGeometry = computed(() => j45StartingGeometry.value != null)
 
   // Convenience reads used by multiple stages
   const scaleLengthMm = computed(() => spec.value?.scale_length_mm ?? null)
@@ -359,6 +375,8 @@ export function useInstrumentProject() {
     materialSelection,
     analyzerObservations,
     manufacturingState,
+    j45StartingGeometry,
+    hasJ45StartingGeometry,
 
     // Convenience reads
     scaleLengthMm,

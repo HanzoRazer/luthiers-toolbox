@@ -108,6 +108,12 @@
             <p>Instrument type, body dimensions, and material selection</p>
           </div>
 
+          <ProjectBodyPreview
+            v-if="showSavedBodyPreview"
+            :project-id="projectId"
+            :saved-geometry="j45StartingGeometry"
+          />
+
           <!-- Instrument type selector -->
           <div class="ihs-field-group">
             <label class="ihs-label">Instrument type</label>
@@ -348,6 +354,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { useInstrumentProject } from '../shared-state/useInstrumentProject'
+import ProjectBodyPreview from './ProjectBodyPreview.vue'
 import {
   getApplicableStages,
   getStageCompletion,
@@ -381,10 +388,16 @@ const emit = defineEmits<{
 const {
   isLoading, isLoaded, isSaving, loadError, saveError, isDirty,
   lastSavedAt, projectName, isCamReady,
+  projectId: loadedProjectId,
   instrumentType, spec, blueprintGeometry, bridgeState,
   materialSelection,
+  j45StartingGeometry, hasJ45StartingGeometry,
   loadProject, commitSpec, commitInstrumentType, commitMaterialSelection, markDirty,
 } = useInstrumentProject()
+
+const showSavedBodyPreview = computed(() =>
+  loadedProjectId.value === props.projectId && hasJ45StartingGeometry.value,
+)
 
 const activeStage = ref<HubStageId>('body')
 
