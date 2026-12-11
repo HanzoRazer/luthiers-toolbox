@@ -80,13 +80,46 @@ def create_document(version: DxfVersion = 'R12', setup: bool = False) -> Drawing
         setup: Whether to setup default resources (only for R13+)
     
     Returns:
-        ezdxf Drawing object
+        ezdxf Drawing object. R13+ documents are labelled millimetres
+        ($INSUNITS=4, $MEASUREMENT=1); ezdxf's own default is metres (6), which
+        made every R2000+ export read 1000x too large in a units-aware reader
+        (DXF-UNITS-1, open item 98). R12 cannot carry $INSUNITS.
     """
     validated = validate_version(version)
     # R12 doesn't support setup=True
     if validated == 'R12':
         return ezdxf.new(validated)
-    return ezdxf.new(validated, setup=setup)
+    doc = ezdxf.new(validated, setup=setup)
+    doc.header["$INSUNITS"] = INSUNITS_MM
+    doc.header["$MEASUREMENT"] = 1
+    return doc
+
+
+#: $INSUNITS codes: 0 unitless, 1 inches, 2 feet, 4 millimetres, 5 centimetres, 6 metres.
+INSUNITS_UNITLESS = 0
+INSUNITS_MM = 4
+_IMPERIAL_INSUNITS = {1, 2}
+
+
+def carry_units(target: Drawing, source: Drawing, declared_units: Optional[int] = None) -> Drawing:
+    """Label ``target`` with the drawing units of the ``source`` it was copied from.
+
+    For pass-through exporters, whose geometry is the source's, not millimetres by
+    construction (DXF-UNITS-1). ``declared_units`` (an $INSUNITS code) wins only when
+    a caller gives it; otherwise the source's own label is copied, and a source with
+    no label (any R12 file, or an R13+ file without $INSUNITS) gives 0, unitless.
+    Nothing is guessed.
+    """
+    if declared_units is not None:
+        code = int(declared_units)
+    elif source.dxfversion == "AC1009" or "$INSUNITS" not in source.header:
+        code = INSUNITS_UNITLESS
+    else:
+        code = int(source.header["$INSUNITS"])
+    target.header["$INSUNITS"] = code
+    if code != INSUNITS_UNITLESS:
+        target.header["$MEASUREMENT"] = 0 if code in _IMPERIAL_INSUNITS else 1
+    return target
 
 
 def add_polyline(
