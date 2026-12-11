@@ -69,7 +69,10 @@ ROUTES = {
     ),
     "vision_photo_to_gcode": (
         "/api/vision/photo-to-gcode",
-        lambda: {"files": {"file": ("p.png", io.BytesIO(b"\x89PNG\r\n"), "image/png")}},
+        # POCKET-R8d: final depth and plunge feed are required; without them the
+        # request is 422 before the gate, and the 409 check would not test the gate
+        lambda: {"files": {"file": ("p.png", io.BytesIO(b"\x89PNG\r\n"), "image/png")},
+                 "data": {"final_depth_mm": "6", "plunge_feed_mm_min": "300"}},
         [("app.vision.segmentation_router", "put_bytes_attachment"),
          ("app.routers.adaptive.plan_router", "plan")],
     ),
