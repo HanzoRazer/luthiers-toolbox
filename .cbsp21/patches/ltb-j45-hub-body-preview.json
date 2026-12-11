@@ -18,7 +18,8 @@
       "packages/client/src/instrument-workspace/hub/ProjectBodyPreview.spec.ts",
       "packages/client/src/instrument-workspace/shared-state/useInstrumentProject.ts",
       "packages/client/src/instrument-workspace/shared-state/useInstrumentProject.spec.ts",
-      "scripts/ci/client_lint_baseline.json"
+      "scripts/ci/client_lint_baseline.json",
+      "scripts/ci/test_client_lint_ratchet.py"
     ],
     "files_expected_to_change": [
       "packages/client/src/api/projects.ts",
@@ -29,11 +30,12 @@
       "packages/client/src/instrument-workspace/hub/ProjectBodyPreview.spec.ts",
       "packages/client/src/instrument-workspace/shared-state/useInstrumentProject.ts",
       "packages/client/src/instrument-workspace/shared-state/useInstrumentProject.spec.ts",
-      "scripts/ci/client_lint_baseline.json"
+      "scripts/ci/client_lint_baseline.json",
+      "scripts/ci/test_client_lint_ratchet.py"
     ]
   },
   "diff_articulation": {
-    "what_changed": "The Instrument Hub Body stage mounts ProjectBodyPreview only when the loaded project id matches the route and custom_data.j45_starting_geometry is present, including a malformed value. The panel POSTs {style:j45, scale:1, include_svg:true, project_id} through the existing api helper and renders the returned SVG as an image plus the soundhole and outline figures. geometry_source.status drawing is labelled Brunel v5 drawing; edited_from_drawing is labelled Edited from Brunel v5. A refusal shows the server reason and is not followed by a request that omits project_id. The panel clears on a new request and ignores a response whose project id or generation is no longer current. It refetches when the saved record changes, not on unsaved keystrokes. useInstrumentProject exposes that saved record as a read-only computed. The lint file floor moves 1489 to 1492 for the three new client files. Error and warning ceilings stay 34 and 6967.",
+    "what_changed": "The Instrument Hub Body stage mounts ProjectBodyPreview only when the loaded project id matches the route and custom_data.j45_starting_geometry is present, including a malformed value. The panel POSTs {style:j45, scale:1, include_svg:true, project_id} through the existing api helper and renders the returned SVG as an image plus the soundhole and outline figures. geometry_source.status drawing is labelled Brunel v5 drawing; edited_from_drawing is labelled Edited from Brunel v5. A refusal shows the server reason and is not followed by a request that omits project_id. The panel clears on a new request and ignores a response whose project id or generation is no longer current. It refetches when the saved record changes, not on unsaved keystrokes. useInstrumentProject exposes that saved record as a read-only computed. The lint file floor and the pinned FILES_LINTED constant both move 1489 to 1492 for the three new client files. Error and warning ceilings stay 34 and 6967.",
     "why_not_redundant": "The preview endpoint already resolves the stored perimeter, but nothing in the Instrument Hub called it, so the Body tab still showed only type and materials. This wires that existing response into the Body stage without a second project store and without resolving geometry in the client."
   },
   "verification": {
@@ -99,6 +101,12 @@
       "intent": "Raises the lint file floor from 1489 to 1492 for the three new client files. Error and warning ceilings are unchanged.",
       "risk": "low",
       "behavior_change": "lint-file-floor-1492"
+    },
+    {
+      "path": "scripts/ci/test_client_lint_ratchet.py",
+      "intent": "Pinned FILES_LINTED 1489 to 1492 so it matches the baseline.",
+      "risk": "low",
+      "behavior_change": "none"
     }
   ]
 }

@@ -31,7 +31,7 @@ WORKFLOW = os.path.join(HERE, "..", "..", ".github", "workflows", "client_lint_b
 
 WARNING_CEILING = 6967
 ERROR_CEILING = 34
-FILES_LINTED = 1489
+FILES_LINTED = 1492
 
 
 def rule_sums_match(baseline: dict) -> bool:
