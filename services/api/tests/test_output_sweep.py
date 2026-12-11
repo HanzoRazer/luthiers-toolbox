@@ -111,18 +111,33 @@ def test_code_after_program_end_turns_the_sweep_red(client, spec, monkeypatch):
     assert any("UNLISTED FAULT" in r and "code after program end" in r for r in _reds(GCODE, broken))
 
 
+def _grbl_with_m200(monkeypatch):
+    """Put back main's GRBL profile before POCKET-R9a (it named M200/M201), inside this test only."""
+    import copy
+
+    import app.cam.pocket_program as pp
+
+    real = pp._load_post_profiles
+
+    def load():
+        profiles = copy.deepcopy(real())
+        profiles["GRBL"]["adaptive_feed"].update(mcode_start="M200", mcode_end="M201")
+        return profiles
+
+    monkeypatch.setattr(pp, "_load_post_profiles", load)
+
+
 def test_the_m200_file_is_caught_and_cannot_go_unlisted(client, spec, monkeypatch):
+    """The detector still works: with the old GRBL profile the M200 file is back, and unlisted."""
+    _grbl_with_m200(monkeypatch)
     issues = _sweep(client, spec, monkeypatch, BATCH, post="GRBL", mode="inherit")
     assert any(i.text == "M200 not supported by GRBL" for i in issues), "the sweep no longer sees the M200 file"
-    without_row_32 = [e for e in S.ledger() if e.row != 32]
-    assert any("UNLISTED FAULT" in r and "M200" in r for r in _reds(BATCH, issues, without_row_32))
+    assert any("UNLISTED FAULT" in r and "M200" in r for r in _reds(BATCH, issues))
 
 
-def test_the_m200_file_gone_while_row_32_is_open_turns_the_sweep_red(client, spec, monkeypatch):
-    import importlib
-
-    br = importlib.import_module("app.routers.adaptive.batch_router")  # the package re-exports a router under this name
-    monkeypatch.setattr(br, "ALLOWED_MODES", ("comment", "inline_f"))  # what step 9a's fix looks like
+def test_grbl_batch_writes_no_m200_file(client, spec, monkeypatch):
+    """POCKET-R9a (D25) closed open items 32 and 58: GRBL gets no mcode file."""
     issues = _sweep(client, spec, monkeypatch, BATCH, post="GRBL", mode="inherit")
-    assert not any("M200" in i.text for i in issues)
-    assert any("LISTED BUT GONE: row 32" in r for r in _reds(BATCH, issues))
+    assert not any("M20" in i.text for i in issues)
+    # this sweeps one case; the whole route against the whole ledger is test_route_output_matches_the_ledger
+    assert not [r for r in _reds(BATCH, issues) if "M20" in r or "row 32" in r or "row 58" in r]

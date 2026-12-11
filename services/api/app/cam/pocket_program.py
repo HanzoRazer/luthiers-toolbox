@@ -32,10 +32,32 @@ _S_WORD = re.compile(r"\bS\s*[-+]?\d*\.?\d+", re.I)
 _DWELL = re.compile(r"^\s*G0*4\b", re.I)
 
 
+def mcode_refusal(post_id: str, feed_override: Optional[Dict[str, Any]] = None) -> Optional[str]:
+    """POCKET-R9a (D25): why ``mode=mcode`` cannot be written for this post, or None.
+
+    Only a post whose own profile names mcode_start and mcode_end (codes its
+    controller accepts) may use mcode mode. Codes sent in a request override do
+    not count: GRBL has no M200/M201 (open items 32, 58).
+    """
+    profile = _load_post_profiles().get(post_id) or {}
+    own = profile.get("adaptive_feed") or {}
+    asked = (feed_override or {}).get("mode")
+    mode = own.get("mode", "comment") if asked in (None, "inherit") else asked
+    if mode != "mcode" or (own.get("mcode_start") and own.get("mcode_end")):
+        return None
+    return (f"feed mode 'mcode' needs M-codes the controller accepts; post {post_id!r} names none "
+            f"(use 'comment' or 'inline_f')")
+
+
 def _post(post_id: str, feed_override: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     profiles = _load_post_profiles()
     if post_id not in profiles:
         raise PlannerInputError(f"Unknown post_id {post_id!r}. Available: {', '.join(sorted(profiles))}")
+    if any((feed_override or {}).get(k) is not None for k in ("mcode_start", "mcode_end")):
+        raise PlannerInputError("a feed override may not supply M-code text; M-codes come from the post profile (open item 116)")
+    refusal = mcode_refusal(post_id, feed_override)
+    if refusal:
+        raise PlannerInputError(refusal)
     return _merge_adaptive_override(profiles[post_id], feed_override)
 
 

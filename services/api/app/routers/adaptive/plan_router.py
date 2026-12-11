@@ -32,6 +32,7 @@ from ...cam.adaptive_core_l1 import (
     to_toolpath,
 )
 from ...cam.adaptive_core_l2 import plan_adaptive_l2
+from ...cam.feed_caps import capped_feed, session_factor  # POCKET-R9a (D24; Live Learn clamp)
 from ...cam.pocket_links import depth_passes, split_runs
 from .planner_input_422 import PLANNER_INPUT_OUT_OF_RANGE, _planner_input_errors_as_422  # noqa: F401 (POCKET-R7e)
 from ...cam.feedtime import estimate_time
@@ -237,8 +238,8 @@ def _apply_slowdown(moves: List[Dict[str, Any]], slowdown_factors: List[float]) 
             if cutting_idx < len(slowdown_factors):
                 factor = slowdown_factors[cutting_idx]
                 mv["meta"] = {"slowdown": round(factor, 3)}
-                if "f" in mv:
-                    mv["f"] = max(100.0, mv["f"] * factor)
+                if "f" in mv:  # D24: the 100 floor never lifts a slowed feed above the request
+                    mv["f"] = capped_feed(mv["f"], mv["f"] * factor, 100.0)
                 cutting_idx += 1
 
 
@@ -261,14 +262,13 @@ def _build_moves_with_slowdown(
     # M.4 Live Learn: Apply session-only feed override to the cuts only;
     # plunges stay at feed_z (POCKET-R6b).
     if body.session_override_factor is not None:
-        session_f = float(body.session_override_factor)
-        if 0.5 <= session_f <= 1.5:
-            for mv in moves:
-                if mv.get("code") == "G1" and "f" in mv and ("x" in mv or "y" in mv):
-                    mv["f"] = max(100.0, mv["f"] * session_f)
-                    if "meta" not in mv:
-                        mv["meta"] = {}
-                    mv["meta"]["session_override"] = round(session_f, 3)
+        session_f = session_factor(body.session_override_factor)  # outside 0.8-1.25 -> 422 (was silently ignored)
+        for mv in moves:
+            if mv.get("code") == "G1" and "f" in mv and ("x" in mv or "y" in mv):
+                mv["f"] = capped_feed(max(mv["f"], mv["f"] * session_f), mv["f"] * session_f, 100.0)  # D24; up to +25%: row 118
+                if "meta" not in mv:
+                    mv["meta"] = {}
+                mv["meta"]["session_override"] = round(session_f, 3)
 
     return moves
 

@@ -19,11 +19,12 @@ from fastapi.responses import Response, StreamingResponse
 from app.middleware.rate_limit import limiter, rate_limit_tier
 
 from app.cam.generator_readiness_pocket import _readiness_gate
-from app.cam.pocket_program import build_program
+from app.cam.planner_input_error import PlannerInputError
+from app.cam.pocket_program import build_program, mcode_refusal
 from app.schemas.adaptive_schemas import GcodeIn
 
-from .helpers import _load_post_profiles, _safe_stem
-from .plan_router import _enforce_safety_policy, plan
+from .helpers import _load_post_profiles, _safe_stem, refuse_feed_override_text
+from .plan_router import PLANNER_INPUT_OUT_OF_RANGE, _enforce_safety_policy, plan
 
 # Import run artifact persistence (OPERATION lane requirement).
 #
@@ -75,6 +76,12 @@ def gcode(request: Request, body: GcodeIn) -> StreamingResponse:
         if body.post_id not in valid_post_ids:
             raise HTTPException(400, f"Invalid post_id '{body.post_id}'. Available: {', '.join(valid_post_ids)}")
 
+    # POCKET-R9a (D25, open items 58, 116): no G/M text from the request; no mode the controller rejects
+    refuse_feed_override_text(body.adaptive_feed_override)
+    refusal = mcode_refusal(body.post_id or "GRBL", body.adaptive_feed_override.dict() if body.adaptive_feed_override else None)
+    if refusal:
+        raise HTTPException(422, {"error": "INVALID_MODE", "message": refusal, "actual": "mcode"})
+
     # --- Server-side feasibility enforcement (RMOS-CONVERGE-001B-B2) ---
     #
     # This route used to inherit authority implicitly: it called plan(), which
@@ -98,11 +105,14 @@ def gcode(request: Request, body: GcodeIn) -> StreamingResponse:
     # used to be wrapped again by export_gcode (second header and footer) after
     # the hash was taken.
     post_id = body.post_id or "GRBL"
-    program = build_program(
-        plan_out["moves"],
-        post_id,
-        feed_override=body.adaptive_feed_override.dict() if body.adaptive_feed_override else None,
-    ).encode("utf-8")
+    try:
+        program = build_program(
+            plan_out["moves"],
+            post_id,
+            feed_override=body.adaptive_feed_override.dict() if body.adaptive_feed_override else None,
+        ).encode("utf-8")
+    except PlannerInputError as e:  # POCKET-R9a: a builder input check (the mcode refusal is above)
+        raise HTTPException(422, {"reason": PLANNER_INPUT_OUT_OF_RANGE, "message": str(e)}) from e
 
     # Create artifact for OPERATION lane compliance.
     #

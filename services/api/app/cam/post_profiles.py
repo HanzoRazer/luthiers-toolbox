@@ -9,6 +9,8 @@ import json
 import os
 from typing import Any, Dict, List, Literal, Optional
 
+from .planner_input_error import PlannerInputError
+
 
 def _load_post_profiles() -> Dict[str, Dict[str, Any]]:
     """
@@ -96,8 +98,15 @@ def _apply_adaptive_feed(
     Transforms move dictionaries with slowdown metadata into G-code lines
     with post-processor-specific feed control. Supports three modes:
     - comment: Emit (FEED_HINT START/END) comments around slowed segments
-    - inline_f: Scale F values directly in slowed segments
+    - inline_f: the planner's slowed F values, with no annotation
     - mcode: Emit M-codes at zone boundaries (e.g., LinuxCNC M52 P...)
+
+    POCKET-R9a (D23, D24, D25): the planner's move feed is the one slowdown
+    authority. Every F is written as the move gives it: no post-side floor
+    (asked F100 used to come out F120, open item 31) and no second scaling of
+    an already-slowed feed in inline_f mode (F500 at 60% used to come out
+    F180, open item 52). mcode mode needs the post's own mcode_start and
+    mcode_end; there is no M200/M201 fallback (open items 32, 58).
 
     Args:
         moves: List of move dictionaries with meta.slowdown from L.2/L.3
@@ -111,8 +120,9 @@ def _apply_adaptive_feed(
 
     Notes:
         - slowdown_threshold (default 0.95): values below trigger slowdown zone
-        - inline_min_f (default 100.0): minimum feed rate in mm/min
-        - M-codes configurable via mcode_start/mcode_end (e.g., LinuxCNC M52)
+        - inline_min_f is no longer applied here (D24: the planner floors slowed
+          feeds, never above the request)
+        - M-codes from mcode_start/mcode_end (e.g., LinuxCNC M52); required for mcode
         - Zone boundaries automatically closed if file ends inside zone
     """
     prof = (post or {}).get("adaptive_feed") or {
@@ -121,14 +131,15 @@ def _apply_adaptive_feed(
     }
     mode = prof.get("mode", "comment")
     thr = float(prof.get("slowdown_threshold", 0.95))
-    inline_min_f = float(prof.get("inline_min_f", 100.0))
-    m_start = prof.get("mcode_start", "M200")
-    m_end = prof.get("mcode_end", "M201")
+    m_start = prof.get("mcode_start")
+    m_end = prof.get("mcode_end")
+    if mode == "mcode" and not (m_start and m_end):
+        raise PlannerInputError("feed mode 'mcode' needs the post's mcode_start and mcode_end")
 
     out_lines = []
     in_zone = False
 
-    def line_from_move(m: Dict[str, Any], force_f: Optional[float] = None) -> str:
+    def line_from_move(m: Dict[str, Any]) -> str:
         """Convert move dictionary to G-code line."""
         code = m["code"]
         parts = [code]
@@ -143,9 +154,9 @@ def _apply_adaptive_feed(
         if "j" in m:
             parts.append(f"J{m['j']:.4f}")
 
-        fval = force_f if force_f is not None else m.get("f", None)
+        fval = m.get("f", None)
         if fval is not None:
-            parts.append(f"F{max(inline_min_f, fval):.1f}")
+            parts.append(f"F{fval:.1f}")
 
         return " ".join(parts)
 
@@ -169,14 +180,8 @@ def _apply_adaptive_feed(
                 out_lines.append(m_end)
             in_zone = False
 
-        # Generate move line
-        if mode == "inline_f" and is_slow:
-            # Scale current move feed
-            base_f = m.get("f", 1200.0)
-            force_f = base_f * slow
-            out_lines.append(line_from_move(m, force_f=force_f))
-        else:
-            out_lines.append(line_from_move(m))
+        # Generate move line: the planner's feed, never rescaled here (D23)
+        out_lines.append(line_from_move(m))
 
     # If file ends while inside a slow zone, close it
     if in_zone:
