@@ -77,11 +77,11 @@ def test_plan_refuses_a_feed_z_that_cannot_move(bad):
 
 
 def test_session_override_leaves_plunges_alone():
-    moves = _plan(feed_z=FEED_Z, session_override_factor=1.5)["moves"]
+    moves = _plan(feed_z=FEED_Z, session_override_factor=1.25)["moves"]  # 1.5 is outside the Live Learn clamp since POCKET-R9a
     assert {m["f"] for m in _plunges(moves)} == {FEED_Z}
     base = [m["f"] for m in _cuts(_plan(feed_z=FEED_Z)["moves"])]
     scaled = [m["f"] for m in _cuts(moves)]
-    assert scaled == [pytest.approx(f * 1.5) for f in base], "the override still scales the cuts"
+    assert scaled == [pytest.approx(f * 1.25) for f in base], "the override still scales the cuts"
 
 
 def test_plan_time_estimate_uses_feed_z():

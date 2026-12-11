@@ -27,15 +27,23 @@ from app.schemas.adaptive_schemas import (
 )
 
 from app.cam.planner_input_error import PlannerInputError
-from app.cam.pocket_program import build_program
+from app.cam.pocket_program import build_program, mcode_refusal
 
 from .helpers import (
     _safe_stem,
     ALLOWED_MODES,
+    refuse_feed_override_text,
 )
 from .plan_router import PLANNER_INPUT_OUT_OF_RANGE, plan
 
 router = APIRouter(tags=["cam-adaptive"])
+
+
+def _split_modes(post_id: str, modes):
+    """POCKET-R9a (D25): (modes to write, {mode: why not}) - no file the controller rejects."""
+    skipped = {m: mcode_refusal(post_id, {"mode": m}) for m in modes}
+    skipped = {m: why for m, why in skipped.items() if why}
+    return [m for m in modes if m not in skipped], skipped
 
 
 def _mode_plan(body: BatchExportIn, mode: str):
@@ -117,6 +125,8 @@ def batch_export(body: BatchExportIn) -> StreamingResponse:
             }
         )
 
+    refuse_feed_override_text(body.adaptive_feed_override)  # POCKET-R9a (open item 116)
+
     # Normalize modes - filter to allowed values
     modes = [m for m in (body.modes or []) if m in ALLOWED_MODES]
     if not modes:
@@ -133,7 +143,8 @@ def batch_export(body: BatchExportIn) -> StreamingResponse:
         # Build ZIP with requested modes only
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-            for m in modes:
+            written, skipped = _split_modes(post_id, modes)
+            for m in written:
                 # POCKET-R8a: the one program builder, with this mode's feed
                 # override. Called here, not in a nested helper, so the
                 # manufacturing-output inventory sees this route emit (R8a2).
@@ -142,7 +153,8 @@ def batch_export(body: BatchExportIn) -> StreamingResponse:
 
             # Add manifest with modes list and run metadata
             manifest = {
-                "modes": modes,
+                "modes": written,
+                "skipped": skipped,  # mode -> why no file was written (open item 32)
                 "post": post_id,
                 "units": body.units,
                 "tool_d": body.tool_d,

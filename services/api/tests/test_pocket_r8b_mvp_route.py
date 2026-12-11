@@ -103,9 +103,8 @@ def test_plunge_feed_is_exact_on_mach4(post):
     assert plunges == {100.0}
 
 
-@pytest.mark.xfail(strict=True, reason="step 9a (needs GO): _apply_adaptive_feed floors every F at the post's "
-                   "inline_min_f (GRBL 120), so a plunge asked at F100 is emitted at F120. Open item 31.")
 def test_plunge_feed_is_exact_on_grbl(post):
+    """Open item 31, closed by POCKET-R9a (was a strict xfail: GRBL floored F100 to F120)."""
     t = _text(post(**ASK))
     plunges = {float(f) for l in t.splitlines() if l.startswith("G1 Z") for f in re.findall(r"F(\d+\.?\d*)", l)}
     assert plunges == {100.0}

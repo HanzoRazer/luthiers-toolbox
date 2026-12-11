@@ -1,8 +1,6 @@
 {
   "_doc": "POCKET-R8a2 output sweep ledger. Each entry is one known issue on one route, citing its open-items row (tests/pocket_open_items.json). The cases (routes x posts x modes) come from the code, not from here. An issue no entry covers is red; an entry whose open row no longer matches anything is red until the row is closed. match is a regex searched in the issue text (line numbers stripped); post, mode and file are globs.",
   "entries": [
-    {"route": "/api/cam/pocket/adaptive/batch_export", "kind": "FAULT", "match": "^M20[01] not supported by GRBL$", "post": "GRBL", "row": 32, "note": "mcode-mode file written for GRBL"},
-    {"route": "/api/cam/pocket/adaptive/gcode", "kind": "FAULT", "match": "^M20[01] not supported by GRBL$", "post": "GRBL", "mode": "mcode", "row": 58, "note": "mode mcode accepted for GRBL"},
 
     {"route": "/api/cam/pocket/adaptive/batch_export", "kind": "INCONCLUSIVE", "match": "^no code list modelled for controller (Mach4|LinuxCNC|MASSO|PathPilot)$", "row": 54},
     {"route": "/api/cam/pocket/adaptive/gcode", "kind": "INCONCLUSIVE", "match": "^no code list modelled for controller (Mach4|LinuxCNC|MASSO|PathPilot)$", "row": 54},

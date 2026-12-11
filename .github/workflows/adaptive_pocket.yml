@@ -554,21 +554,20 @@ jobs:
           for name in names:
             print(f"    - {name}")
           
-          # Verify all three NC files present
+          # GRBL's profile names no adaptive M-codes, so the mcode file is not
+          # written and the manifest names the skip (POCKET-R9a, D25; open items 32/58)
           assert any(n.endswith("_comment.nc") for n in names), "Missing comment.nc"
           assert any(n.endswith("_inline_f.nc") for n in names), "Missing inline_f.nc"
-          assert any(n.endswith("_mcode.nc") for n in names), "Missing mcode.nc"
+          assert not any(n.endswith("_mcode.nc") for n in names), "GRBL must not get an mcode file"
           assert any(n.endswith("_manifest.json") for n in names), "Missing manifest.json"
           
           # Extract and validate each mode
           comment_file = [n for n in names if n.endswith("_comment.nc")][0]
           inline_file = [n for n in names if n.endswith("_inline_f.nc")][0]
-          mcode_file = [n for n in names if n.endswith("_mcode.nc")][0]
           manifest_file = [n for n in names if n.endswith("_manifest.json")][0]
           
           c = z.read(comment_file).decode()
           i = z.read(inline_file).decode()
-          m = z.read(mcode_file).decode()
           manifest = json.loads(z.read(manifest_file).decode())
           
           print("\n  Validating comment mode NC...")
@@ -585,10 +584,10 @@ jobs:
           assert "MODE=inline_f" in i, "Inline_f mode: missing MODE metadata"
           print(f"    ✓ Inline_f mode validated (min F: {min(f_values):.1f}, slowed: {len(slowed)})")
           
-          print("\n  Validating mcode mode NC...")
-          assert "M" in m and "P" in m, "Mcode mode: no M-code wrapper detected"
-          assert "MODE=mcode" in m, "Mcode mode: missing MODE metadata"
-          print("    ✓ Mcode mode validated")
+          print("\n  Validating mcode skip...")
+          assert "mcode" in manifest.get("skipped", {}), f"Manifest must name the mcode skip: {manifest}"
+          assert "mcode" not in manifest["modes"], f"mcode listed as written: {manifest['modes']}"
+          print(f"    ✓ mcode skipped: {manifest['skipped']['mcode']}")
           
           print("\n  Validating manifest...")
           assert manifest["post"] == "GRBL", f"Manifest: wrong post ({manifest['post']})"
@@ -622,7 +621,7 @@ jobs:
             "feed_z": 300,
             "safe_z": 5,
             "z_rough": -1.5,
-            "post_id": "GRBL",
+            "post_id": "LinuxCNC",  # names M52 codes; GRBL has none (POCKET-R9a, D25)
             "use_trochoids": True,
             "trochoid_radius": 1.5,
             "trochoid_pitch": 3.0,
@@ -686,7 +685,7 @@ jobs:
             "feed_z": 300,
             "safe_z": 5,
             "z_rough": -1.5,
-            "post_id": "GRBL",
+            "post_id": "LinuxCNC",  # names M52 codes; GRBL has none (POCKET-R9a, D25)
             "use_trochoids": True,
             "trochoid_radius": 1.5,
             "trochoid_pitch": 3.0,

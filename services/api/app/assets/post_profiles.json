@@ -18,9 +18,7 @@
     "adaptive_feed": {
       "mode": "comment",
       "slowdown_threshold": 0.95,
-      "inline_min_f": 120,
-      "mcode_start": "M200",
-      "mcode_end": "M201"
+      "inline_min_f": 120
     }
   },
   {

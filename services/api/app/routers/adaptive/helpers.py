@@ -62,3 +62,20 @@ def _safe_stem(s: Optional[str]) -> str:
 
 # Allowed adaptive feed modes (validated in batch export)
 ALLOWED_MODES = ("comment", "inline_f", "mcode")
+
+# POCKET-R9a (D25, open item 116): a request may choose a feed mode, but it may
+# not write G/M text into the program. M-codes come from the post profile only.
+OVERRIDE_TEXT_FIELDS = ("mcode_start", "mcode_end")
+
+
+def refuse_feed_override_text(override) -> None:
+    """422 INVALID_MODE when adaptive_feed_override carries M-code text."""
+    from fastapi import HTTPException
+
+    given = [k for k in OVERRIDE_TEXT_FIELDS if override is not None and getattr(override, k, None) is not None]
+    if given:
+        raise HTTPException(422, {
+            "error": "INVALID_MODE",
+            "message": f"adaptive_feed_override may not supply {', '.join(given)}: M-codes come from the post profile only",
+            "actual": given,
+        })

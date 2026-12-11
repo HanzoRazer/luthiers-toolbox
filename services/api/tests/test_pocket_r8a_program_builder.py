@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import re
 import zipfile
 
@@ -73,7 +74,10 @@ def test_every_batch_mode_is_one_well_formed_program(client, open_gate, post):
     assert r.status_code == 200, r.text
     z = zipfile.ZipFile(io.BytesIO(r.content))
     programs = [n for n in z.namelist() if n.endswith(".nc")]
-    assert len(programs) == 3, programs
+    # POCKET-R9a (D25): GRBL names no M-codes it accepts, so no mcode file; the manifest says why
+    assert len(programs) == (2 if post == "GRBL" else 3), programs
+    manifest = json.loads(z.read(next(n for n in z.namelist() if n.endswith("_manifest.json"))))
+    assert ("mcode" in manifest["skipped"]) == (post == "GRBL"), manifest
     for n in programs:
         _well_formed(z.read(n).decode(), f"{post}:{n}")
 
