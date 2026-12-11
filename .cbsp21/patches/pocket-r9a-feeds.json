@@ -1,0 +1,184 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "pocket-r9a-feeds",
+  "title": "POCKET-R9a: feeds as asked on every post (D23-D25)",
+  "intent": "Handoff step 9a: one slowdown authority (planner move feed), D24 capped_feed, mcode mode only when the post's own profile names codes, no request-supplied M-code text, session factor held to the Live Learn clamp.",
+  "change_type": "bugfix",
+  "behavior_change": "Post no longer rescales or raises F words (inline_min_f unused). /gcode mode=mcode on a post without codes -> 422 INVALID_MODE; batch_export skips that file and names the reason in manifest.skipped. adaptive_feed_override.mcode_start/mcode_end -> 422 INVALID_MODE on every post. session_override_factor outside 0.8-1.25 -> 422 (was: 0.5-1.5 applied, else silently ignored). GRBL profile loses M200/M201. Adaptive Pocket Lab M-code mode now 422 (unshipped; Ross's ruling, row 14).",
+  "risk_level": "medium",
+  "risk_notes": "Judge (tests/_gcode_judge.py judge_pocket, 8b settings, min_feed_ratio 0.6) on every finished program of the 8b, 8c, 8d and row-101 suites: 60/60 pass, 0 feed faults, 0 other faults (before: 12/60 pass, 48 feed faults). Identical output after the session/override additions. Routes stay behind the pocket readiness gate (409).",
+  "base_sha": "a4296b01e22a6b2603165c66e66883ef5ee4e5bd",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r9a-feeds.json",
+      ".github/workflows/adaptive_pocket.yml",
+      "services/api/app/assets/post_profiles.json",
+      "services/api/app/cam/feed_caps.py",
+      "services/api/app/cam/pocket_program.py",
+      "services/api/app/cam/post_profiles.py",
+      "services/api/app/routers/adaptive/batch_router.py",
+      "services/api/app/routers/adaptive/gcode_router.py",
+      "services/api/app/routers/adaptive/helpers.py",
+      "services/api/app/routers/adaptive/plan_router.py",
+      "services/api/tests/output_sweep_ledger.json",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_output_sweep.py",
+      "services/api/tests/test_pocket_r6b_plunge_feed.py",
+      "services/api/tests/test_pocket_r8a_program_builder.py",
+      "services/api/tests/test_pocket_r8b_mvp_route.py",
+      "services/api/tests/test_pocket_r9a_feeds.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r9a-feeds.json",
+      ".github/workflows/adaptive_pocket.yml",
+      "services/api/app/assets/post_profiles.json",
+      "services/api/app/cam/feed_caps.py",
+      "services/api/app/cam/pocket_program.py",
+      "services/api/app/cam/post_profiles.py",
+      "services/api/app/routers/adaptive/batch_router.py",
+      "services/api/app/routers/adaptive/gcode_router.py",
+      "services/api/app/routers/adaptive/helpers.py",
+      "services/api/app/routers/adaptive/plan_router.py",
+      "services/api/tests/output_sweep_ledger.json",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_output_sweep.py",
+      "services/api/tests/test_pocket_r6b_plunge_feed.py",
+      "services/api/tests/test_pocket_r8a_program_builder.py",
+      "services/api/tests/test_pocket_r8b_mvp_route.py",
+      "services/api/tests/test_pocket_r9a_feeds.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "app/cam/feed_caps.py (new: capped_feed, session_factor); post_profiles._apply_adaptive_feed (no rescale, no M200/M201 fallback, refuses mcode without codes); post_profiles.json (GRBL mcode codes removed); pocket_program (mcode_refusal, override text refused); gcode_router/batch_router/helpers (422 INVALID_MODE, batch skip); plan_router (D24 cap, session clamp); tests; open items 31/32/52/58 closed, 116-118 added, row 14 noted; nightly adaptive_pocket.yml steps follow D25.",
+    "why_not_redundant": "Open items 31, 32, 52, 58 were CONFIRMED on main and no branch, worktree, Lab item or SPRINTS row fixes them; handoff step 9a assigns them here."
+  },
+  "verification": {
+    "commands_run": [
+      "pytest tests/test_pocket_r9a_feeds.py (19 pass; 15 fail without the app change, 4 labelled guards pass)",
+      "pytest affected pocket/output-sweep/golden/readiness/inventory/adaptive tests (pre-push: 914 passed; only main's known route_registered fixture error)",
+      "judge runs 8b/8c/8d/row101 before and after",
+      "python -m app.ci.check_complexity / check_file_sizes / manufacturing_output_inventory --check / check_bare_except / fence_checker_v2 / check_duplication (all rc=0)",
+      "in-process replay of adaptive_pocket.yml batch/FEED_HINT/session steps both ways (use_trochoids stripped by the harness)",
+      "scripts/check_protected_paths.py (rc=0)"
+    ]
+  },
+  "limitations": "Mach4, LinuxCNC, MASSO and PathPilot code lists are INCONCLUSIVE (row 54); LinuxCNC M52 semantics unverified. Learned factor above 1.0 still raises feeds up to +25% (row 118, needs Ross). inline_min_f is accepted but ignored (row 117). Nightly adaptive_pocket.yml cannot pass on main: its steps send use_trochoids (422 TROCHOIDS_NOT_SUPPORTED) and /gcode is gated.",
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r9a-feeds.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": ".github/workflows/adaptive_pocket.yml",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Post no longer rescales or raises F words (inline_min_f unused). /gcode mode=mcode on a post without codes -> 422 INVALID_MODE; batch_export skips that file and names the reason in manifest.skipped. a"
+    },
+    {
+      "path": "services/api/app/assets/post_profiles.json",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Post no longer rescales or raises F words (inline_min_f unused). /gcode mode=mcode on a post without codes -> 422 INVALID_MODE; batch_export skips that file and names the reason in manifest.skipped. a"
+    },
+    {
+      "path": "services/api/app/cam/feed_caps.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Post no longer rescales or raises F words (inline_min_f unused). /gcode mode=mcode on a post without codes -> 422 INVALID_MODE; batch_export skips that file and names the reason in manifest.skipped. a"
+    },
+    {
+      "path": "services/api/app/cam/pocket_program.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Post no longer rescales or raises F words (inline_min_f unused). /gcode mode=mcode on a post without codes -> 422 INVALID_MODE; batch_export skips that file and names the reason in manifest.skipped. a"
+    },
+    {
+      "path": "services/api/app/cam/post_profiles.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Post no longer rescales or raises F words (inline_min_f unused). /gcode mode=mcode on a post without codes -> 422 INVALID_MODE; batch_export skips that file and names the reason in manifest.skipped. a"
+    },
+    {
+      "path": "services/api/app/routers/adaptive/batch_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Post no longer rescales or raises F words (inline_min_f unused). /gcode mode=mcode on a post without codes -> 422 INVALID_MODE; batch_export skips that file and names the reason in manifest.skipped. a"
+    },
+    {
+      "path": "services/api/app/routers/adaptive/gcode_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Post no longer rescales or raises F words (inline_min_f unused). /gcode mode=mcode on a post without codes -> 422 INVALID_MODE; batch_export skips that file and names the reason in manifest.skipped. a"
+    },
+    {
+      "path": "services/api/app/routers/adaptive/helpers.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Post no longer rescales or raises F words (inline_min_f unused). /gcode mode=mcode on a post without codes -> 422 INVALID_MODE; batch_export skips that file and names the reason in manifest.skipped. a"
+    },
+    {
+      "path": "services/api/app/routers/adaptive/plan_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Post no longer rescales or raises F words (inline_min_f unused). /gcode mode=mcode on a post without codes -> 422 INVALID_MODE; batch_export skips that file and names the reason in manifest.skipped. a"
+    },
+    {
+      "path": "services/api/tests/output_sweep_ledger.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_output_sweep.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r6b_plunge_feed.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r8a_program_builder.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r8b_mvp_route.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r9a_feeds.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-pocket-r9a-feeds",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 9,
+      "low": 8
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Planner-internal change; no route, authority or schema change."
+  }
+}
