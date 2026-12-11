@@ -1,8 +1,9 @@
 """Scoped J-45 perimeter and soundhole.
 
 The stored outline is a source candidate. Scoped output needs a finished role,
-a calibration, and a chain that ends on the neck-end centerline. It is not
-manufacturing output and does not reconcile the 101.6 mm and 98 mm records.
+a calibration, and a chain that ends on the neck-end centerline. A drawing
+record is accepted when it carries that authority; it is still not
+manufacturing output. Coupon acceptance stays closed.
 Preview payload, offsets, and the G-code evidence gate live in ``j45_output``.
 """
 
@@ -31,7 +32,9 @@ from .outlines import get_j45_arc_source
 
 NECK_END_ORIGIN = "neck_end_centerline"
 J45_VARIANT = "j45"
-_ALLOWED_EVIDENCE = frozenset({EvidenceClass.SYNTHETIC})
+# Synthetic fixtures and a calibrated drawing. Provisional, source-candidate,
+# and coupon records stay out. Drawing evidence still cannot emit G-code.
+_ALLOWED_EVIDENCE = frozenset({EvidenceClass.SYNTHETIC, EvidenceClass.DRAWING})
 _ANGLE_MARKS = (0.0, math.pi / 2.0, math.pi, -math.pi / 2.0)
 
 

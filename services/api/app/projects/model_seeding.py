@@ -40,7 +40,12 @@ def create_design_state_from_model_id(model_id: str) -> "Optional[InstrumentProj
         >>> state.spec.fret_count
         22
     """
-    from ..schemas.instrument_project import BodyConfig, InstrumentCategory, InstrumentSpec
+    from ..schemas.instrument_project import (
+        BodyConfig,
+        InstrumentCategory,
+        InstrumentProjectData,
+        InstrumentSpec,
+    )
 
     # Direct mapping of model_id to (get_spec_fn, MODEL_INFO dict)
     # This avoids the circular import issues with InstrumentModelId enum
@@ -215,7 +220,7 @@ def _build_body_config_from_model(
             "acoustic_body_style_id": "om",
         },
         "j_45": {
-            "acoustic_body_style_id": "round_shoulder",
+            "acoustic_body_style_id": "j45",
         },
         "jumbo_j200": {
             "acoustic_body_style_id": "jumbo",
@@ -235,6 +240,10 @@ def _build_body_config_from_model(
     }
 
     defaults = BODY_CONFIG_DEFAULTS.get(model_id, {})
+    if model_id == "j_45":
+        from ..instrument_geometry.body.j45_v5 import j45_v5_project_seed
+
+        defaults = {**defaults, **j45_v5_project_seed()}
 
     # Set category-appropriate defaults
     is_acoustic = "acoustic" in category_value or model_id in [
@@ -251,4 +260,11 @@ def _build_body_config_from_model(
         stock_thickness_mm=model_info.get("body_thickness_mm"),
         body_style_id=defaults.get("body_style_id"),
         acoustic_body_style_id=defaults.get("acoustic_body_style_id"),
+        geometry_revision=defaults.get("geometry_revision"),
+        finished_perimeter_mm=defaults.get("finished_perimeter_mm"),
+        soundhole_center_x_mm=defaults.get("soundhole_center_x_mm"),
+        soundhole_center_y_mm=defaults.get("soundhole_center_y_mm"),
+        soundhole_diameter_mm=defaults.get("soundhole_diameter_mm"),
+        depth_neck_mm=defaults.get("depth_neck_mm"),
+        depth_tail_mm=defaults.get("depth_tail_mm"),
     )

@@ -5,6 +5,7 @@ Kept out of ``acoustic_body_generator`` so that file stays under its size ceilin
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ..instrument_geometry.body.j45_output import (
@@ -47,3 +48,68 @@ def emission_outline(generator: "AcousticBodyGenerator") -> "AcousticBodyResult"
     outline = generator.generate_outline()
     require_emittable_outline(outline.style, outline.provisional, outline.evidence_class)
     return outline
+
+
+@dataclass(frozen=True)
+class J45StartingGeometry:
+    """Read-back of a new J-45 project. The mold field is a reference only."""
+
+    outline: "AcousticBodyResult"
+    vertex_count: int
+    arc_count: int
+    mold_cavity: dict
+
+    def to_dict(self) -> dict:
+        payload = self.outline.to_dict()
+        payload["vertex_count"] = self.vertex_count
+        payload["arc_count"] = self.arc_count
+        payload["mold_cavity"] = self.mold_cavity
+        return payload
+
+
+def starting_geometry_for_body(body: object | None) -> J45StartingGeometry | None:
+    """Resolve a new J-45 from the perimeter stored on the project.
+
+    A body config with no geometry revision is left alone, including saved
+    projects and every other body style. The public unscoped preview still
+    uses the legacy chord outline.
+    """
+    from ..instrument_geometry.body.j45_datum import ArcVertex
+    from ..instrument_geometry.body.j45_v5 import (
+        BRUNEL_V5_REVISION,
+        arc_count,
+        mold_cavity_reference,
+        resolve_stored_perimeter,
+    )
+    from ..instrument_geometry.datum import DatumContractError
+
+    if body is None or getattr(body, "geometry_revision", None) is None:
+        return None
+    revision = body.geometry_revision
+    style = getattr(body, "acoustic_body_style_id", None)
+    if revision != BRUNEL_V5_REVISION or style != "j45":
+        raise DatumContractError("bad_variant", str(revision))
+    perimeter = body.finished_perimeter_mm or []
+    if body.depth_neck_mm is None or body.depth_tail_mm is None:
+        raise DatumContractError("missing_calibration", "body depth")
+    if body.soundhole_center_x_mm is None or body.soundhole_center_y_mm is None:
+        raise DatumContractError("missing_center", revision)
+    if body.soundhole_diameter_mm is None:
+        raise DatumContractError("bad_diameter", revision)
+    vertices = tuple(ArcVertex(vertex.x_mm, vertex.y_mm, vertex.bulge) for vertex in perimeter)
+    resolved = resolve_stored_perimeter(
+        vertices,
+        (body.soundhole_center_x_mm, body.soundhole_center_y_mm),
+        body.soundhole_diameter_mm,
+    )
+    from .acoustic_body_generator import AcousticBodyGenerator
+
+    outline = AcousticBodyGenerator.from_style("j45", resolved_j45=resolved).generate_outline()
+    outline.depth_neck_mm = body.depth_neck_mm
+    outline.depth_endblock_mm = body.depth_tail_mm
+    return J45StartingGeometry(
+        outline=outline,
+        vertex_count=len(resolved.perimeter.segments),
+        arc_count=arc_count(resolved),
+        mold_cavity=mold_cavity_reference(resolved),
+    )
