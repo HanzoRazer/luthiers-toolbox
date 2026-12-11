@@ -7,7 +7,8 @@ Endpoints:
     POST /{style}/body/gcode  - Generate body perimeter G-code
     POST /{style}/soundhole/gcode - Generate soundhole routing G-code
     POST /{style}/binding/gcode   - Generate binding channel G-code
-    POST /preview             - Preview outline without G-code
+    POST /preview             - Preview outline without G-code (project_id: the
+                                project's stored J-45 starting geometry)
 
 LANE: CAM (G-code generation operations)
 """
@@ -17,19 +18,25 @@ import io
 from contextlib import contextmanager
 from typing import Any, Dict, Iterator, List, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
 from ....generators.acoustic_body_generator import (
     AcousticBodyGenerator,
     AcousticBodyStyle,
     list_acoustic_styles,
 )
+from ....generators.acoustic_j45_adapter import starting_geometry_for_project
 
 from ....instrument_geometry.datum import DatumContractError
+from ....auth.deps import get_optional_principal
+from ....auth.principal import Principal
+from ....db.session import get_db
+from ....projects.service import parse_design_state
 from app.core.safety import safety_critical
-from ..._project_gcode_common import _readiness_gate
+from ..._project_gcode_common import _get_project_or_404, _readiness_gate
 
 router = APIRouter(tags=["Acoustic", "CAM", "GEN-6"])
 
@@ -85,6 +92,10 @@ class OutlinePreviewRequest(BaseModel):
     style: str = Field("dreadnought", description="Acoustic body style")
     scale: float = Field(1.0, description="Scale factor")
     include_svg: bool = Field(True, description="Include SVG representation")
+    project_id: Optional[str] = Field(
+        None,
+        description="Preview this project's stored starting geometry instead of the style's legacy outline.",
+    )
 
 
 class GCodeResponse(BaseModel):
@@ -186,14 +197,56 @@ def list_styles() -> Dict[str, Any]:
     }
 
 
+def _project_preview(
+    request: OutlinePreviewRequest, style: AcousticBodyStyle, principal: Optional[Principal], db: Session,
+) -> Dict[str, Any]:
+    """The project's stored starting geometry. No fallback to the legacy outline."""
+    if principal is None:
+        raise HTTPException(status_code=401, detail="Sign in to preview a project's body outline.")
+    project = _get_project_or_404(str(request.project_id), principal, db)
+    if request.scale != 1.0:
+        raise HTTPException(status_code=422, detail={
+            "code": "PROJECT_GEOMETRY_NOT_SCALED", "reason": "A project's stored geometry is previewed at scale 1.0.",
+        })
+    with _datum_refusal():
+        try:
+            state = parse_design_state(project.data)
+        except ValueError as exc:
+            raise DatumContractError("bad_stored_geometry", str(exc)) from exc
+        geometry = starting_geometry_for_project(state)
+    if geometry is None:
+        raise HTTPException(status_code=422, detail={
+            "code": "NO_PROJECT_STARTING_GEOMETRY",
+            "reason": "This project stores no starting geometry; only new J-45 projects carry one.",
+        })
+    if geometry.outline.style != style.value:
+        raise HTTPException(status_code=422, detail={
+            "code": "STYLE_MISMATCH",
+            "reason": f"The project's body is '{geometry.outline.style}', not '{style.value}'.",
+        })
+    result = geometry.to_dict()
+    result["ok"] = True
+    result["project_id"] = str(project.id)
+    if request.include_svg:
+        result["svg"] = geometry.outline.to_svg(include_soundhole=True, include_centerline=True)
+    return result
+
+
 @router.post("/preview")
-def preview_outline(request: OutlinePreviewRequest) -> Dict[str, Any]:
+def preview_outline(
+    request: OutlinePreviewRequest,
+    principal: Optional[Principal] = Depends(get_optional_principal),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
     """
     Preview acoustic body outline without G-code generation.
 
-    Returns outline geometry, SVG, and acoustic properties.
+    Returns outline geometry, SVG, and acoustic properties. With project_id,
+    returns that project's stored starting geometry (owner only).
     """
     style_enum = _validate_style(request.style)
+    if request.project_id is not None:
+        return _project_preview(request, style_enum, principal, db)
     generator = AcousticBodyGenerator(style=style_enum, scale=request.scale)
     outline = generator.generate_outline()
 

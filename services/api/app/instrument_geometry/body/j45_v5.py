@@ -35,6 +35,16 @@ from .j45_datum import (
 
 BRUNEL_V5_REVISION = "brunel-2009-v5"
 J45_STARTING_GEOMETRY_KEY = "j45_starting_geometry"
+# The geometry fields of the project record. A project whose values differ
+# from what the drawing seeds is an edit, not drawing evidence.
+STARTING_GEOMETRY_FIELDS = (
+    "finished_perimeter_mm",
+    "soundhole_center_x_mm",
+    "soundhole_center_y_mm",
+    "soundhole_diameter_mm",
+    "depth_neck_mm",
+    "depth_tail_mm",
+)
 _AUTHORITY_ID = "brunel-2009-j45-dims"
 _CALIBRATION_ID = "inch-primary-drawing"
 _SPEC_NAME = "gibson_j45_brunel_v5.json"

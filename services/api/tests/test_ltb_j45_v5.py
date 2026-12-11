@@ -78,6 +78,7 @@ def test_readback_is_thirty_vertices_and_the_arc_bounds() -> None:
     assert payload["vertex_count"] == 30
     assert payload["arc_count"] == 28
     assert payload["evidence_class"] == EvidenceClass.DRAWING.value
+    assert payload["geometry_source"]["status"] == "drawing"
     assert payload["provisional"] is True
     assert round(inches_from_mm(geometry.outline.width_mm), 4) == 15.9573
     assert round(inches_from_mm(geometry.outline.length_mm), 4) == 20.125
@@ -136,6 +137,8 @@ def test_a_project_edit_stays_on_the_project() -> None:
     assert geometry is not None
     assert geometry.outline.soundhole_center is not None
     assert geometry.outline.soundhole_center[1] == pytest.approx(150.0)
+    assert geometry.source["status"] == "edited_from_drawing"
+    assert geometry.outline.evidence_class == EvidenceClass.PROVISIONAL.value
     assert resolve_brunel_v5().soundhole.center[1] == pytest.approx(6.0 * 25.4)
 
 
@@ -154,3 +157,170 @@ def test_legacy_unscoped_preview_is_still_the_chord_outline(client) -> None:
     assert body["provisional"] is True
     assert "vertex_count" not in body
     assert body["soundhole"]["diameter_mm"] == pytest.approx(101.6)
+
+
+# --- the project-aware preview reads the stored record back ---------------------
+
+import json
+import math
+import uuid
+from datetime import datetime, timezone
+from unittest.mock import MagicMock
+
+from fastapi.testclient import TestClient
+
+
+@pytest.fixture
+def projects():
+    """POST /api/projects and the project preview against one in-memory store.
+
+    Each save is a JSON round trip, as the database column is.
+    """
+    from app.auth.deps import get_current_principal, get_optional_principal
+    from app.auth.principal import Principal
+    from app.db.session import get_db
+    from app.main import app
+
+    principal = Principal(user_id=str(uuid.uuid4()), roles={"user"}, email="t@example.com")
+    store: dict = {}
+
+    def refresh(project):
+        if project.id is None:
+            project.id = uuid.uuid4()
+        project.data = json.loads(json.dumps(project.data))
+        project.created_at = project.updated_at = datetime(2026, 12, 11, tzinfo=timezone.utc)
+        project.archived_at = None
+        store[project.id] = project
+
+    db = MagicMock()
+    db.refresh.side_effect = refresh
+    db.get.side_effect = lambda _model, pid: store.get(pid)
+    who = {"principal": principal}
+    app.dependency_overrides[get_current_principal] = lambda: principal
+    app.dependency_overrides[get_optional_principal] = lambda: who["principal"]
+    app.dependency_overrides[get_db] = lambda: db
+    with TestClient(app) as client:
+        yield client, store, who
+    app.dependency_overrides.clear()
+
+
+def _create(client, model_id="j_45") -> str:
+    made = client.post("/api/projects", json={"name": "J-45", "model_id": model_id})
+    assert made.status_code == 201, made.text
+    return made.json()["project_id"]
+
+
+def _preview(client, project_id, **extra):
+    return client.post(
+        "/api/cam/guitar/acoustic/preview", json={"style": "j45", "project_id": project_id, **extra},
+    )
+
+
+def _record(store, project_id) -> dict:
+    return store[uuid.UUID(project_id)].data["custom_data"][J45_STARTING_GEOMETRY_KEY]
+
+
+def test_a_created_and_reloaded_j45_project_previews_the_v5_contour(projects) -> None:
+    client, store, _who = projects
+    project_id = _create(client)
+    response = _preview(client, project_id)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["project_id"] == project_id
+    assert body["vertex_count"] == 30 and body["arc_count"] == 28
+    assert body["evidence_class"] == EvidenceClass.DRAWING.value
+    assert body["geometry_source"] == {"revision": BRUNEL_V5_REVISION, "status": "drawing", "edited_fields": []}
+    assert body["mold_cavity"]["source_status"] == "drawing"
+    assert body["mold_cavity"]["vertices_mm"] == _record(store, project_id)["finished_perimeter_mm"]
+    assert round(inches_from_mm(body["width_mm"]), 2) == pytest.approx(15.96)
+    assert body["points"][0] == pytest.approx([0.0, 0.0])
+    assert body["soundhole"]["center"]["x"] == pytest.approx(0.0)
+    assert inches_from_mm(body["soundhole"]["center"]["y"]) == pytest.approx(6.0, abs=0.001)
+    assert inches_from_mm(body["soundhole"]["diameter_mm"]) == pytest.approx(4.0)
+    assert "<svg" in body["svg"]
+
+
+def test_the_project_preview_is_not_the_legacy_chord_outline(projects) -> None:
+    client, _store, _who = projects
+    body = _preview(client, _create(client)).json()
+    legacy = client.post("/api/cam/guitar/acoustic/preview", json={"style": "j45"}).json()
+    assert "vertex_count" not in legacy and legacy["points"] != body["points"]
+    assert legacy["soundhole"]["center"] != body["soundhole"]["center"]
+
+
+def test_an_edited_project_is_not_labelled_drawing_evidence(projects) -> None:
+    client, store, _who = projects
+    project_id = _create(client)
+    _record(store, project_id)["soundhole_center_y_mm"] = 150.0
+    body = _preview(client, project_id).json()
+    assert body["soundhole"]["center"]["y"] == pytest.approx(150.0)
+    assert body["geometry_source"]["status"] == "edited_from_drawing"
+    assert body["geometry_source"]["edited_fields"] == ["soundhole_center_y_mm"]
+    assert body["geometry_source"]["revision"] == BRUNEL_V5_REVISION
+    assert body["evidence_class"] == EvidenceClass.PROVISIONAL.value
+    assert body["mold_cavity"]["source_status"] == "edited_from_drawing"
+    assert any("not drawing evidence" in note for note in body["notes"])
+
+
+def test_an_edited_perimeter_is_named_as_the_edit(projects) -> None:
+    client, store, _who = projects
+    project_id = _create(client)
+    _record(store, project_id)["finished_perimeter_mm"][5]["bulge"] = 0.0
+    body = _preview(client, project_id).json()
+    assert body["geometry_source"]["edited_fields"] == ["finished_perimeter_mm"]
+    assert body["evidence_class"] == EvidenceClass.PROVISIONAL.value
+
+
+@pytest.mark.parametrize("break_record", [
+    lambda r: r["finished_perimeter_mm"][3].update(x_mm="abc"),
+    lambda r: r["finished_perimeter_mm"][3].update(y_mm=None),
+    lambda r: r["finished_perimeter_mm"].__setitem__(0, 7),
+    lambda r: r.update(finished_perimeter_mm={}),
+    lambda r: r.update(finished_perimeter_mm=[]),
+    lambda r: r.update(soundhole_diameter_mm="4in"),
+    lambda r: r.update(depth_tail_mm=True),
+], ids=["text-x", "missing-y", "vertex-not-object", "perimeter-not-list", "no-vertices", "text-diameter", "bool-depth"])
+def test_malformed_stored_geometry_is_a_422_naming_the_contract(projects, break_record) -> None:
+    client, store, _who = projects
+    project_id = _create(client)
+    break_record(_record(store, project_id))
+    response = _preview(client, project_id)
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"]["code"] == "DATUM_CONTRACT_REFUSED"
+    assert response.json()["detail"]["datum_code"] == "bad_stored_geometry"
+
+
+def test_a_non_finite_stored_number_is_a_contract_error() -> None:
+    state = _seeded_j45()
+    state.custom_data[J45_STARTING_GEOMETRY_KEY]["finished_perimeter_mm"][2]["x_mm"] = math.nan
+    with pytest.raises(DatumContractError) as caught:
+        starting_geometry_for_project(state)
+    assert caught.value.code == "bad_stored_geometry"
+
+
+def test_a_record_that_is_not_an_object_is_a_contract_error() -> None:
+    state = _seeded_j45()
+    state.custom_data[J45_STARTING_GEOMETRY_KEY] = "brunel-2009-v5"
+    with pytest.raises(DatumContractError) as caught:
+        starting_geometry_for_project(state)
+    assert caught.value.code == "bad_stored_geometry"
+
+
+def test_project_preview_refuses_without_the_record_owner_scale_or_style(projects) -> None:
+    client, _store, who = projects
+    dreadnought = _create(client, "dreadnought")
+    response = client.post(
+        "/api/cam/guitar/acoustic/preview", json={"style": "dreadnought", "project_id": dreadnought},
+    )
+    assert response.status_code == 422 and response.json()["detail"]["code"] == "NO_PROJECT_STARTING_GEOMETRY"
+    project_id = _create(client)
+    assert _preview(client, project_id, scale=0.5).json()["detail"]["code"] == "PROJECT_GEOMETRY_NOT_SCALED"
+    mismatch = client.post("/api/cam/guitar/acoustic/preview", json={"style": "om", "project_id": project_id})
+    assert mismatch.status_code == 422 and mismatch.json()["detail"]["code"] == "STYLE_MISMATCH"
+    assert _preview(client, str(uuid.uuid4())).status_code == 404
+    from app.auth.principal import Principal
+
+    who["principal"] = Principal(user_id=str(uuid.uuid4()), roles={"user"}, email="o@example.com")
+    assert _preview(client, project_id).status_code == 403
+    who["principal"] = None
+    assert _preview(client, project_id).status_code == 401

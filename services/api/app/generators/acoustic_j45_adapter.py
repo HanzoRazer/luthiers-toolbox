@@ -5,6 +5,7 @@ Kept out of ``acoustic_body_generator`` so that file stays under its size ceilin
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -52,18 +53,24 @@ def emission_outline(generator: "AcousticBodyGenerator") -> "AcousticBodyResult"
 
 @dataclass(frozen=True)
 class J45StartingGeometry:
-    """Read-back of a new J-45 project. The mold field is a reference only."""
+    """Read-back of a new J-45 project. The mold field is a reference only.
+
+    ``source`` says whether the stored geometry is still the drawing's or was
+    edited on the project; an edited record is not drawing evidence.
+    """
 
     outline: "AcousticBodyResult"
     vertex_count: int
     arc_count: int
     mold_cavity: dict
+    source: dict
 
     def to_dict(self) -> dict:
         payload = self.outline.to_dict()
         payload["vertex_count"] = self.vertex_count
         payload["arc_count"] = self.arc_count
         payload["mold_cavity"] = self.mold_cavity
+        payload["geometry_source"] = self.source
         return payload
 
 
@@ -74,9 +81,77 @@ def _starting_record(project: object | None) -> dict | None:
     if not isinstance(custom, dict):
         return None
     record = custom.get("j45_starting_geometry")
-    if not isinstance(record, dict):
+    if record is None:
         return None
+    if not isinstance(record, dict):
+        _bad_record("j45_starting_geometry is not an object")
     return record
+
+
+def _bad_record(detail: str) -> None:
+    from ..instrument_geometry.datum import DatumContractError
+
+    raise DatumContractError("bad_stored_geometry", detail)
+
+
+def _stored_number(record: dict, key: str, missing_code: str) -> float:
+    """A finite number from the stored record; anything else is a contract error."""
+    from ..instrument_geometry.datum import DatumContractError
+
+    value = record.get(key)
+    if value is None:
+        raise DatumContractError(missing_code, key)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        _bad_record(f"{key} is not a finite number")
+    return float(value)
+
+
+def _stored_vertices(record: dict) -> tuple:
+    from ..instrument_geometry.body.j45_datum import ArcVertex
+
+    items = record.get("finished_perimeter_mm")
+    if not isinstance(items, list) or not items:
+        _bad_record("finished_perimeter_mm is not a list of vertices")
+    vertices = []
+    for index, item in enumerate(items):
+        if not isinstance(item, dict):
+            _bad_record(f"finished_perimeter_mm[{index}] is not an object")
+        keys = ("x_mm", "y_mm", "bulge")
+        x, y, bulge = (_stored_number(item, k, "bad_stored_geometry") for k in keys)
+        vertices.append(ArcVertex(x, y, bulge))
+    return tuple(vertices)
+
+
+def _geometry_source(record: dict) -> dict:
+    """Compare the stored geometry with what the drawing seeds today."""
+    from ..instrument_geometry.body.j45_v5 import (
+        BRUNEL_V5_REVISION,
+        STARTING_GEOMETRY_FIELDS,
+        j45_v5_project_record,
+    )
+
+    seeded = j45_v5_project_record()
+    edited = [key for key in STARTING_GEOMETRY_FIELDS if record.get(key) != seeded[key]]
+    return {
+        "revision": BRUNEL_V5_REVISION,
+        "status": "edited_from_drawing" if edited else "drawing",
+        "edited_fields": edited,
+    }
+
+
+def _label_edit(outline: "AcousticBodyResult", source: dict, mold_cavity: dict) -> None:
+    """An edited record keeps the drawing as provenance but is not drawing evidence."""
+    from ..instrument_geometry.datum import EvidenceClass
+
+    mold_cavity["source_status"] = source["status"]
+    if not source["edited_fields"]:
+        return
+    outline.evidence_class = EvidenceClass.PROVISIONAL.value
+    outline.provisional = True
+    outline.notes.append(
+        f"Edited on the project from {source['revision']} ({', '.join(source['edited_fields'])}); "
+        "not drawing evidence."
+    )
 
 
 def starting_geometry_for_project(project: object | None) -> J45StartingGeometry | None:
@@ -84,9 +159,8 @@ def starting_geometry_for_project(project: object | None) -> J45StartingGeometry
 
     A project with no starting-geometry record is left alone, including saved
     projects and every other body style. The public unscoped preview still
-    uses the legacy chord outline.
+    uses the legacy chord outline. A malformed record raises DatumContractError.
     """
-    from ..instrument_geometry.body.j45_datum import ArcVertex
     from ..instrument_geometry.body.j45_v5 import (
         BRUNEL_V5_REVISION,
         arc_count,
@@ -103,30 +177,26 @@ def starting_geometry_for_project(project: object | None) -> J45StartingGeometry
     revision = record.get("revision")
     if revision != BRUNEL_V5_REVISION or style != "j45":
         raise DatumContractError("bad_variant", str(revision))
-    center_x = record.get("soundhole_center_x_mm")
-    center_y = record.get("soundhole_center_y_mm")
-    diameter = record.get("soundhole_diameter_mm")
-    neck = record.get("depth_neck_mm")
-    tail = record.get("depth_tail_mm")
-    if center_x is None or center_y is None:
-        raise DatumContractError("missing_center", str(revision))
-    if diameter is None:
-        raise DatumContractError("bad_diameter", str(revision))
-    if neck is None or tail is None:
-        raise DatumContractError("missing_calibration", "body depth")
-    vertices = tuple(
-        ArcVertex(float(item["x_mm"]), float(item["y_mm"]), float(item["bulge"]))
-        for item in record.get("finished_perimeter_mm") or []
+    center = (
+        _stored_number(record, "soundhole_center_x_mm", "missing_center"),
+        _stored_number(record, "soundhole_center_y_mm", "missing_center"),
     )
-    resolved = resolve_stored_perimeter(vertices, (float(center_x), float(center_y)), float(diameter))
+    diameter = _stored_number(record, "soundhole_diameter_mm", "bad_diameter")
+    neck = _stored_number(record, "depth_neck_mm", "missing_calibration")
+    tail = _stored_number(record, "depth_tail_mm", "missing_calibration")
+    resolved = resolve_stored_perimeter(_stored_vertices(record), center, diameter)
     from .acoustic_body_generator import AcousticBodyGenerator
 
     outline = AcousticBodyGenerator.from_style("j45", resolved_j45=resolved).generate_outline()
-    outline.depth_neck_mm = float(neck)
-    outline.depth_endblock_mm = float(tail)
+    outline.depth_neck_mm = neck
+    outline.depth_endblock_mm = tail
+    source = _geometry_source(record)
+    mold_cavity = mold_cavity_reference(resolved)
+    _label_edit(outline, source, mold_cavity)
     return J45StartingGeometry(
         outline=outline,
         vertex_count=len(resolved.perimeter.segments),
         arc_count=arc_count(resolved),
-        mold_cavity=mold_cavity_reference(resolved),
+        mold_cavity=mold_cavity,
+        source=source,
     )
