@@ -1,0 +1,95 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POCKET-R8d",
+  "title": "fix(pocket): photo-to-gcode builds its program with build_program; final depth and plunge feed required (POCKET-R8d)",
+  "intent": "Pocket plan step 8d (standing GO). POST /api/vision/photo-to-gcode hand-built its G-code: no spindle-on line, the planner given z_rough=-stepdown (one pass whatever depth was wanted) and its default plunge feed, and post_processor used only in the file name. Route it through the one program builder (app/cam/pocket_program.build_program, POCKET-R8a) and make final depth and plunge feed required inputs. Fix the 422 trap in callers: the containment test posted without the new fields and would have been answered 422 by FastAPI before the gate.",
+  "change_type": "bugfix",
+  "behavior_change": "POST /api/vision/photo-to-gcode (still contained behind readiness key vision_photo_to_gcode, 409 by default): new required form fields final_depth_mm (>0) and plunge_feed_mm_min (>0); missing -> 422. An unknown post_processor -> 422 UNKNOWN_POST before the image is read or sent to the vision service (was: G-code written under the unknown name). When the gate is opened, the program is the post's header (spindle on, dwell), one G21, the pass depths -stepdown ... -final_depth, the plunge feed asked for, and the post's footer with one program end.",
+  "risk_level": "medium",
+  "risk_notes": "Judge result on finished G-code (gate opened inside the run only; vision stubbed to a 100 x 60 mm rectangle; tool 6, stepdown 3, depth 9, feed 500, plunge 100, min_feed_ratio 0.6, GRBL dialect for GRBL): before, on main 2fc9b089, GRBL: 1,376 faults (1,372 cuts with the spindle off; depths [-3] wanted [-3,-6,-9]; Z-6 and Z-9 0% cleared; plunge feed 300 wanted 100). After: 5 programs, LinuxCNC PASS; GRBL and MASSO only 'plunge feeds [120.0], wanted 100', Mach4 and PathPilot only 'cutting feeds [180.0], wanted 300 to 500' (the known feed faults, rows 31 and 52); 0 other faults. The route stays contained (409) by default; no client calls it. Risk of the change: any caller that omits the two new fields now gets 422 (none found in client, workflows or scripts). Found and left alone: an oversized tool yields an ok plan that cuts nothing (row 113).",
+  "base_sha": "2fc9b0892696076c750d4870839c8c1952a0f55a",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r8d-segmentation.json",
+      "services/api/app/vision/segmentation_router.py",
+      "services/api/governance/manufacturing_output_inventory.json",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_pocket_gcode_containment.py",
+      "services/api/tests/test_pocket_r8d_segmentation.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r8d-segmentation.json",
+      "services/api/app/vision/segmentation_router.py",
+      "services/api/governance/manufacturing_output_inventory.json",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_pocket_gcode_containment.py",
+      "services/api/tests/test_pocket_r8d_segmentation.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "app/vision/segmentation_router.py: final_depth_mm and plunge_feed_mm_min Form(..., gt=0); unknown post refused before segmentation; PlanIn gets z_rough=-final_depth_mm and feed_z=plunge_feed_mm_min; the hand-built G-code (comments, G90 G17 G21, moves, G0 Z5, M30) replaced by build_program(moves, post_processor). New tests/test_pocket_r8d_segmentation.py (7). tests/test_pocket_gcode_containment.py: the vision route's request carries the two new fields so its 409 check still tests the gate. Open item 113 added. governance/manufacturing_output_inventory.json regenerated: the route's implementation_kind/symbol inline -> function/build_program (2 lines).",
+    "why_not_redundant": "Prior-work check: no branch, worktree, open PR or SPRINTS entry touches segmentation_router; Lab hits are read-only census investigations 032/033."
+  },
+  "verification": {
+    "commands_run": [
+      "py -3.11 -m pytest tests/test_pocket_r8d_segmentation.py: 7 passed",
+      "both-ways: app patch reverse-applied -> 6 failed, 3 passed (guards: refused planner input stays 422 via plan(), POCKET-R7e; the two containment checks of the unchanged gate); restored -> passed",
+      "containment test before its caller fix: 422 'Field required' instead of 409 (the trap); after: 409",
+      "judge, five posts: 5 programs, 1 PASS, 4 with only known feed faults (rows 31, 52), 0 other",
+      "pre-push: affected tests 980 passed, 3 skipped, 41 xfailed, 1 error (route_registered fixture, open item 13, on main) + inventory test failed before regeneration, 43 passed after; check_complexity, check_file_sizes, manufacturing_output_inventory --check (after regeneration), check_bare_except, fence_checker_v2, check_duplication: rc=0; file_size_gate OK, router_count 1228/1228, check_all precommit OK, ci 9/14 [OK] as on main, fences rc=0"
+    ]
+  },
+  "limitations": "Contained route: the readiness record stays BLOCKED (opening it is not part of 8d). The known feed faults (rows 31, 52) remain on four posts. An oversized tool still yields an empty ok program (row 113). The vision stub replaces the AI service in tests; the segmentation itself is not exercised. Full suite left to GitHub.",
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r8d-segmentation.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/app/vision/segmentation_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "POST /api/vision/photo-to-gcode (still contained behind readiness key vision_photo_to_gcode, 409 by default): new required form fields final_depth_mm (>0) and plunge_feed_mm_min (>0); missing -> 422. "
+    },
+    {
+      "path": "services/api/governance/manufacturing_output_inventory.json",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "POST /api/vision/photo-to-gcode (still contained behind readiness key vision_photo_to_gcode, 409 by default): new required form fields final_depth_mm (>0) and plunge_feed_mm_min (>0); missing -> 422. "
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_gcode_containment.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r8d_segmentation.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-POCKET-R8d",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 2,
+      "low": 4
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Request contract change on a contained route (two required form fields); no schema field removed."
+  }
+}
