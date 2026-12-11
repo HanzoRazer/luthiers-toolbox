@@ -19,7 +19,7 @@ from typing import List, Tuple, Optional, Dict, Any
 import ezdxf
 from ezdxf.math import Vec2
 
-from app.util.dxf_compat import create_document
+from app.util.dxf_compat import carry_units, create_document
 from app.util.blueprint_dxf_export_lifecycle import governed_doc_saveas
 
 
@@ -95,9 +95,9 @@ class DimensionValidation:
 # FORMAT NORMALIZATION
 # =============================================================================
 
-def normalize_dxf_format(dxf_bytes: bytes) -> Tuple[bytes, str, str, List[str]]:
+def normalize_dxf_format(dxf_bytes: bytes, declared_units: Optional[int] = None) -> Tuple[bytes, str, str, List[str]]:
     """
-    Normalize DXF to R2000 format (AC1015).
+    Normalize DXF to R2000 format (AC1015). Units: the source's, or declared_units if given (DXF-UNITS-1).
 
     R2000 is the minimum version that supports LWPOLYLINE and is
     widely compatible with CAM software.
@@ -119,7 +119,7 @@ def normalize_dxf_format(dxf_bytes: bytes) -> Tuple[bytes, str, str, List[str]]:
 
         # Check if normalization needed
         # AC1009 = R12, AC1015 = R2000, AC1018 = R2004, AC1024 = 2010, AC1027 = 2013
-        if original_version in ('AC1015', 'AC1018'):
+        if original_version in ('AC1015', 'AC1018') and declared_units is None:
             # Already good format
             return dxf_bytes, original_version, original_version, warnings
 
@@ -131,7 +131,7 @@ def normalize_dxf_format(dxf_bytes: bytes) -> Tuple[bytes, str, str, List[str]]:
             warnings.append(f"Downgrading from {original_version} to R2000 for CAM compatibility")
 
         # Create new R2000 document
-        new_doc = create_document(version='R2000')
+        new_doc = carry_units(create_document(version='R2000'), doc, declared_units)  # DXF-UNITS-1
         new_msp = new_doc.modelspace()
 
         # Copy all layers

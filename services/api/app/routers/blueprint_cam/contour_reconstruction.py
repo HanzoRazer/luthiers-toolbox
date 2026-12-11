@@ -32,7 +32,7 @@ import ezdxf
 from ezdxf.math import Vec2
 
 from app.util.dxf_compat import (
-    create_document,
+    create_document, carry_units,
     add_polyline as compat_add_polyline,
     validate_version,
     DXF_VERSIONS,
@@ -311,7 +311,7 @@ def reconstruct_contours(
     tolerance_mm: float = 0.5,
     min_points: int = 3,
     output_layer: str = "CONTOURS",
-    dxf_version: str = DEFAULT_DXF_VERSION,
+    dxf_version: str = DEFAULT_DXF_VERSION, declared_units: Optional[int] = None,
 ) -> ReconstructionResult:
     """
     Reconstruct closed contours from LINE/ARC entities.
@@ -396,7 +396,7 @@ def reconstruct_contours(
     # closed LWPOLYLINE. Entity emission routes through the canonical dxf_compat
     # helper instead of calling add_lwpolyline directly.
     validated_version = validate_version(dxf_version)
-    out_doc = create_document(version=validated_version)
+    out_doc = carry_units(create_document(version=validated_version), doc, declared_units)  # DXF-UNITS-1: source's units
     out_msp = out_doc.modelspace()
 
     # Add layer (defensive: skip if already exists, e.g. "0" or "Defpoints")
@@ -441,7 +441,7 @@ def reconstruct_contours(
 def reconstruct_bracing_dxf(
     dxf_bytes: bytes,
     tolerance_mm: float = 1.0,
-    dxf_version: str = DEFAULT_DXF_VERSION,
+    dxf_version: str = DEFAULT_DXF_VERSION, declared_units: Optional[int] = None,
 ) -> ReconstructionResult:
     """
     Specialized reconstruction for bracing DXF files.
@@ -496,7 +496,7 @@ def reconstruct_bracing_dxf(
     # Create output DXF. Version-aware: R12 -> closed LINE chains (default),
     # R2000+ -> closed LWPOLYLINE (explicit opt-in).
     validated_version = validate_version(dxf_version)
-    out_doc = create_document(version=validated_version)
+    out_doc = carry_units(create_document(version=validated_version), doc, declared_units)  # DXF-UNITS-1: source's units
     out_msp = out_doc.modelspace()
 
     total_contours = 0

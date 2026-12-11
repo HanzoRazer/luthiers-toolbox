@@ -21,7 +21,7 @@ from typing import Dict, List, Optional, Tuple
 
 import ezdxf
 
-from app.util.dxf_compat import create_document
+from app.util.dxf_compat import carry_units, create_document
 from app.util.dxf_lifecycle_guard import (
     DxfLifecycleContext,
     assert_dxf_lifecycle_context,
@@ -131,6 +131,7 @@ class LayerConsolidator:
         input_path: str,
         output_path: str,
         body_layer_names: Optional[List[str]] = None,
+        declared_units: Optional[int] = None,
     ) -> LayerConsolidationResult:
         """
         Consolidate LINE entities to LWPOLYLINE, preserving all other entities.
@@ -143,6 +144,8 @@ class LayerConsolidator:
             input_path: Path to input DXF
             output_path: Path for output DXF
             body_layer_names: Layer names to apply deduplication (default: ["BODY"])
+            declared_units: $INSUNITS code the caller vouches for; default None
+                copies the input's own units (none -> 0). DXF-UNITS-1.
 
         Returns:
             LayerConsolidationResult with statistics
@@ -193,6 +196,8 @@ class LayerConsolidator:
                     pass
             out_doc = doc
             out_msp = msp
+        # DXF-UNITS-1: the geometry is the source's; keep its units (or the caller's declared ones)
+        carry_units(out_doc, doc, declared_units)
 
         # Build chains and add polylines
         layer_stats = {}

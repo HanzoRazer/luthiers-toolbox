@@ -1,0 +1,105 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "DXF-UNITS-1",
+  "title": "fix(dxf): label R2000+ output in millimetres; pass-throughs keep the source's units (DXF-UNITS-1)",
+  "intent": "Owner order DXF-UNITS-1 (Ross, 2026-12-10), closes the producer side of open item 98. app/util/dxf_compat.create_document() left ezdxf's default $INSUNITS=6 (metres) on every R13+ document, so R2000+ exports of millimetre geometry read 1000x too large in units-aware readers, and the three pass-through exporters labelled uploaded geometry metres whatever it was. Scope per Ross's ruling: app copy only (blueprint-import's copy already writes 4); the 10 exporters that set mm themselves are left as they are; pass-throughs carry the source's units or a caller's declared_units, never a guess.",
+  "change_type": "bugfix",
+  "behavior_change": "R2000-R2010 documents from create_document() now carry $INSUNITS=4 and $MEASUREMENT=1 (were 6 and ezdxf default). Affected user outputs: bracing export (R2000+), inlay DXF (R2000+), archtop bridge and saddle DXF (R2010): label 6 -> 4, geometry unchanged. layer_consolidator.consolidate, contour_reconstruction.reconstruct_contours / reconstruct_bracing_dxf and dxf_preprocessor.normalize_dxf_format now write the source file's $INSUNITS (R12 or absent -> 0, unitless), or the new optional declared_units argument when given; before, rebuilt files said 6. R12 output unchanged (cannot carry units).",
+  "risk_level": "medium",
+  "risk_notes": "Judge result on finished G-code: no G-code generator is changed. The 8c pocket judge (8b's settings, tests/_gcode_judge.py) rerun on this branch: 35 programs, 7 PASS (LinuxCNC), 28 with only the known feed faults (rows 31, 52), 0 other faults; 8c acceptance 25/25; every line identical to 8c's merged run. A units-aware CAD or CAM reader that honoured the old 6 label would now read these files 1/1000 the size it did; that old reading was the bug (bracing 300 mm brace read as 300 m). A unitless upload through the pass-throughs now comes out 0 instead of 6; read_pockets reads 0 as mm with a warning (row 102) instead of refusing it as 1000x. dxf_compat.py is PROTECTED_PRODUCTION_BASELINE: changed under GOVERNANCE_APPROVED_CHANGE=1 on the owner's order.",
+  "base_sha": "9465df13ed662d8d3d2020dead80f56fa29f8c14",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/dxf-units-1.json",
+      "services/api/app/cam/layer_consolidator.py",
+      "services/api/app/routers/blueprint_cam/contour_reconstruction.py",
+      "services/api/app/routers/blueprint_cam/dxf_preprocessor.py",
+      "services/api/app/util/dxf_compat.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_dxf_units_1.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/dxf-units-1.json",
+      "services/api/app/cam/layer_consolidator.py",
+      "services/api/app/routers/blueprint_cam/contour_reconstruction.py",
+      "services/api/app/routers/blueprint_cam/dxf_preprocessor.py",
+      "services/api/app/util/dxf_compat.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_dxf_units_1.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "dxf_compat: create_document sets INSUNITS_MM/$MEASUREMENT=1 for R13+; new carry_units(target, source, declared_units=None) and INSUNITS_* constants. The three pass-throughs call carry_units and gain declared_units (keyword, optional); normalize_dxf_format rebuilds rather than returning an R2000/R2004 file as-is only when declared_units is given. New tests/test_dxf_units_1.py (18 tests): create_document R2000-R2010 round trip 4/1, R12 no units, bracing route 300 mm brace reads 4, inlay 4, bridge outline 120 mm and saddle 72 mm read 4, inch R2010 upload stays 1 (reconstruct, normalize), in-place consolidation keeps inch (guard), unitless R12 gives 0 (all three), declared 4 overrides (all three). Open items: 98 closed (producer side); 104-112 added (dxf_compat copies diverged; units input-dependent x3; scripts/ inventory; photo-vectorizer inventory; R13/R14 cannot be created; r12_convert and retired dxf_consolidator would mislabel if reached with R13+; body generator declared units, closed by owner ruling with before/after evidence).",
+    "why_not_redundant": "Prior-work check: no open PR, remote branch or worktree touches dxf_compat or the three pass-throughs; blueprint-import's own copy already writes 4 (not merged, per ruling; row 104)."
+  },
+  "verification": {
+    "commands_run": [
+      "py -3.11 -m pytest tests/test_dxf_units_1.py: 18 passed",
+      "both-ways: app patch reverse-applied -> 16 failed, 2 passed (guards: R12 carries no units; in-place inch consolidation keeps its label); restored -> 18 passed",
+      "affected tests (pocket suite, MVP goldens, contour_reconstruction, dxf_preprocessor, dxf_compat R12 compliance, bracing, body solver, jumbo, legacy wiring 035, r12_convert, dxf lifecycle, advanced validation, debt gates): 1141 passed, 5 skipped, 46 xfailed, 1 error (route_registered fixture, open item 13, on main)",
+      "before/after headers: bracing 6->4 (300.0 x 18.0), inlay 6->4 (400.3 x 24.0), bridge outline 6->4 (120.0 x 20.0), saddle 6->4 (72.0 x 21.0)",
+      "app.ci.check_complexity, check_file_sizes, manufacturing_output_inventory --check, check_bare_except, fence_checker_v2, check_duplication --threshold 100: all rc=0",
+      "ci/file_size_gate.py OK, ci/router_count_gate.py 1228/1228, check_all precommit OK, ci 9/14 [OK] (as on main), scripts/check_dxf_compat.py PASS, fences rc=0",
+      "8c pocket judge rerun: 35 programs, 7 PASS, 0 other faults, acceptance 25/25, identical to 8c"
+    ]
+  },
+  "limitations": "App copy only; blueprint-import's dxf_compat is a separate copy (row 104). Pass-through output units depend on the upload (rows 105-107); no caller passes declared_units yet. The body generator declares no units (owner ruling, row 112 closed: its input is an upload and its user output is R12; its landmarks and solved model are identical before and after on R12 unitless, R2000 no-units and R2000 inch inputs). R13/R14 cannot be created at all (row 110). scripts/ and photo-vectorizer inventoried, unchanged (rows 108, 109). Full suite left to GitHub.",
+  "files": [
+    {
+      "path": ".cbsp21/patches/dxf-units-1.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/app/cam/layer_consolidator.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "R2000-R2010 documents from create_document() now carry $INSUNITS=4 and $MEASUREMENT=1 (were 6 and ezdxf default). Affected user outputs: bracing export (R2000+), inlay DXF (R2000+), archtop bridge and"
+    },
+    {
+      "path": "services/api/app/routers/blueprint_cam/contour_reconstruction.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "R2000-R2010 documents from create_document() now carry $INSUNITS=4 and $MEASUREMENT=1 (were 6 and ezdxf default). Affected user outputs: bracing export (R2000+), inlay DXF (R2000+), archtop bridge and"
+    },
+    {
+      "path": "services/api/app/routers/blueprint_cam/dxf_preprocessor.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "R2000-R2010 documents from create_document() now carry $INSUNITS=4 and $MEASUREMENT=1 (were 6 and ezdxf default). Affected user outputs: bracing export (R2000+), inlay DXF (R2000+), archtop bridge and"
+    },
+    {
+      "path": "services/api/app/util/dxf_compat.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "R2000-R2010 documents from create_document() now carry $INSUNITS=4 and $MEASUREMENT=1 (were 6 and ezdxf default). Affected user outputs: bracing export (R2000+), inlay DXF (R2000+), archtop bridge and"
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_dxf_units_1.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-DXF-UNITS-1",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 4,
+      "low": 3
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Header-label change on R2000+ DXF output (geometry unchanged); protected baseline dxf_compat.py changed under GOVERNANCE_APPROVED_CHANGE=1 on owner order DXF-UNITS-1."
+  }
+}
