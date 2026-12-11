@@ -44,11 +44,23 @@ def _units(data) -> object:
 
 
 def _extent(data, axis=0, layer=None) -> float:
+    """Size along an axis from the entities' own coordinates. ezdxf.bbox is not
+    used: on CI's ezdxf/numpy pairing it raises TypeError (_NoValueType)."""
     doc = _read(data)
-    from ezdxf import bbox
     msp = doc.modelspace()
-    box = bbox.extents(msp.query(f'*[layer=="{layer}"]') if layer else msp)
-    return box.size[axis]
+    vals = []
+    for e in (msp.query(f'*[layer=="{layer}"]') if layer else msp):
+        kind = e.dxftype()
+        if kind == "LINE":
+            vals += [e.dxf.start[axis], e.dxf.end[axis]]
+        elif kind == "LWPOLYLINE":
+            vals += [pt[axis] for pt in e.get_points("xy")]
+        elif kind == "POLYLINE":
+            vals += [v.dxf.location[axis] for v in e.vertices]
+        elif kind in ("CIRCLE", "ARC"):
+            vals += [e.dxf.center[axis] - e.dxf.radius, e.dxf.center[axis] + e.dxf.radius]
+    assert vals, "no measurable entities"
+    return float(max(vals) - min(vals))
 
 
 def _rect_lines(msp, w, h, layer="0"):
