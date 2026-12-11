@@ -15,6 +15,13 @@ pocket, in millimetres:
   pocket boundary, inside an odd number it is an island of its innermost
   container, so drawing order does not matter;
 - loops that cross or touch (or cross themselves) raise.
+- LINE entities are chained into closed loops (open item 101, Ross's
+  ruling): ends that meet within CHAIN_TOL_MM (0.001 mm, after unit
+  scaling) are one vertex. An end that meets no other end (a gap or a
+  dangling end), or a vertex where three or more ends meet (a branch),
+  raises DxfPocketError naming the LINE handles. Nothing is bridged.
+  Each chain starts at its lowest-left vertex and runs counter-clockwise,
+  so drawing order does not change the loop.
 
 Output order is fixed by geometry (lowest-left first), not drawing order.
 """
@@ -46,6 +53,9 @@ _UNIT_NAMES = {0: "unitless", 1: "inches", 2: "feet", 4: "millimetres", 5: "cent
 # wrong (a new ezdxf document says $INSUNITS=6, metres, unless told otherwise;
 # open item 98).
 MAX_EXTENT_MM = 3000.0
+
+# Two LINE ends closer than this (mm, after unit scaling) are one vertex (open item 101).
+CHAIN_TOL_MM = 0.001
 
 _CURVES = {"LINE", "ARC", "CIRCLE", "ELLIPSE", "SPLINE", "LWPOLYLINE", "POLYLINE"}
 _ANNOTATIONS = {
@@ -96,8 +106,94 @@ def _loop(e, scale: float) -> Loop:
     return pts
 
 
+def _handles(hs: List[str]) -> str:
+    hs = sorted(hs, key=lambda h: int(h, 16))
+    return ", ".join(hs) if len(hs) <= 6 else f"{', '.join(hs[:6])}, ... ({len(hs)} LINEs)"
+
+
+class _Vertices:
+    """Snap LINE ends to vertices: ends within CHAIN_TOL_MM are one vertex."""
+
+    def __init__(self) -> None:
+        self.pts: List[Point] = []
+        self.ends: List[List[Tuple[int, str]]] = []  # per vertex: (line index, handle)
+        self._grid: dict = {}
+
+    def add(self, p: Point, line: int, handle: str) -> int:
+        cx, cy = int(p[0] // CHAIN_TOL_MM), int(p[1] // CHAIN_TOL_MM)
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for v in self._grid.get((cx + dx, cy + dy), ()):
+                    q = self.pts[v]
+                    if (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 <= CHAIN_TOL_MM ** 2:
+                        self.ends[v].append((line, handle))
+                        return v
+        self.pts.append(p)
+        self.ends.append([(line, handle)])
+        self._grid.setdefault((cx, cy), []).append(len(self.pts) - 1)
+        return len(self.pts) - 1
+
+
+def _fmt(p: Point) -> str:
+    return f"({p[0]:.3f}, {p[1]:.3f})"
+
+
+def _check_degrees(vx: _Vertices) -> None:
+    loose = [v for v, e in enumerate(vx.ends) if len(e) == 1]
+    for v in loose:
+        handle, p = vx.ends[v][0][1], vx.pts[v]
+        others = [(((vx.pts[w][0] - p[0]) ** 2 + (vx.pts[w][1] - p[1]) ** 2) ** 0.5, vx.ends[w][0][1]) for w in loose if w != v]
+        near = f"; nearest open end is {min(others)[0]:.4f} mm away (LINE handle {min(others)[1]})" if others else ""
+        raise DxfPocketError(
+            f"LINE (handle {handle}) has an open end at {_fmt(p)}: no other LINE end within "
+            f"{CHAIN_TOL_MM} mm (a gap or a dangling end){near}; every pocket and island must be a closed curve")
+    for v, e in enumerate(vx.ends):
+        if len(e) > 2:
+            raise DxfPocketError(
+                f"LINEs (handles {_handles([h for _, h in e])}) meet at {_fmt(vx.pts[v])}: a branch of "
+                f"{len(e)} ends; every pocket and island must be a simple closed curve")
+
+
+def _walk(start: int, vx: _Vertices, lines: List[Tuple[int, int, str]], used: List[bool]) -> Tuple[List[int], List[str]]:
+    order, handles, v = [start], [], start
+    while True:
+        nxt = next((li for li, _ in vx.ends[v] if not used[li]), None)
+        if nxt is None:
+            return order, handles
+        used[nxt] = True
+        a, b, h = lines[nxt]
+        v = b if a == v else a
+        handles.append(h)
+        order.append(v)
+
+
+def _chain_lines(raw: List[Tuple[Point, Point, str]]) -> List[Tuple[str, Loop]]:
+    """Closed loops from LINE entities (open item 101). Raises on gaps, dangling ends, branches."""
+    vx = _Vertices()
+    lines = []
+    for i, (p, q, h) in enumerate(raw):
+        a, b = vx.add(p, i, h), vx.add(q, i, h)
+        if a == b:
+            raise DxfPocketError(f"LINE (handle {h}) has zero length (ends within {CHAIN_TOL_MM} mm)")
+        lines.append((a, b, h))
+    _check_degrees(vx)
+    used, out = [False] * len(lines), []
+    for start in sorted(range(len(vx.pts)), key=lambda v: (vx.pts[v][1], vx.pts[v][0])):
+        if all(used[li] for li, _ in vx.ends[start]):
+            continue
+        order, handles = _walk(start, vx, lines, used)
+        pts = [vx.pts[v] for v in order]
+        if sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(pts, pts[1:])) < 0:
+            pts.reverse()  # counter-clockwise, whichever way the LINEs were drawn
+        tag = f"LINE chain (handles {_handles(handles)})"
+        if len(set(pts)) < 3:
+            raise DxfPocketError(f"{tag} has fewer than 3 distinct points")
+        out.append((tag, pts))
+    return out
+
+
 def _loops(doc, layer: Optional[str], scale: float) -> List[Tuple[str, Loop]]:
-    out = []
+    out, raw_lines = [], []
     for e in doc.modelspace():
         if layer is not None and e.dxf.layer != layer:
             continue
@@ -106,7 +202,12 @@ def _loops(doc, layer: Optional[str], scale: float) -> List[Tuple[str, Loop]]:
             continue
         if kind not in _CURVES:
             raise DxfPocketError(f"{kind} (handle {e.dxf.handle}) is not a curve this reader can cut; explode it or move it off the layer")
+        if kind == "LINE":
+            s, t = e.dxf.start, e.dxf.end
+            raw_lines.append(((s.x * scale, s.y * scale), (t.x * scale, t.y * scale), e.dxf.handle))
+            continue
         out.append((f"{kind} (handle {e.dxf.handle})", _loop(e, scale)))
+    out.extend(_chain_lines(raw_lines))
     if not out:
         raise DxfPocketError(f"No closed curves found on layer {layer!r}" if layer is not None else "No closed curves found")
     return out
