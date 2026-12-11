@@ -1,0 +1,108 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "LTB-J45-V5",
+  "title": "Seed new J-45 projects from the Brunel 2009 v5 perimeter",
+  "intent": "Accept the drawing-derived Brunel v5 finished perimeter and soundhole through the scoped J-45 resolver, copy that resolved geometry onto new J-45 projects, and expose the same perimeter as a mold cavity reference. The legacy chord outline stays in place. Public G-code remains refused.",
+  "change_type": "feature",
+  "behavior_change": "new-j45-projects-start-from-brunel-v5; drawing-evidence-resolves-but-cannot-emit; legacy-j45-preview-unchanged; mold-cavity-reference-has-no-consumer; project-preview-returns-stored-v5; edited-geometry-not-drawing-evidence; malformed-stored-geometry-422",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/ltb-j45-v5.json",
+      "services/api/app/instrument_geometry/body/j45_datum.py",
+      "services/api/app/instrument_geometry/body/j45_v5.py",
+      "services/api/app/instrument_geometry/specs/gibson_j45_brunel_v5.json",
+      "services/api/app/generators/acoustic_j45_adapter.py",
+      "services/api/app/projects/model_seeding.py",
+      "services/api/tests/test_ltb_j45_datum.py",
+      "services/api/tests/test_ltb_j45_v5.py",
+      "services/api/app/routers/cam/guitar/acoustic_cam_router.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/ltb-j45-v5.json",
+      "services/api/app/instrument_geometry/body/j45_datum.py",
+      "services/api/app/instrument_geometry/body/j45_v5.py",
+      "services/api/app/instrument_geometry/specs/gibson_j45_brunel_v5.json",
+      "services/api/app/generators/acoustic_j45_adapter.py",
+      "services/api/app/projects/model_seeding.py",
+      "services/api/tests/test_ltb_j45_datum.py",
+      "services/api/tests/test_ltb_j45_v5.py",
+      "services/api/app/routers/cam/guitar/acoustic_cam_router.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "The scoped resolver accepts a calibrated drawing record as well as a synthetic fixture. Brunel 2009 v5 is loaded from its vertices and bulges, converted from inches to millimetres once, and not reflected again. New j_45 projects copy that finished perimeter, soundhole, and body depths into project custom_data, leaving the project schema file at its size baseline. A project edit is read back from that record. Saved projects without the record, and other body styles, are not given this outline. The unscoped acoustic preview remains the legacy chord outline. The cavity reference is the same finished perimeter and names no consumer. Coupon evidence and G-code emission stay refused. create_design_state_from_model_id now imports InstrumentProjectData, which the return statement already called. Review follow-up (2026-12-11): POST /api/cam/guitar/acoustic/preview takes an optional project_id; for the owner it returns the project's stored starting geometry through starting_geometry_for_project (30 vertices, 28 arcs, centerline soundhole, mold cavity reference), never the legacy outline. Without project_id the preview is unchanged. No new route (router count stays 1228). A record whose geometry differs from what the drawing seeds is reported as geometry_source.status 'edited_from_drawing' with the edited fields, evidence_class 'provisional', and a note; the Brunel revision stays as provenance. Malformed stored geometry (non-numeric, non-finite, missing, wrong shape) raises DatumContractError 'bad_stored_geometry', answered as 422 DATUM_CONTRACT_REFUSED; a project with no record is 422 NO_PROJECT_STARTING_GEOMETRY; scale other than 1.0 and a style mismatch are 422; no principal 401, other owner 403.",
+    "why_not_redundant": "The stored j45_bulge outline is still a source candidate and is not the Brunel v5 perimeter. Seeding previously selected round_shoulder and did not resolve a finished edge or soundhole."
+  },
+  "verification": {
+    "commands_run": [
+      "services/api: python -m pytest tests/test_ltb_j45_v5.py tests/test_ltb_j45_datum.py tests/test_ltb_j45_emission_gate.py tests/test_ltb_j45_shape_checks.py -q --no-cov: 102 passed",
+      "services/api: python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json",
+      "services/api: python -m app.ci.check_file_sizes --baseline app/ci/file_sizes_baseline.json",
+      "services/api: python -m app.ci.check_bare_except",
+      "repo root: python ci/file_size_gate.py",
+      "review follow-up: services/api: py -3.11 -m pytest tests/test_ltb_j45_v5.py: 23 passed; both-ways: app changes reverse-applied -> 15 failed, 7 passed (the original tests); restored -> passed",
+      "review follow-up: acoustic + j45 + tests/projects suites: 217 passed",
+      "review follow-up: check_complexity OK, check_file_sizes OK, check_bare_except OK, ci/router_count_gate 1228 = baseline, ci/file_size_gate OK, check_all --tier precommit OK"
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/app/instrument_geometry/body/j45_datum.py",
+      "intent": "Accept drawing evidence when authority and calibration are present. Coupon, provisional, and source-candidate records stay refused.",
+      "risk": "low",
+      "behavior_change": "drawing-evidence-resolves-but-cannot-emit"
+    },
+    {
+      "path": "services/api/app/instrument_geometry/body/j45_v5.py",
+      "intent": "Load the Brunel v5 finished perimeter and soundhole, convert inches once, and copy the resolved millimetre vertices for a new project. The 1/8 inch inset is not loaded.",
+      "risk": "low",
+      "behavior_change": "new-j45-projects-start-from-brunel-v5"
+    },
+    {
+      "path": "services/api/app/instrument_geometry/specs/gibson_j45_brunel_v5.json",
+      "intent": "The supplied Brunel 2009 v5 record. Bounds in the file are not used to rebuild the body.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/app/generators/acoustic_j45_adapter.py",
+      "intent": "Read a new J-45 project's stored perimeter back through the scoped resolver and attach the mold cavity reference. No mold consumer is wired. Stored values are checked (finite numbers, vertex objects) and an edited record is labelled edited, not drawing evidence.",
+      "risk": "low",
+      "behavior_change": "mold-cavity-reference-has-no-consumer; edited-geometry-not-drawing-evidence; malformed-stored-geometry-422"
+    },
+    {
+      "path": "services/api/app/projects/model_seeding.py",
+      "intent": "New j_45 projects store the v5 perimeter in custom_data. Other model seeds are unchanged. The project-data class is imported at the return that already used it.",
+      "risk": "low",
+      "behavior_change": "new-j45-projects-start-from-brunel-v5"
+    },
+    {
+      "path": "services/api/tests/test_ltb_j45_datum.py",
+      "intent": "Coupon evidence remains refused.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_ltb_j45_v5.py",
+      "intent": "Read back 30 vertices, 28 arcs, arc bounds, and the centerline soundhole. Reject the chord outline, the inset width, and the bounding-box soundhole. Drawing G-code stays refused.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": ".cbsp21/patches/ltb-j45-v5.json",
+      "intent": "Patch manifest for this change.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "intent": "Optional project_id on the acoustic preview returns the project's stored J-45 starting geometry; refusals are 401/403/404/422, never a fallback to the legacy outline.",
+      "risk": "low",
+      "behavior_change": "project-preview-returns-stored-v5"
+    }
+  ],
+  "limitations": " Edit detection compares the stored record with what the drawing seeds today; if the Brunel record in the repo changes, unedited projects read as edited (they lose the drawing label, never gain it). No client screen sends project_id yet."
+}

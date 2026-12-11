@@ -191,6 +191,7 @@ def test_offset_direction_and_distance_are_separate() -> None:
         ({"role": FeatureRole.INSET}, {}, "inset_substitution"),
         ({"role": FeatureRole.SOUNDHOLE}, {}, "missing_finished_role"),
         ({"evidence_class": EvidenceClass.PROVISIONAL}, {}, "provisional_evidence"),
+        ({"evidence_class": EvidenceClass.COUPON}, {}, "provisional_evidence"),
         ({"authority_id": None}, {}, "missing_authority"),
         ({"calibration": None}, {}, "missing_calibration"),
         ({"variant": "dreadnought"}, {"variant": "dreadnought"}, "bad_variant"),

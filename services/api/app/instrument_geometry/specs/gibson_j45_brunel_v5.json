@@ -1,0 +1,359 @@
+{
+  "schema": "ltb_instrument_assembly_frame_v2",
+  "instrument": "gibson_j45_style_brunel2009",
+  "version": "v5",
+  "source_file": [
+    {
+      "file": "J45_DIMS.dxf",
+      "role": "dimensioned master sheet (dual-unit, inch-primary)",
+      "used_for": "perimeter, inset ref, soundhole, scale, fret table, body depth, brace roster"
+    },
+    {
+      "file": "I45_B_SIZE_DXF.dxf",
+      "role": "B-size geometry sheet (inch geometry; header INSUNITS=mm is misleading; no TEXT/DIMENSION)",
+      "used_for": "bridge outline, saddle slot, bridge pins (1:1 top plan, registered on soundhole)"
+    }
+  ],
+  "datum": {
+    "origin_feature": "neck_end_on_centerline",
+    "units": "inch (dual-unit drawing: every callout inch\"/mm; geometry inches; NO mm-vs-inch conflict)",
+    "axes": "x: drawing x of the B_SIZE inside view; treble = -x, bass = +x. +y from neck end toward tail",
+    "handedness": "right; y mirrored vs drawing, so contour bulges are negated (arc-direction converted)"
+  },
+  "contours": [
+    {
+      "role": "finished_perimeter",
+      "closed": true,
+      "n_vertices": 30,
+      "n_arcs": 28,
+      "bbox_in": {
+        "w_vertices": 15.9375,
+        "w_incl_arcs": 15.9573,
+        "h": 20.125,
+        "note": "v4 bbox used vertices only; arcs add 0.0198 in of width"
+      },
+      "points": [
+        {
+          "x": 0.0,
+          "y": 0.0,
+          "bulge": 0.007812
+        },
+        {
+          "x": 1.0,
+          "y": 0.0156,
+          "bulge": 0.068804
+        },
+        {
+          "x": 3.0,
+          "y": 0.3125,
+          "bulge": 0.076952
+        },
+        {
+          "x": 4.3438,
+          "y": 1.0,
+          "bulge": 0.168029
+        },
+        {
+          "x": 5.625,
+          "y": 3.0,
+          "bulge": 0.12488
+        },
+        {
+          "x": 5.5625,
+          "y": 5.0,
+          "bulge": -0.09232
+        },
+        {
+          "x": 5.3125,
+          "y": 7.0,
+          "bulge": -0.129422
+        },
+        {
+          "x": 5.9062,
+          "y": 9.0,
+          "bulge": -0.0
+        },
+        {
+          "x": 6.9062,
+          "y": 11.0,
+          "bulge": 0.026826
+        },
+        {
+          "x": 7.7188,
+          "y": 13.0,
+          "bulge": 0.09232
+        },
+        {
+          "x": 7.9688,
+          "y": 15.0,
+          "bulge": 0.089503
+        },
+        {
+          "x": 7.5312,
+          "y": 17.0,
+          "bulge": 0.152825
+        },
+        {
+          "x": 5.9062,
+          "y": 19.0,
+          "bulge": 0.116196
+        },
+        {
+          "x": 3.0,
+          "y": 20.0313,
+          "bulge": 0.023402
+        },
+        {
+          "x": 1.0,
+          "y": 20.1094,
+          "bulge": 0.007812
+        },
+        {
+          "x": 0.0,
+          "y": 20.125,
+          "bulge": 0.007812
+        },
+        {
+          "x": -1.0,
+          "y": 20.1094,
+          "bulge": 0.023402
+        },
+        {
+          "x": -3.0,
+          "y": 20.0313,
+          "bulge": 0.116196
+        },
+        {
+          "x": -5.9062,
+          "y": 19.0,
+          "bulge": 0.152825
+        },
+        {
+          "x": -7.5312,
+          "y": 17.0,
+          "bulge": 0.089503
+        },
+        {
+          "x": -7.9688,
+          "y": 15.0,
+          "bulge": 0.09232
+        },
+        {
+          "x": -7.7188,
+          "y": 13.0,
+          "bulge": 0.026826
+        },
+        {
+          "x": -6.9063,
+          "y": 11.0,
+          "bulge": -0.0
+        },
+        {
+          "x": -5.9062,
+          "y": 9.0,
+          "bulge": -0.129422
+        },
+        {
+          "x": -5.3125,
+          "y": 7.0,
+          "bulge": -0.09232
+        },
+        {
+          "x": -5.5625,
+          "y": 5.0,
+          "bulge": 0.12488
+        },
+        {
+          "x": -5.625,
+          "y": 3.0,
+          "bulge": 0.168029
+        },
+        {
+          "x": -4.3438,
+          "y": 1.0,
+          "bulge": 0.076952
+        },
+        {
+          "x": -3.0,
+          "y": 0.3125,
+          "bulge": 0.068804
+        },
+        {
+          "x": -1.0,
+          "y": 0.0156,
+          "bulge": 0.007812
+        }
+      ]
+    }
+  ],
+  "inset_reference_line": {
+    "role": "inset_reference",
+    "offset_in": 0.125,
+    "side": "inside",
+    "note": "a second outline 1/8in inside exists (19.875x15.688in). The stored body_outlines.json used THIS, with arcs dropped -> undersize cut bug."
+  },
+  "features": {
+    "soundhole": {
+      "x": 0.0,
+      "y": 6.0,
+      "dia_in": 4.0,
+      "on_centerline": true,
+      "from_neck_end_in": 6.0,
+      "note": "6.00in from neck end on centerline; the code's 0.30*bbox-from-min_y rule put it ~204mm off"
+    }
+  },
+  "scale": {
+    "scale_length_in": 24.75,
+    "scale_length_mm": 628.65,
+    "fret12_in": 12.375,
+    "fret12_equals_half_scale": true,
+    "neck_body_join_fret": 14,
+    "join_distance_from_nut_in": 13.725,
+    "fret_table_in": {
+      "0": 0.0,
+      "1": 1.389,
+      "2": 2.7,
+      "3": 3.938,
+      "4": 5.106,
+      "5": 6.208,
+      "6": 7.249,
+      "7": 8.231,
+      "8": 9.158,
+      "9": 10.034,
+      "10": 10.86,
+      "11": 11.639,
+      "12": 12.375,
+      "13": 13.07,
+      "14": 13.725,
+      "15": 14.344,
+      "16": 14.928,
+      "17": 15.479,
+      "18": 16.0,
+      "19": 16.491,
+      "20": 16.954
+    },
+    "source": "drawing TEXT, inch-primary"
+  },
+  "body_depth": {
+    "neck_end_in": 3.875,
+    "neck_end_mm": 98.425,
+    "tail_in": 4.875,
+    "tail_mm": 123.825,
+    "note": "corrects D-28 substitution (124/105mm): real neck-end depth is 98.43mm not 105",
+    "mm_note": "mm derived exactly from inches (x25.4); inches are the source"
+  },
+  "bridge": {
+    "status": "SHAPE_CONFIRMED_TWO_SOURCES; POSITION_NOT_A_PLAN_DIMENSION",
+    "position_rule": "The bridge is placed so the saddle line computed by the saddle-compensation tool for this instrument falls in its slot. The plan's registered y values below are reference only.",
+    "type": "belly bridge, belly toward the NECK (front). v4 said 'toward tail': wrong.",
+    "units": "inch",
+    "shape_relative_to_rear_edge_in": {
+      "width": 6.0,
+      "rear_edge": 0.0,
+      "wing_front_edge": -1.0,
+      "belly_front_edge": -1.3125,
+      "belly_flat_length": 2.325,
+      "belly_fillet_radius": 0.5,
+      "wing_sweep_fillet_radius": 1.0,
+      "pin_row": -0.1875,
+      "pin_count": 6,
+      "pin_hole_dia": 0.1875,
+      "pin_spacing": 0.425,
+      "pin_spread": 2.125
+    },
+    "sources": {
+      "B_SIZE_1to1": "outline y 10.6273/10.9398/11.9398, pins 11.7523, x +/-3.0 (frame registration)",
+      "Guitar_Assembly_NTS": "same shape measured from proportions: belly -1.31, wing -0.99, pins -0.18 rel. rear edge; width 6.01; belly flat 2.37 (+/-0.03 in pixel accuracy)"
+    },
+    "plan_registered_y_in": {
+      "belly_front": 10.6273,
+      "wing_front": 10.9398,
+      "rear": 11.9398,
+      "pin_row": 11.7523
+    },
+    "removed_from_v4": [
+      "front_belly_edges 10.222: a leader line (x -1.51..-3.30), not bridge geometry",
+      "saddle front_bearing_line 10.627: the belly's front edge, not the saddle (cause of the 0.398 in short nut-to-saddle)",
+      "slot_outer_line 10.75 (3.746 long): a line outside the bridge outline at that y; not identified; not the saddle",
+      "saddle_to_pin_row 1.125: belly edge to pins, not saddle to pins"
+    ],
+    "saddle_plan_reference": {
+      "status": "REFERENCE ONLY; the build value comes from the saddle-compensation tool per instrument",
+      "source": "Guitar_Assembly top view (NTS, proportions), confirmed angled in pieces bridge details per v4",
+      "slot": "about 3.7 x 3/32 in, angled about 4.3 deg, bass end toward the tail",
+      "centerline_from_rear_edge_in": -0.69,
+      "centerline_to_pin_row_in": 0.51,
+      "nut_to_saddle_at_centerline_in": "24.85 by the assembly drawing's own proportions; 24.97 if its saddle-to-rear-edge distance (0.69) is applied to the B_SIZE rear edge (11.9398)",
+      "over_scale_at_centerline_in": "about 0.10 to 0.22; the plan does not fix it closely. Reference only.",
+      "use": "sanity reference for the compensation tool's output, not a target"
+    }
+  },
+  "pending_extraction": {
+    "items": [
+      "bridge/saddle slot + pins (need B_SIZE_DWG.dwg or PDF)",
+      "individual brace member centerlines (geometry trace)",
+      "neck heel/dovetail (likely DWG/PDF)"
+    ],
+    "B_SIZE_neck_view": "B_SIZE also contains a full NECK view (heel, fretted fingerboard, headstock with six 0.25in tuner-post holes, nut) as a SEPARATE view at its own position. Not yet registered/folded (needs its own anchor). Registering it closes nut->neck-end, enabling saddle-from-nut vs 24.750 scale cross-check.",
+    "saddle_compensation": "resolve 4.45deg(detail/report) vs 0deg(1:1 plan)."
+  },
+  "status": "CONFIRMED: units, perimeter + 28 arcs, inner 1/8 in line, soundhole 4.00 at 6.00 (dimensioned on both sheets), scale 24.750 + fret table, neck join fret 14, body depths, bridge shape, treble = -x. REFERENCE: plan saddle (build value computed per instrument). PENDING: brace member coordinates (geometry present in B_SIZE, not yet traced).",
+  "bracing": {
+    "top": [
+      "TB-1",
+      "TB-2",
+      "TB-3",
+      "TB-4",
+      "TB-5",
+      "TB-6",
+      "TB-7",
+      "TB-8"
+    ],
+    "back": [
+      "BB-1",
+      "BB-2",
+      "BB-3",
+      "BB-4"
+    ],
+    "member_section_in": "0.25 x 0.50",
+    "member_section_mm": "6.35 x 12.70",
+    "note": "labels+sections from drawing; individual member centerlines = geometry, not yet traced"
+  },
+  "registration": {
+    "method": "shared-feature anchor",
+    "anchor": "4.000in soundhole center",
+    "B_SIZE_soundhole_center_dxf": [
+      692.689,
+      828.7279
+    ],
+    "transform_to_frame": "x_frame = x_dxf - 692.6890 ; y_frame = 6.00 + (828.7279 - y_dxf)",
+    "note": "pure translation + Y-reflection; no rotation (bridge box edges came out axis-aligned, verifying this). View identified as TOP (X-bracing + bridge present).",
+    "assumption": "soundhole fixed at frame (0, 6.00) by construction from J45_DIMS; B_SIZE places its own soundhole, pins and bridge consistently about the same centerline. Independent cross-check still open: B_SIZE body-perimeter neck-end -> soundhole distance vs 6.00.",
+    "self_check": "CONFIRMED: B_SIZE carries its own neck-end extension line at frame y=0.000 and a dimension line to the soundhole center line at y=6.000; its outer outline ends at y=0.000 and inset at 0.125. The soundhole anchor at 6.00 is the drawing's own dimension, not an assumption.",
+    "assembly_drawing_offset": "The NTS assembly drawing places the bridge 0.12-0.13 in closer to the neck than B_SIZE. B_SIZE (1:1, self-dimensioned) governs; the assembly drawing is used only for shape and the saddle's form.",
+    "handedness": "RESOLVED: B_SIZE top view is drawn from INSIDE the top (braces shown), so it is the mirror of the outside face. The pickguard's edge (arc hugging the soundhole) is at drawing -x. The pickguard is on the treble side. In this frame (x = drawing x), TREBLE = -x, BASS = +x. Cross-check: the assembly (outside) view has the pickguard on the right and the saddle's bass end (left) toward the tail, consistent."
+  },
+  "superseded": {
+    "bridge_v2_note": "v2 bridge status NOT_IN_THIS_DXF + derived 24.75-from-nut saddle is REPLACED by measured B_SIZE bridge above.",
+    "bridge_v4_note": "v4 bridge/saddle section replaced: it read the belly front edge as the saddle and a leader line as a bridge edge."
+  },
+  "provenance": {
+    "source_master": "codguitarplans.com \u2014 'ACOUSTIC GUITAR, J-45 GIBSON STYLE'",
+    "drawn_by": "Rickey Brunel",
+    "drawing_date": "2009-04-04",
+    "sheet_scale": "Full Size (pieces sheet)",
+    "note": "Commercial aftermarket plan, 'J-45 Gibson STYLE' (an interpretation, not Gibson factory drawings). The DXFs (J45_DIMS, I45_B_SIZE) are derived from this plan set. Assembly sheet (Guitar_Assembly.pdf) is marked SCALE: NTS -> its printed geometry is not metric; only its labeled callouts are trustworthy. Pieces sheet is Full Size but this PDF rendition is fit to 11x17, so points != inches here (angles are still valid; lengths need calibration).",
+    "independent_label_confirmation": {
+      "fret_table": "NUT 0.000 .. FRET20 16.954 \u2014 matches frame fret table",
+      "body_depth_neck_in": 3.875,
+      "body_depth_tail_in": 4.875,
+      "scale_length_in": 24.75,
+      "method": "read from labeled callouts, not pixel-scaled"
+    }
+  },
+  "cross_checks_passed": [
+    "fret table matches across J45_DIMS + Guitar_Assembly + pieces",
+    "body depths 3.875/4.875in confirmed on Guitar_Assembly side view",
+    "scale 24.750in labeled on Guitar_Assembly bridge + pieces"
+  ]
+}

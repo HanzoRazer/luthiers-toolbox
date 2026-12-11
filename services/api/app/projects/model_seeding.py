@@ -40,7 +40,12 @@ def create_design_state_from_model_id(model_id: str) -> "Optional[InstrumentProj
         >>> state.spec.fret_count
         22
     """
-    from ..schemas.instrument_project import BodyConfig, InstrumentCategory, InstrumentSpec
+    from ..schemas.instrument_project import (
+        BodyConfig,
+        InstrumentCategory,
+        InstrumentProjectData,
+        InstrumentSpec,
+    )
 
     # Direct mapping of model_id to (get_spec_fn, MODEL_INFO dict)
     # This avoids the circular import issues with InstrumentModelId enum
@@ -107,12 +112,21 @@ def create_design_state_from_model_id(model_id: str) -> "Optional[InstrumentProj
 
     # Build BodyConfig from model-specific defaults (GEN-2)
     body_config = _build_body_config_from_model(model_id, model_info, category_value)
+    custom_data = None
+    if model_id == "j_45":
+        from ..instrument_geometry.body.j45_v5 import (
+            J45_STARTING_GEOMETRY_KEY,
+            j45_v5_project_record,
+        )
+
+        custom_data = {J45_STARTING_GEOMETRY_KEY: j45_v5_project_record()}
 
     return InstrumentProjectData(
         schema_version=CURRENT_SCHEMA_VERSION,
         instrument_type=category,
         spec=spec,
         body_config=body_config,
+        custom_data=custom_data,
     )
 
 
@@ -215,7 +229,7 @@ def _build_body_config_from_model(
             "acoustic_body_style_id": "om",
         },
         "j_45": {
-            "acoustic_body_style_id": "round_shoulder",
+            "acoustic_body_style_id": "j45",
         },
         "jumbo_j200": {
             "acoustic_body_style_id": "jumbo",
