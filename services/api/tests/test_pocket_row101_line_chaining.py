@@ -140,6 +140,28 @@ def test_a_gap_is_refused_naming_the_line_and_the_gap():
     assert "LINE (handle" in msg and "open end" in msg and "0.0100 mm away" in msg
 
 
+def test_a_gap_just_over_the_tolerance_is_refused():
+    """Pins 0.001 mm from outside: 0.0008 joins (above), 0.0012 must not."""
+    def build(m):
+        _lines(m, RECT, order=[0, 1, 2])
+        m.add_line((0, 60), (0, 0.0012))
+    msg = _refusal(build)
+    assert "open end" in msg and "0.0012 mm away" in msg
+
+
+def test_guard_a_closed_outline_of_lines_and_an_arc_is_still_refused():
+    """Guard for open item 115 (fail-closed until Ross rules): only LINEs are chained,
+    so a rectangle with one filleted corner (LINEs + ARC, closed) is refused as open."""
+    def build(m):
+        m.add_line((0, 0), (100, 0))
+        m.add_line((100, 0), (100, 55))
+        m.add_arc((95, 55), 5, 0, 90)  # (100, 55) -> (95, 60)
+        m.add_line((95, 60), (0, 60))
+        m.add_line((0, 60), (0, 0))
+    msg = _refusal(build)
+    assert "ARC (handle" in msg and "is open" in msg
+
+
 def test_a_dangling_end_is_refused():
     msg = _refusal(lambda m: (_lines(m, RECT), m.add_line((0, 0), (-10, 0))))
     assert "open end at (-10.000, 0.000)" in msg

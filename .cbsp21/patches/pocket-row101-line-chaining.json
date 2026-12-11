@@ -25,7 +25,7 @@
     ]
   },
   "diff_articulation": {
-    "what_changed": "app/cam/dxf_pockets.py: CHAIN_TOL_MM = 0.001; _Vertices (grid-snapped end matching), _check_degrees (open end / branch refusals naming handles, nearest open end distance), _walk, _chain_lines (CCW, lowest-left start, zero-length refusal); _loops collects LINEs and chains them; module doc updated. New tests/test_pocket_row101_line_chaining.py (10). Open items: 101 closed; 113 due_by step 10 with Ross's note; 114 added (spindle speed hard-coded, step 9b).",
+    "what_changed": "app/cam/dxf_pockets.py: CHAIN_TOL_MM = 0.001; _Vertices (grid-snapped end matching), _check_degrees (open end / branch refusals naming handles, nearest open end distance), _walk, _chain_lines (CCW, lowest-left start, zero-length refusal); _loops collects LINEs and chains them; module doc updated. New tests/test_pocket_row101_line_chaining.py (10). Open items: 101 closed; 113 due_by step 10 with Ross's note; 114 added (spindle speed hard-coded, step 9b). Review follow-up (2026-12-11): test that a 0.0012 mm gap is refused (pins the tolerance from outside); open item 115 added (closed LINE+ARC outlines still refused as open, needs Ross) with a guard test.",
     "why_not_redundant": "Prior-work check: no open PR, branch or worktree touches dxf_pockets.py; app/cam/layer_consolidator joins LINEs into LWPOLYLINEs for other pipelines but read_pockets does not call it and its tolerance and refusal rules differ (it closes within close_tolerance_mm, 2 mm in the body generator), so it is not the ruling's behaviour."
   },
   "verification": {
@@ -34,10 +34,11 @@
       "both-ways: app patch reverse-applied -> 9 failed, 1 passed (guard: main already 422s an open LINE); restored -> passed",
       "judge: R12 LINE files, 10 programs, 2 PASS, 8 with only known feed faults, 0 other",
       "8c judge re-run: identical to 8c's merged run (60/60 lines), acceptance 25/25",
-      "pre-push: affected tests 822 passed, 3 skipped, 41 xfailed, 1 error (route_registered fixture, open item 13, on main); debt gates all rc=0; file_size OK, router_count 1228/1228; check_all precommit OK, ci 9/14 [OK] as on main; fences rc=0"
+      "pre-push: affected tests 822 passed, 3 skipped, 41 xfailed, 1 error (route_registered fixture, open item 13, on main); debt gates all rc=0; file_size OK, router_count 1228/1228; check_all precommit OK, ci 9/14 [OK] as on main; fences rc=0",
+      "review follow-up: py -3.11 -m pytest tests/test_pocket_row101_line_chaining.py tests/test_pocket_open_items.py tests/test_pocket_r8c_dxf_pockets.py; probe: gaps 0.0008/0.001 join, 0.0011/0.0012 refuse; LINE+ARC filleted rectangle refused as 'ARC is open' in R12 and R2000"
     ]
   },
-  "limitations": "Only LINE entities are chained (the ruling); an outline drawn as LINEs plus open ARCs is still refused as open. The route stays contained (readiness BLOCKED). Known feed faults (rows 31, 52) unchanged. Full suite left to GitHub.",
+  "limitations": "Only LINE entities are chained (the ruling); an outline drawn as LINEs plus open ARCs is still refused as open (open item 115, needs Ross). The route stays contained (readiness BLOCKED). Known feed faults (rows 31, 52) unchanged. Full suite left to GitHub.",
   "files": [
     {
       "path": ".cbsp21/patches/pocket-row101-line-chaining.json",
