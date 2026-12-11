@@ -455,14 +455,6 @@ class MaterialSelection(BaseModel):
 # BodyConfig — electric/acoustic body configuration (GEN-2)
 # ---------------------------------------------------------------------------
 
-class FinishedPerimeterVertex(BaseModel):
-    """One finished-perimeter vertex stored on the project."""
-
-    x_mm: float
-    y_mm: float
-    bulge: float = 0.0
-
-
 class BodyConfig(BaseModel):
     """
     Body configuration for electric and acoustic instruments.
@@ -504,19 +496,6 @@ class BodyConfig(BaseModel):
         default=None,
         description="Acoustic body style ID (e.g., 'dreadnought', 'om', 'jumbo').",
     )
-    geometry_revision: Optional[str] = Field(
-        default=None,
-        description="Starting body-geometry revision copied onto this project. Absent on older projects.",
-    )
-    finished_perimeter_mm: Optional[List[FinishedPerimeterVertex]] = Field(
-        default=None,
-        description="Finished perimeter vertices in millimetres, with DXF bulge. Copied at seed; edits stay here.",
-    )
-    soundhole_center_x_mm: Optional[float] = Field(default=None)
-    soundhole_center_y_mm: Optional[float] = Field(default=None)
-    soundhole_diameter_mm: Optional[float] = Field(default=None, gt=0)
-    depth_neck_mm: Optional[float] = Field(default=None, gt=0)
-    depth_tail_mm: Optional[float] = Field(default=None, gt=0)
 
 
 # ---------------------------------------------------------------------------

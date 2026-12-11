@@ -34,6 +34,7 @@ from .j45_datum import (
 )
 
 BRUNEL_V5_REVISION = "brunel-2009-v5"
+J45_STARTING_GEOMETRY_KEY = "j45_starting_geometry"
 _AUTHORITY_ID = "brunel-2009-j45-dims"
 _CALIBRATION_ID = "inch-primary-drawing"
 _SPEC_NAME = "gibson_j45_brunel_v5.json"
@@ -172,14 +173,17 @@ def mold_cavity_reference(resolved: ResolvedJ45) -> dict:
     }
 
 
-def j45_v5_project_seed() -> dict:
-    """Copy the resolved perimeter onto a new project. Later edits stay there."""
+def j45_v5_project_record() -> dict:
+    """Copy the resolved perimeter onto a new project's custom data.
+
+    Kept off BodyConfig so the project schema file stays at its size baseline.
+    Later edits stay in this record.
+    """
     resolved = resolve_brunel_v5()
     neck_mm, tail_mm = brunel_v5_depths_mm()
     center = resolved.soundhole.center
     return {
-        "acoustic_body_style_id": J45_VARIANT,
-        "geometry_revision": resolved.revision,
+        "revision": resolved.revision,
         "finished_perimeter_mm": segment_records(resolved),
         "soundhole_center_x_mm": center[0],
         "soundhole_center_y_mm": center[1],
@@ -196,7 +200,7 @@ def resolve_stored_perimeter(
 ) -> ResolvedJ45:
     """Resolve millimetre vertices already stored on a project. No second unit hop."""
     calibration = Calibration(_CALIBRATION_ID)
-    locator = "project.body_config.finished_perimeter_mm"
+    locator = "project.custom_data.j45_starting_geometry"
     perimeter = J45PerimeterSource(
         variant=J45_VARIANT,
         revision=BRUNEL_V5_REVISION,

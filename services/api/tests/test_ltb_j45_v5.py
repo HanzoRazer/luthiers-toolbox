@@ -10,18 +10,19 @@ from __future__ import annotations
 import pytest
 
 from app.generators.acoustic_body_generator import AcousticBodyGenerator
-from app.generators.acoustic_j45_adapter import starting_geometry_for_body
+from app.generators.acoustic_j45_adapter import starting_geometry_for_project
 from app.instrument_geometry.body.j45_bulge import J45_BODY_OUTLINE
 from app.instrument_geometry.body.j45_datum import perimeter_bounds
 from app.instrument_geometry.body.j45_v5 import (
     BRUNEL_V5_REVISION,
+    J45_STARTING_GEOMETRY_KEY,
     arc_count,
     inches_from_mm,
     resolve_brunel_v5,
 )
 from app.instrument_geometry.datum import DatumContractError, EvidenceClass
 from app.projects.model_seeding import create_design_state_from_model_id
-from app.schemas.instrument_project import BodyConfig
+from app.schemas.instrument_project import BodyConfig, InstrumentCategory, InstrumentProjectData
 
 
 INSET_WIDTH_IN = 15.688
@@ -52,17 +53,19 @@ def test_drawing_record_resolves_without_a_second_reflection_or_a_synthetic_labe
 
 def _seeded_geometry():
     state = _seeded_j45()
-    body = state.body_config
-    assert body is not None
-    geometry = starting_geometry_for_body(body)
+    assert state.body_config is not None
+    assert state.custom_data is not None
+    record = state.custom_data[J45_STARTING_GEOMETRY_KEY]
+    geometry = starting_geometry_for_project(state)
     assert geometry is not None
-    return state, body, geometry
+    return state, record, geometry
 
 
 def test_new_j45_project_stores_the_v5_revision_and_the_existing_scale() -> None:
-    state, body, _geometry = _seeded_geometry()
-    assert body.acoustic_body_style_id == "j45"
-    assert body.geometry_revision == BRUNEL_V5_REVISION
+    state, record, _geometry = _seeded_geometry()
+    assert state.body_config is not None
+    assert state.body_config.acoustic_body_style_id == "j45"
+    assert record["revision"] == BRUNEL_V5_REVISION
     assert state.spec is not None
     assert state.spec.scale_length_mm == pytest.approx(628.65)
     assert state.spec.fret_count == 20
@@ -99,17 +102,14 @@ def test_readback_is_not_the_chord_outline_inset_or_bbox_soundhole() -> None:
 
 
 def test_mold_cavity_reference_is_the_stored_perimeter() -> None:
-    _state, body, geometry = _seeded_geometry()
+    _state, record, geometry = _seeded_geometry()
     cavity = geometry.to_dict()["mold_cavity"]
     assert cavity["role"] == "mold_cavity_reference"
     assert cavity["consumer"] is None
     assert cavity["includes_inset"] is False
     assert cavity["vertex_count"] == 30
     assert cavity["arc_count"] == 28
-    assert cavity["vertices_mm"] == [
-        {"x_mm": vertex.x_mm, "y_mm": vertex.y_mm, "bulge": vertex.bulge}
-        for vertex in body.finished_perimeter_mm
-    ]
+    assert cavity["vertices_mm"] == record["finished_perimeter_mm"]
 
 
 def test_other_styles_and_saved_projects_do_not_receive_v5() -> None:
@@ -117,20 +117,22 @@ def test_other_styles_and_saved_projects_do_not_receive_v5() -> None:
     assert dreadnought is not None
     assert dreadnought.body_config is not None
     assert dreadnought.body_config.acoustic_body_style_id == "dreadnought"
-    assert dreadnought.body_config.geometry_revision is None
-    assert dreadnought.body_config.finished_perimeter_mm is None
-    assert starting_geometry_for_body(dreadnought.body_config) is None
-    saved = BodyConfig(acoustic_body_style_id="round_shoulder")
-    assert starting_geometry_for_body(saved) is None
-    assert starting_geometry_for_body(None) is None
+    assert dreadnought.custom_data is None
+    assert starting_geometry_for_project(dreadnought) is None
+    saved = InstrumentProjectData(
+        instrument_type=InstrumentCategory.ACOUSTIC_GUITAR,
+        body_config=BodyConfig(acoustic_body_style_id="round_shoulder"),
+    )
+    assert starting_geometry_for_project(saved) is None
+    assert starting_geometry_for_project(None) is None
 
 
 def test_a_project_edit_stays_on_the_project() -> None:
     state = _seeded_j45()
     edited = state.model_copy(deep=True)
-    assert edited.body_config is not None
-    edited.body_config.soundhole_center_y_mm = 150.0
-    geometry = starting_geometry_for_body(edited.body_config)
+    assert edited.custom_data is not None
+    edited.custom_data[J45_STARTING_GEOMETRY_KEY]["soundhole_center_y_mm"] = 150.0
+    geometry = starting_geometry_for_project(edited)
     assert geometry is not None
     assert geometry.outline.soundhole_center is not None
     assert geometry.outline.soundhole_center[1] == pytest.approx(150.0)

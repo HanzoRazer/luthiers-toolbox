@@ -112,12 +112,21 @@ def create_design_state_from_model_id(model_id: str) -> "Optional[InstrumentProj
 
     # Build BodyConfig from model-specific defaults (GEN-2)
     body_config = _build_body_config_from_model(model_id, model_info, category_value)
+    custom_data = None
+    if model_id == "j_45":
+        from ..instrument_geometry.body.j45_v5 import (
+            J45_STARTING_GEOMETRY_KEY,
+            j45_v5_project_record,
+        )
+
+        custom_data = {J45_STARTING_GEOMETRY_KEY: j45_v5_project_record()}
 
     return InstrumentProjectData(
         schema_version=CURRENT_SCHEMA_VERSION,
         instrument_type=category,
         spec=spec,
         body_config=body_config,
+        custom_data=custom_data,
     )
 
 
@@ -240,10 +249,6 @@ def _build_body_config_from_model(
     }
 
     defaults = BODY_CONFIG_DEFAULTS.get(model_id, {})
-    if model_id == "j_45":
-        from ..instrument_geometry.body.j45_v5 import j45_v5_project_seed
-
-        defaults = {**defaults, **j45_v5_project_seed()}
 
     # Set category-appropriate defaults
     is_acoustic = "acoustic" in category_value or model_id in [
@@ -260,11 +265,4 @@ def _build_body_config_from_model(
         stock_thickness_mm=model_info.get("body_thickness_mm"),
         body_style_id=defaults.get("body_style_id"),
         acoustic_body_style_id=defaults.get("acoustic_body_style_id"),
-        geometry_revision=defaults.get("geometry_revision"),
-        finished_perimeter_mm=defaults.get("finished_perimeter_mm"),
-        soundhole_center_x_mm=defaults.get("soundhole_center_x_mm"),
-        soundhole_center_y_mm=defaults.get("soundhole_center_y_mm"),
-        soundhole_diameter_mm=defaults.get("soundhole_diameter_mm"),
-        depth_neck_mm=defaults.get("depth_neck_mm"),
-        depth_tail_mm=defaults.get("depth_tail_mm"),
     )

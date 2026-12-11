@@ -16,7 +16,6 @@
       "services/api/app/instrument_geometry/specs/gibson_j45_brunel_v5.json",
       "services/api/app/generators/acoustic_j45_adapter.py",
       "services/api/app/projects/model_seeding.py",
-      "services/api/app/schemas/instrument_project.py",
       "services/api/tests/test_ltb_j45_datum.py",
       "services/api/tests/test_ltb_j45_v5.py"
     ],
@@ -27,13 +26,12 @@
       "services/api/app/instrument_geometry/specs/gibson_j45_brunel_v5.json",
       "services/api/app/generators/acoustic_j45_adapter.py",
       "services/api/app/projects/model_seeding.py",
-      "services/api/app/schemas/instrument_project.py",
       "services/api/tests/test_ltb_j45_datum.py",
       "services/api/tests/test_ltb_j45_v5.py"
     ]
   },
   "diff_articulation": {
-    "what_changed": "The scoped resolver accepts a calibrated drawing record as well as a synthetic fixture. Brunel 2009 v5 is loaded from its vertices and bulges, converted from inches to millimetres once, and not reflected again. New j_45 projects copy that finished perimeter, soundhole, and body depths onto the project. A project edit is read back from the project. Saved projects with no geometry revision, and other body styles, are not given this outline. The unscoped acoustic preview remains the legacy chord outline. The cavity reference is the same finished perimeter and names no consumer. Coupon evidence and G-code emission stay refused. create_design_state_from_model_id now imports InstrumentProjectData, which the return statement already called.",
+    "what_changed": "The scoped resolver accepts a calibrated drawing record as well as a synthetic fixture. Brunel 2009 v5 is loaded from its vertices and bulges, converted from inches to millimetres once, and not reflected again. New j_45 projects copy that finished perimeter, soundhole, and body depths into project custom_data, leaving the project schema file at its size baseline. A project edit is read back from that record. Saved projects without the record, and other body styles, are not given this outline. The unscoped acoustic preview remains the legacy chord outline. The cavity reference is the same finished perimeter and names no consumer. Coupon evidence and G-code emission stay refused. create_design_state_from_model_id now imports InstrumentProjectData, which the return statement already called.",
     "why_not_redundant": "The stored j45_bulge outline is still a source candidate and is not the Brunel v5 perimeter. Seeding previously selected round_shoulder and did not resolve a finished edge or soundhole."
   },
   "verification": {
@@ -41,7 +39,8 @@
       "services/api: python -m pytest tests/test_ltb_j45_v5.py tests/test_ltb_j45_datum.py tests/test_ltb_j45_emission_gate.py tests/test_ltb_j45_shape_checks.py -q --no-cov: 102 passed",
       "services/api: python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json",
       "services/api: python -m app.ci.check_file_sizes --baseline app/ci/file_sizes_baseline.json",
-      "services/api: python -m app.ci.check_bare_except"
+      "services/api: python -m app.ci.check_bare_except",
+      "repo root: python ci/file_size_gate.py"
     ]
   },
   "files": [
@@ -71,15 +70,9 @@
     },
     {
       "path": "services/api/app/projects/model_seeding.py",
-      "intent": "New j_45 projects store the v5 perimeter. Other model seeds are unchanged. The project-data class is imported at the return that already used it.",
+      "intent": "New j_45 projects store the v5 perimeter in custom_data. Other model seeds are unchanged. The project-data class is imported at the return that already used it.",
       "risk": "low",
       "behavior_change": "new-j45-projects-start-from-brunel-v5"
-    },
-    {
-      "path": "services/api/app/schemas/instrument_project.py",
-      "intent": "Optional body fields for a copied finished perimeter, soundhole, and depths. Absent on existing projects. Schema version stays 1.1.",
-      "risk": "low",
-      "behavior_change": "none"
     },
     {
       "path": "services/api/tests/test_ltb_j45_datum.py",

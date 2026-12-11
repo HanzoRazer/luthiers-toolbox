@@ -67,10 +67,22 @@ class J45StartingGeometry:
         return payload
 
 
-def starting_geometry_for_body(body: object | None) -> J45StartingGeometry | None:
+def _starting_record(project: object | None) -> dict | None:
+    if project is None:
+        return None
+    custom = getattr(project, "custom_data", None)
+    if not isinstance(custom, dict):
+        return None
+    record = custom.get("j45_starting_geometry")
+    if not isinstance(record, dict):
+        return None
+    return record
+
+
+def starting_geometry_for_project(project: object | None) -> J45StartingGeometry | None:
     """Resolve a new J-45 from the perimeter stored on the project.
 
-    A body config with no geometry revision is left alone, including saved
+    A project with no starting-geometry record is left alone, including saved
     projects and every other body style. The public unscoped preview still
     uses the legacy chord outline.
     """
@@ -83,30 +95,35 @@ def starting_geometry_for_body(body: object | None) -> J45StartingGeometry | Non
     )
     from ..instrument_geometry.datum import DatumContractError
 
-    if body is None or getattr(body, "geometry_revision", None) is None:
+    record = _starting_record(project)
+    if record is None:
         return None
-    revision = body.geometry_revision
+    body = getattr(project, "body_config", None)
     style = getattr(body, "acoustic_body_style_id", None)
+    revision = record.get("revision")
     if revision != BRUNEL_V5_REVISION or style != "j45":
         raise DatumContractError("bad_variant", str(revision))
-    perimeter = body.finished_perimeter_mm or []
-    if body.depth_neck_mm is None or body.depth_tail_mm is None:
+    center_x = record.get("soundhole_center_x_mm")
+    center_y = record.get("soundhole_center_y_mm")
+    diameter = record.get("soundhole_diameter_mm")
+    neck = record.get("depth_neck_mm")
+    tail = record.get("depth_tail_mm")
+    if center_x is None or center_y is None:
+        raise DatumContractError("missing_center", str(revision))
+    if diameter is None:
+        raise DatumContractError("bad_diameter", str(revision))
+    if neck is None or tail is None:
         raise DatumContractError("missing_calibration", "body depth")
-    if body.soundhole_center_x_mm is None or body.soundhole_center_y_mm is None:
-        raise DatumContractError("missing_center", revision)
-    if body.soundhole_diameter_mm is None:
-        raise DatumContractError("bad_diameter", revision)
-    vertices = tuple(ArcVertex(vertex.x_mm, vertex.y_mm, vertex.bulge) for vertex in perimeter)
-    resolved = resolve_stored_perimeter(
-        vertices,
-        (body.soundhole_center_x_mm, body.soundhole_center_y_mm),
-        body.soundhole_diameter_mm,
+    vertices = tuple(
+        ArcVertex(float(item["x_mm"]), float(item["y_mm"]), float(item["bulge"]))
+        for item in record.get("finished_perimeter_mm") or []
     )
+    resolved = resolve_stored_perimeter(vertices, (float(center_x), float(center_y)), float(diameter))
     from .acoustic_body_generator import AcousticBodyGenerator
 
     outline = AcousticBodyGenerator.from_style("j45", resolved_j45=resolved).generate_outline()
-    outline.depth_neck_mm = body.depth_neck_mm
-    outline.depth_endblock_mm = body.depth_tail_mm
+    outline.depth_neck_mm = float(neck)
+    outline.depth_endblock_mm = float(tail)
     return J45StartingGeometry(
         outline=outline,
         vertex_count=len(resolved.perimeter.segments),
