@@ -21,7 +21,8 @@ from _gcode_judge import read_program
 
 ROUTE = "/api/rmos/wrap/mvp/dxf-to-grbl"
 RECT = [(0, 0), (100, 0), (100, 60), (0, 60)]
-ASK = {"tool_d": 6, "z_rough": -6, "stepdown": 2, "feed_xy": 500, "feed_z": 100, "margin": 2}
+ASK = {"tool_d": 6, "z_rough": -6, "stepdown": 2, "feed_xy": 500, "feed_z": 100, "margin": 2,
+       "spindle_rpm": 12000}  # POCKET-R9b (D26): required, no default
 
 
 def _dxf() -> bytes:
@@ -111,13 +112,13 @@ def test_plunge_feed_is_exact_on_grbl(post):
 
 
 def test_reports_the_computed_decision(post):
-    j = post(tool_d=6, z_rough=-3, stepdown=1.5, feed_xy=500, feed_z=2000).json()
+    j = post(tool_d=6, z_rough=-3, stepdown=1.5, feed_xy=500, feed_z=2000, spindle_rpm=12000).json()
     assert j["decision"]["risk_level"] == "YELLOW", j["decision"]
     assert "F011" in j["feasibility"]["rules_triggered"]
 
 
 def test_red_feasibility_emits_no_program(post):
-    r = post(tool_d=6, z_rough=1, stepdown=1.5)  # F004: z_rough must be negative
+    r = post(tool_d=6, z_rough=1, stepdown=1.5, spindle_rpm=12000)  # F004: z_rough must be negative
     assert r.status_code == 409, r.text
     assert "gcode" not in r.text or r.json().get("gcode") is None
 
@@ -134,10 +135,11 @@ def test_unknown_post_is_422(post):
     assert "NoSuchPost" in r.json()["detail"]["message"]
 
 
-def test_dry_run_with_a_cut_is_refused(post):
-    r = post(**ASK, spindle_rpm=0)
+def test_spindle_rpm_0_is_refused_by_validation(post):
+    """POCKET-R9b (D26): there is no dry run any more (0 used to drop the spindle line)."""
+    r = post(**{**ASK, "spindle_rpm": 0})
     assert r.status_code == 422, r.text
-    assert "dry run" in r.json()["detail"]["message"]
+    assert any(e["loc"][-1] == "spindle_rpm" for e in r.json()["detail"]), r.text
 
 
 def test_spindle_dwell_reaches_the_program(post):
@@ -170,5 +172,5 @@ def test_a_plain_value_error_is_500_not_ok_false(post, monkeypatch):
 
 
 def test_route_still_answers_409_first(client):
-    r = client.post(ROUTE, data={"tool_d": "6"}, files={"file": ("p.dxf", io.BytesIO(_dxf()), "application/dxf")})
+    r = client.post(ROUTE, data={"tool_d": "6", "spindle_rpm": "12000"}, files={"file": ("p.dxf", io.BytesIO(_dxf()), "application/dxf")})
     assert r.status_code == 409, r.text

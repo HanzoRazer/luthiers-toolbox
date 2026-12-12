@@ -12,10 +12,11 @@
  * drilling's "tapping coming soon"):
  *   - DXF/SVG upload      -> not consumed by the intent lane (explicit entry instead)
  *   - Adaptive / Offset   -> the adapter serves only strategy in {Spiral, Lanes}
- *   - Spindle speed        -> pocketing context has no spindle field (engine fixes S18000)
+ *   - Spindle speed        -> required context.spindle_rpm, typed by the user (POCKET-R9b, D26)
  *   - Stepover            -> clamped to the engine's 30-70% range (not 10-90%)
  */
 import { ref, computed } from 'vue'
+import { SPINDLE_RPM_REQUIRED, validSpindleRpm } from '@/utils/spindleRpm'
 import {
   generatePocketingGcode,
   PocketingIntentError,
@@ -55,7 +56,8 @@ const stepdown = ref(3.0)       // mm
 const feedRate = ref(1500)      // mm/min
 const plungeRate = ref(500)     // mm/min
 const safeHeight = ref(5)       // mm
-const spindleSpeed = ref(18000) // rpm — informational only (engine fixes 18000)
+const spindleSpeed = ref<number | ''>('') // rpm — required, starts empty, no default (POCKET-R9b, D26)
+const hasSpindleRpm = computed(() => validSpindleRpm(spindleSpeed.value) !== null)
 
 // ---- State ----
 const loading = ref(false)
@@ -115,11 +117,16 @@ function buildRequest(): PocketingIntentRequest {
       feed_rate_mm_min: feedRate.value,
       plunge_rate_mm_min: plungeRate.value,
       safe_z_mm: safeHeight.value,
+      spindle_rpm: validSpindleRpm(spindleSpeed.value) as number,
     },
   }
 }
 
 async function generateToolpath() {
+  if (!hasSpindleRpm.value) {
+    errorMsg.value = SPINDLE_RPM_REQUIRED
+    return
+  }
   loading.value = true
   result.value = null
   blocked.value = null
@@ -275,8 +282,16 @@ function downloadGcode() {
           </div>
           <div class="form-group">
             <label>Spindle Speed (RPM)</label>
-            <input type="number" v-model.number="spindleSpeed" disabled title="Engine runs a fixed 18000 RPM" />
-            <span class="hint">fixed at 18000 — not yet configurable</span>
+            <input
+              v-model.number="spindleSpeed"
+              type="number"
+              min="1"
+              step="100"
+              required
+              placeholder="Required"
+              data-testid="spindle-rpm"
+            >
+            <span class="hint">Required. No default: the speed for this tool and material on your machine.</span>
           </div>
         </div>
       </div>
@@ -322,7 +337,11 @@ function downloadGcode() {
           </div>
         </div>
         <div class="action-buttons">
-          <button class="btn btn-primary" @click="generateToolpath" :disabled="loading || boundary.length < 3">
+          <button
+            class="btn btn-primary"
+            :disabled="loading || boundary.length < 3 || !hasSpindleRpm"
+            @click="generateToolpath"
+          >
             Generate Toolpath
           </button>
           <button class="btn btn-secondary" @click="downloadGcode" :disabled="!hasGcode">

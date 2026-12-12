@@ -27,6 +27,7 @@ ADAPTIVE_PLAN = "/api/cam/pocket/adaptive/plan"
 ADAPTIVE_GCODE = "/api/cam/pocket/adaptive/gcode"
 
 SANE_PLAN = {
+    "spindle_rpm": 12000.0,  # POCKET-R9b (D26): required; no default
     "loops": [{"pts": [[0, 0], [100, 0], [100, 60], [0, 60]]}],
     "units": "mm",
     "tool_d": 6.0,

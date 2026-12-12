@@ -56,8 +56,9 @@ export interface PocketDesignV1 {
 /**
  * Operational context — the "how" (feeds/speeds, heights, path pattern).
  * Bounds enforced server-side. `strategy` is the L.1 path pattern: only "Spiral"
- * or "Lanes" are served by the adapter. No spindle field — the engine emits a
- * fixed S18000.
+ * or "Lanes" are served by the adapter. `spindle_rpm` is required by the G-code
+ * route (POCKET-R9b, D26: no default; the engine used to fix S18000).
+ * `machine_profile_id`, when given, must exist; its limits are checked (D27).
  */
 export interface PocketingContext {
   strategy?: "Spiral" | "Lanes";
@@ -68,6 +69,8 @@ export interface PocketingContext {
   plunge_rate_mm_min?: number;
   safe_z_mm?: number;
   retract_z_mm?: number;
+  spindle_rpm: number;
+  machine_profile_id?: string;
 }
 
 /** CamIntentV1 envelope for the pocketing lane. */

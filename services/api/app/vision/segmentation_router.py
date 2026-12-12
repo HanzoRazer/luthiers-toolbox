@@ -152,6 +152,7 @@ async def photo_to_gcode(
     post_processor: str = Form("GRBL", description="Post processor (post_id); unknown -> 422"),
     final_depth_mm: float = Form(..., gt=0, description="Pocket depth in mm (positive); cut in stepdown passes"),
     plunge_feed_mm_min: float = Form(..., gt=0, description="Plunge feed in mm/min"),
+    spindle_rpm: float = Form(..., gt=0, description="Spindle speed in rpm (required, no default; POCKET-R9b)"),
 ) -> PhotoToGcodeResponse:
     """Complete pipeline: Photo → AI Segmentation → DXF → G-code
 
@@ -166,6 +167,7 @@ async def photo_to_gcode(
     POCKET-R7e.)
     """
     _readiness_gate("vision_photo_to_gcode")
+    from app.cam.planner_input_error import PlannerInputError
     from app.cam.pocket_program import build_program
     from app.cam.post_profiles import _load_post_profiles
     from app.schemas.adaptive_schemas import Loop, PlanIn
@@ -268,6 +270,7 @@ async def photo_to_gcode(
             feed_z=plunge_feed_mm_min,
             safe_z=5.0,
             z_rough=-final_depth_mm,
+            spindle_rpm=spindle_rpm,
         )
 
         # Call planner
@@ -294,7 +297,7 @@ async def photo_to_gcode(
         cam_stats = stats
 
         # POCKET-R8d: the one program builder (post header with spindle on, one G21, one M30)
-        gcode_content = build_program(list(moves), post_processor)
+        gcode_content = build_program(list(moves), post_processor, spindle_rpm)
 
         # Store G-code in CAS
         gcode_bytes = gcode_content.encode("utf-8")
@@ -307,6 +310,8 @@ async def photo_to_gcode(
         gcode_url = _blob_download_url(attachment.sha256)
     except HTTPException:
         raise
+    except PlannerInputError as e:  # POCKET-R9b: a builder refusal is 422, not ok:false
+        raise HTTPException(422, {"reason": "PLANNER_INPUT_OUT_OF_RANGE", "message": str(e)}) from e
     except (KeyError, ValueError, TypeError, OSError, RuntimeError) as e:  # WP-1: governance catch-all — HTTP endpoint
         return PhotoToGcodeResponse(
             ok=False,

@@ -164,6 +164,7 @@ class TestAdaptiveGcodeGeneration:
         response = api_client.post(
             "/api/cam/pocket/adaptive/gcode",
             json={
+                "spindle_rpm": 12000,  # POCKET-R9b (D26): required; no default
                 "loops": [sample_pocket_loops[0]],
                 "tool_d": 6.0,
                 "feed_z": 300,  # POCKET-R6b: required by /gcode
@@ -196,6 +197,7 @@ class TestAdaptiveGcodeGeneration:
         response = api_client.post(
             "/api/cam/pocket/adaptive/gcode",
             json={
+                "spindle_rpm": 12000,  # POCKET-R9b (D26): required; no default
                 "loops": [sample_pocket_loops[0]],
                 "tool_d": 6.0,
                 "feed_z": 300,  # POCKET-R6b: required by /gcode
@@ -221,6 +223,7 @@ class TestAdaptiveGcodeGeneration:
         climb_resp = api_client.post(
             "/api/cam/pocket/adaptive/gcode",
             json={
+                "spindle_rpm": 12000,  # POCKET-R9b (D26): required; no default
                 "loops": [sample_pocket_loops[0]],
                 "tool_d": 6.0,
                 "feed_z": 300,  # POCKET-R6b: required by /gcode
@@ -232,6 +235,7 @@ class TestAdaptiveGcodeGeneration:
         conv_resp = api_client.post(
             "/api/cam/pocket/adaptive/gcode",
             json={
+                "spindle_rpm": 12000,  # POCKET-R9b (D26): required; no default
                 "loops": [sample_pocket_loops[0]],
                 "tool_d": 6.0,
                 "feed_z": 300,  # POCKET-R6b: required by /gcode
@@ -366,6 +370,7 @@ class TestAdaptiveValidation:
         response = api_client.post(
             "/api/cam/pocket/adaptive/gcode",
             json={
+                "spindle_rpm": 12000,  # POCKET-R9b (D26): required; no default
                 "loops": [sample_pocket_loops[0]],
                 "tool_d": 6.0,
                 "feed_z": 300,  # POCKET-R6b: required by /gcode
@@ -489,6 +494,7 @@ class TestAdaptiveIntegration:
         gcode_resp = api_client.post(
             "/api/cam/pocket/adaptive/gcode",
             json={
+                "spindle_rpm": 12000,  # POCKET-R9b (D26): required; no default
                 "loops": sample_pocket_loops,
                 "tool_d": 6.0,
                 "feed_z": 300,  # POCKET-R6b: required by /gcode

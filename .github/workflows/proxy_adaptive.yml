@@ -152,7 +152,8 @@ jobs:
             "feed_z": 300,
             "safe_z": 5,
             "z_rough": -1.5,
-            "post_id": "GRBL"
+            "post_id": "GRBL",
+            "spindle_rpm": 12000
           }
           JSON
 

@@ -21,7 +21,8 @@ from _gcode_judge import judge_pocket
 ROUTE = "/api/vision/photo-to-gcode"
 RECT = [(0.0, 0.0), (100.0, 0.0), (100.0, 60.0), (0.0, 60.0)]
 ASK = dict(tool_diameter_mm=6, stepover=0.45, stepdown_mm=3, feed_rate_mm_min=500,
-           post_processor="LinuxCNC", final_depth_mm=9, plunge_feed_mm_min=100)
+           post_processor="LinuxCNC", final_depth_mm=9, plunge_feed_mm_min=100,
+           spindle_rpm=12000)  # POCKET-R9b (D26): required
 SPINDLE_ON = re.compile(r"^\s*M0*[34]\b", re.I)
 PROGRAM_END = re.compile(r"^\s*M0*(2|30)\b", re.I)
 
@@ -117,7 +118,7 @@ def test_the_post_header_is_the_one_asked_for(route):
     assert "(Mach4 CNC Controller)" in text and "(POST=Mach4;" in text
 
 
-@pytest.mark.parametrize("missing", ["final_depth_mm", "plunge_feed_mm_min"])
+@pytest.mark.parametrize("missing", ["final_depth_mm", "plunge_feed_mm_min", "spindle_rpm"])  # spindle: POCKET-R9b
 def test_final_depth_and_plunge_feed_are_required(route, missing):
     r, text = route(**{missing: None})
     assert r.status_code == 422, r.text

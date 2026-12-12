@@ -8,6 +8,7 @@
  */
 
 import { ref, computed, onUnmounted } from 'vue'
+import { SPINDLE_RPM_REQUIRED, validSpindleRpm } from '@/utils/spindleRpm'
 import { api } from '@/services/apiBase'
 
 // Types
@@ -85,6 +86,8 @@ export interface CamParams {
   layer_name: string
   climb: boolean
   margin: number
+  /** POCKET-R9b (D26): typed by the user; '' until then. No default. */
+  spindle_rpm: number | ''
 }
 
 export interface RmosResult {
@@ -151,6 +154,7 @@ export function useBlueprintWorkflow(options: BlueprintWorkflowOptions = {}) {
     layer_name: 'GEOMETRY',
     climb: true,
     margin: 0.0,
+    spindle_rpm: '',
   })
 
   // Export state
@@ -554,6 +558,10 @@ export function useBlueprintWorkflow(options: BlueprintWorkflowOptions = {}) {
   // Phase 3: Send to CAM
   const sendToCAM = async (): Promise<boolean> => {
     if (!vectorizedGeometry.value?.dxf_path) return false
+    if (validSpindleRpm(camParams.value.spindle_rpm) === null) {
+      setError(SPINDLE_RPM_REQUIRED)
+      return false
+    }
 
     try {
       isSendingToCAM.value = true

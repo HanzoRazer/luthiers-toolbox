@@ -41,6 +41,7 @@ def generate_for_post(client, req_base: dict, post_id: str, golden_dir: Path) ->
     req = req_base.copy()
     req["post_id"] = post_id
     req["units"] = "mm"
+    req["spindle_rpm"] = 18000  # POCKET-R9b (D26): required; the golden fixtures were cut at 18000
 
     print(f"  Generating G-code for {post_id}...")
     gcode_resp = client.post("/api/cam/pocket/adaptive/gcode", json=req)

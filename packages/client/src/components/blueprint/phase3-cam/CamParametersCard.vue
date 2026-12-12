@@ -3,7 +3,9 @@
  * CamParametersCard.vue - CAM parameter inputs and generate button
  * Extracted from Phase3CamPanel.vue
  */
+import { computed } from "vue";
 import type { CamParams } from "@/composables/useBlueprintWorkflow";
+import { validSpindleRpm } from "@/utils/spindleRpm";
 
 const props = defineProps<{
   camParams: CamParams;
@@ -18,6 +20,9 @@ const emit = defineEmits<{
 function updateParam<K extends keyof CamParams>(key: K, value: CamParams[K]) {
   emit("update:camParams", { ...props.camParams, [key]: value });
 }
+
+// POCKET-R9b (D26): no request without a typed spindle speed
+const hasSpindleRpm = computed(() => validSpindleRpm(props.camParams.spindle_rpm) !== null);
 </script>
 
 <template>
@@ -92,10 +97,24 @@ function updateParam<K extends keyof CamParams>(key: K, value: CamParams[K]) {
           @input="updateParam('feed_z', parseInt(($event.target as HTMLInputElement).value))"
         >
       </div>
+      <div class="control-group">
+        <!-- POCKET-R9b (D26): required, starts empty, no default -->
+        <label>Spindle speed (rpm):</label>
+        <input
+          :value="camParams.spindle_rpm"
+          type="number"
+          step="100"
+          min="1"
+          required
+          placeholder="Required"
+          data-testid="spindle-rpm"
+          @input="updateParam('spindle_rpm', (($event.target as HTMLInputElement).value === '' ? '' : Number(($event.target as HTMLInputElement).value)))"
+        >
+      </div>
     </div>
 
     <button
-      :disabled="isSendingToCAM"
+      :disabled="isSendingToCAM || !hasSpindleRpm"
       class="btn-primary"
       @click="emit('send-to-cam')"
     >

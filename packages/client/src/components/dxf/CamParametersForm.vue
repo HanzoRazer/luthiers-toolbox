@@ -17,6 +17,7 @@ interface CamParams {
   layer_name: string
   climb: boolean
   margin: number
+  spindle_rpm: number | ''
 }
 
 const props = defineProps<{
@@ -109,6 +110,21 @@ function updateParam<K extends keyof CamParams>(key: K, value: CamParams[K]) {
           max="1000"
           :disabled="disabled"
           @input="updateParam('feed_z', Number(($event.target as HTMLInputElement).value))"
+        >
+      </div>
+      <div class="param">
+        <!-- POCKET-R9b (D26): required, starts empty, no default -->
+        <label>Spindle speed (rpm)</label>
+        <input
+          :value="modelValue.spindle_rpm"
+          type="number"
+          step="100"
+          min="1"
+          required
+          placeholder="Required"
+          data-testid="spindle-rpm"
+          :disabled="disabled"
+          @input="updateParam('spindle_rpm', (($event.target as HTMLInputElement).value === '' ? '' : Number(($event.target as HTMLInputElement).value)))"
         >
       </div>
       <div class="param">

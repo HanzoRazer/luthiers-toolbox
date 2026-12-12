@@ -64,7 +64,7 @@ def _rect_dxf() -> bytes:
 
 def _mvp(client, open_gate, **form):
     open_gate("rmos_mvp_dxf_to_grbl")
-    ask = dict(tool_d=6, z_rough=-6, stepdown=2, feed_xy=500, feed_z=100, safe_z=10, margin=0)
+    ask = dict(tool_d=6, z_rough=-6, stepdown=2, feed_xy=500, feed_z=100, safe_z=10, margin=0, spindle_rpm=12000)
     r = client.post(MVP, data={k: str(v) for k, v in dict(ask, **form).items()},
                     files={"file": ("p.dxf", io.BytesIO(_rect_dxf()), "application/dxf")})
     assert r.status_code == 200, r.text
@@ -110,7 +110,7 @@ def test_inline_f_posts_slow_a_corner_once(client, open_gate, post):
 
 def _gcode(client, open_gate, post="GRBL", extra=None, **override):
     open_gate("adaptive_pocket_gcode")
-    body = {"loops": [{"pts": RECT_100x60}], "tool_d": 6.0, "feed_z": 300.0, "z_rough": -3.0, "stepdown": 1.5,
+    body = {"loops": [{"pts": RECT_100x60}], "tool_d": 6.0, "feed_z": 300.0, "z_rough": -3.0, "stepdown": 1.5, "spindle_rpm": 12000.0,
             "post_id": post, "adaptive_feed_override": override or None, **(extra or {})}
     return client.post(GCODE, json=body)
 
@@ -135,7 +135,7 @@ def test_a_request_may_not_supply_m_code_text(client, open_gate, post, override)
 
 def test_batch_export_refuses_m_code_text_too(client, open_gate):
     open_gate("adaptive_pocket_batch_export")
-    body = {"loops": [{"pts": RECT_100x60}], "tool_d": 6.0, "feed_z": 300.0, "z_rough": -3.0, "stepdown": 1.5,
+    body = {"loops": [{"pts": RECT_100x60}], "tool_d": 6.0, "feed_z": 300.0, "z_rough": -3.0, "stepdown": 1.5, "spindle_rpm": 12000.0,
             "post_id": "LinuxCNC", "adaptive_feed_override": {"mcode_start": "M52 P0.1"}}
     r = client.post("/api/cam/pocket/adaptive/batch_export", json=body)
     assert r.status_code == 422, r.text
@@ -147,7 +147,7 @@ def test_guard_linuxcnc_keeps_its_own_mcodes(client, open_gate):
     import app.routers.adaptive.gcode_router  # noqa: F401  (route registered)
 
     open_gate("adaptive_pocket_gcode")
-    body = {"loops": [{"pts": RECT_100x60}], "tool_d": 6.0, "feed_z": 300.0, "z_rough": -3.0, "stepdown": 1.5,
+    body = {"loops": [{"pts": RECT_100x60}], "tool_d": 6.0, "feed_z": 300.0, "z_rough": -3.0, "stepdown": 1.5, "spindle_rpm": 12000.0,
             "post_id": "LinuxCNC", "adaptive_feed_override": {"mode": "mcode"}}
     r = client.post(GCODE, json=body)
     assert r.status_code == 200, r.text
@@ -171,11 +171,8 @@ def test_guard_a_session_factor_at_the_clamp_edges_is_accepted(client, open_gate
     assert r.status_code == 200, r.text
 
 
-def test_guard_a_learned_factor_can_raise_a_cut_above_the_request(client, open_gate):
-    """Guard (passes on main too). Records today's behaviour for open item 118 (needs Ross): 1.25 lifts F1200 cuts to F1500."""
-    base = _feeds(_gcode(client, open_gate, post="LinuxCNC").text, plunge=False)
-    learned = _feeds(_gcode(client, open_gate, post="LinuxCNC", extra={"session_override_factor": 1.25}).text, plunge=False)
-    assert max(learned) == pytest.approx(max(base) * 1.25)
+# The +25% guard for open item 118 was removed in POCKET-R9b: Ross ruled that a learned
+# factor may slow a cut but raise it only on an explicit opt-in (test_pocket_r9b_spindle_limits.py).
 
 
 # --- the floor rule itself -----------------------------------------------------------

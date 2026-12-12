@@ -11,7 +11,7 @@ Follows the wood-data ValueError discipline. Reconstructed from preserved byteco
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Literal, Tuple
+from typing import Any, Dict, List, Literal, Optional, Tuple
 
 from app.rmos.cam.schemas_intent import CamIntentV1
 
@@ -36,6 +36,9 @@ class PocketIntentAdaptation:
     pocket_depth_mm: float
     finish_pass: bool
     finish_allowance_mm: float
+    # POCKET-R9b: read here, required by the G-code route (D26); the profile is optional (D27).
+    spindle_rpm: Optional[float] = None
+    machine_profile_id: Optional[str] = None
     issues: List[Dict[str, str]] = field(default_factory=list)
 
 
@@ -110,6 +113,8 @@ def pocket_params_from_intent(intent: CamIntentV1) -> PocketIntentAdaptation:
     plunge_rate = _extract_context_float(context, "plunge_rate_mm_min", default=500.0, ge=50.0, le=2000.0)
     safe_z = _extract_context_float(context, "safe_z_mm", default=5.0, ge=1.0, le=50.0)
     retract_z = _extract_context_float(context, "retract_z_mm", default=2.0, ge=0.5, le=25.0)
+    spindle_rpm = _extract_context_float(context, "spindle_rpm", default=None, ge=1.0)  # no default (D26)
+    machine_profile_id = _extract_context_str(context, "machine_profile_id", default=None)
 
     return PocketIntentAdaptation(
         loops=loops,
@@ -126,5 +131,7 @@ def pocket_params_from_intent(intent: CamIntentV1) -> PocketIntentAdaptation:
         pocket_depth_mm=design.pocket_depth_mm,
         finish_pass=design.finish_pass,
         finish_allowance_mm=design.finish_allowance_mm,
+        spindle_rpm=spindle_rpm,
+        machine_profile_id=machine_profile_id,
         issues=[],
     )

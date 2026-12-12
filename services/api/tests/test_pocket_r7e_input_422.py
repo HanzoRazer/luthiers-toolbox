@@ -114,13 +114,13 @@ def open_gate(monkeypatch):
 
 
 def test_gcode_still_answers_409_first(client):
-    r = client.post("/api/cam/pocket/adaptive/gcode", json={**BODY, "feed_z": 300.0, "margin": -1})
+    r = client.post("/api/cam/pocket/adaptive/gcode", json={**BODY, "feed_z": 300.0, "spindle_rpm": 12000.0, "margin": -1})
     assert r.status_code == 409, r.text
 
 
 def test_gcode_behind_an_open_gate_refuses_with_422(client, open_gate):
     open_gate("adaptive_pocket_gcode")
-    r = client.post("/api/cam/pocket/adaptive/gcode", json={**BODY, "feed_z": 300.0, "margin": -1})
+    r = client.post("/api/cam/pocket/adaptive/gcode", json={**BODY, "feed_z": 300.0, "spindle_rpm": 12000.0, "margin": -1})
     _refused(r, ("non-negative",))
 
 

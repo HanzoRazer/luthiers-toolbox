@@ -45,7 +45,7 @@
 
         <!-- Generate Button -->
         <button
-          :disabled="!dxfFile || isGenerating"
+          :disabled="!dxfFile || isGenerating || !hasSpindleRpm"
           :class="styles.btnGenerateFull"
           @click="generateGcode"
         >
@@ -355,6 +355,7 @@ const {
   result,
   error,
   generateGcode,
+  hasSpindleRpm,
   // Download
   canDownload,
   downloadGcode,

@@ -70,6 +70,7 @@ def _get_gcode_for_post(client, dxf_path: Path, post_id: str) -> str:
     req = plan_resp.json()["request"]
     req["post_id"] = post_id
     req["units"] = "mm"
+    req["spindle_rpm"] = 18000  # POCKET-R9b (D26): required; the golden fixtures were cut at 18000
 
     # Step 2: plan → gcode
     gcode_resp = client.post("/api/cam/pocket/adaptive/gcode", json=req)

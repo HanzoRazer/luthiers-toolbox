@@ -33,6 +33,8 @@ from ...cam.adaptive_core_l1 import (
 )
 from ...cam.adaptive_core_l2 import plan_adaptive_l2
 from ...cam.feed_caps import capped_feed, session_factor  # POCKET-R9a (D24; Live Learn clamp)
+from ...cam.machine_limits import enforce_machine_limits  # POCKET-R9b (D27)
+from .helpers import load_machine_profile  # POCKET-R9b (D27)
 from ...cam.pocket_links import depth_passes, split_runs
 from .planner_input_422 import PLANNER_INPUT_OUT_OF_RANGE, _planner_input_errors_as_422  # noqa: F401 (POCKET-R7e)
 from ...cam.feedtime import estimate_time
@@ -42,7 +44,6 @@ from ...cam.feedtime_l3 import (
 )
 from ...cam.stock_ops import rough_mrr_estimate
 from ...services.jobint_artifacts import build_jobint_payload
-from ..machines_consolidated_router import get_profile
 from .trochoid_refusal import refuse_trochoids
 
 # Import run artifact persistence (OPERATION lane requirement)
@@ -265,7 +266,9 @@ def _build_moves_with_slowdown(
         session_f = session_factor(body.session_override_factor)  # outside 0.8-1.25 -> 422 (was silently ignored)
         for mv in moves:
             if mv.get("code") == "G1" and "f" in mv and ("x" in mv or "y" in mv):
-                mv["f"] = capped_feed(max(mv["f"], mv["f"] * session_f), mv["f"] * session_f, 100.0)  # D24; up to +25%: row 118
+                # D24; above the request only on opt-in (open item 118, Ross's ruling)
+                asked = max(mv["f"], mv["f"] * session_f) if body.session_override_may_raise else mv["f"]
+                mv["f"] = capped_feed(asked, mv["f"] * session_f, 100.0)
                 if "meta" not in mv:
                     mv["meta"] = {}
                 mv["meta"]["session_override"] = round(session_f, 3)
@@ -296,19 +299,13 @@ def _compute_move_stats(
 def _apply_jerk_tagging(
     moves: List[Dict[str, Any]],
     body: PlanIn,
+    profile: Any,
 ) -> Tuple[List[Dict[str, Any]], Any, Dict[str, int]]:
-    """Load machine profile and apply jerk-aware time tagging if configured.
+    """Apply jerk-aware time tagging with the machine profile, if any.
 
     Returns:
         (final_moves, t_jerk_or_None, bottleneck_caps)
     """
-    profile = None
-    if body.machine_profile_id:
-        try:
-            profile = get_profile(body.machine_profile_id)
-        except (KeyError, FileNotFoundError, ValueError):
-            profile = None
-
     t_jerk = None
     caps: Dict[str, int] = {"feed_cap": 0, "accel": 0, "jerk": 0, "none": 0}
 
@@ -385,6 +382,7 @@ def plan(body: PlanIn) -> PlanOut:
     """
     _validate_plan_inputs(body)
     refuse_trochoids(body)  # POCKET-R5
+    profile = load_machine_profile(body.machine_profile_id)  # POCKET-R9b (D27): unknown -> 422
 
     plan_request_dict = body.model_dump(mode="json")
     request_hash = sha256_of_obj(plan_request_dict)
@@ -415,7 +413,8 @@ def plan(body: PlanIn) -> PlanOut:
     moves = _build_moves_with_slowdown(pts, body)
     length, tight_segments, trochoid_arcs = _compute_move_stats(moves)
     t_classic = estimate_time(moves, body.feed_xy, plunge_f=body.feed_z, rapid_f=body.machine_rapid)
-    moves, t_jerk, caps = _apply_jerk_tagging(moves, body)
+    enforce_machine_limits(profile, moves, body.spindle_rpm)  # D27: 422 naming each limit
+    moves, t_jerk, caps = _apply_jerk_tagging(moves, body, profile)
 
     # --- Statistics ---
     area = polygon_area(loops[0])
