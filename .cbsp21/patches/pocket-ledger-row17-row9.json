@@ -1,0 +1,38 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1.0,
+  "patch_id": "pocket-ledger-row17-row9",
+  "title": "Close pocket ledger row 17 and move row 9 to step 12b",
+  "intent": "Ledger only. Row 17 records Ross's production check that the live adaptive pocket route returns 409 before a toolpath is built. Row 9's due date moves from step 8a to step 12b because Ross ruled during 9b that use_trochoids removal waits until 12b.",
+  "change_type": "docs",
+  "behavior_change": "none",
+  "risk_level": "low",
+  "risk_notes": "No route, generator, or program changes. Row 17 leaves the reopen gate. Row 9 stays open and still due before a pocket reopen, now at step 12b rather than step 8a.",
+  "base_sha": "5e35b052dce27972053af9a2128e7b4dcaa20bb9",
+  "scope": {
+    "paths_in_scope": [
+      "services/api/tests/pocket_open_items.json"
+    ],
+    "files_expected_to_change": [
+      "services/api/tests/pocket_open_items.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "services/api/tests/pocket_open_items.json only. Row 17 status CLOSED, closed by Ross Echols on 2026-12-12, with the production 409 evidence. Row 9 due_by changes from step 8a to step 12b. No other row changes.",
+    "why_not_redundant": "Row 17 was still PROPOSED with closed null, and row 9 was still due at step 8a. Neither fact was recorded on main 5e35b052."
+  },
+  "verification": {
+    "commands_run": [
+      "cd services/api && python -m pytest tests/test_pocket_open_items.py -q --no-cov: 29 passed. With evidence and no how, item-17 failed: say what was checked, or why it won't be fixed. how repeats the evidence text."
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "Close row 17 on the production 409 check. Move row 9's due date to step 12b.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}
