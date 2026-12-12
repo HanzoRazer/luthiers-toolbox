@@ -99,6 +99,7 @@ def test_mvp_dxf_to_gcode_grbl_golden_snapshot():
     # Step 2: plan request -> gcode (GRBL)
     req["post_id"] = "GRBL"
     req["units"] = "mm"
+    req["spindle_rpm"] = 18000  # POCKET-R9b (D26): required; the golden fixtures were cut at 18000
 
     gcode_resp = client.post("/api/cam/pocket/adaptive/gcode", json=req)
     assert gcode_resp.status_code == 200, gcode_resp.text

@@ -131,7 +131,8 @@ jobs:
             "feed_z": 300,
             "safe_z": 5,
             "z_rough": -1.5,
-            "post_id": "GRBL"
+            "post_id": "GRBL",
+            "spindle_rpm": 12000  # POCKET-R9b (D26): required, no default
           }
           
           req = urllib.request.Request(
@@ -459,7 +460,8 @@ jobs:
             "use_trochoids": True,
             "trochoid_radius": 1.5,
             "trochoid_pitch": 3.0,
-            "jerk_aware": False
+            "jerk_aware": False,
+            "spindle_rpm": 12000  # POCKET-R9b (D26): required, no default
           }
           
           def fetch_gcode(post_id):
@@ -534,7 +536,8 @@ jobs:
             "use_trochoids": True,
             "trochoid_radius": 1.5,
             "trochoid_pitch": 3.0,
-            "jerk_aware": False
+            "jerk_aware": False,
+            "spindle_rpm": 12000  # POCKET-R9b (D26): required, no default
           }
           
           req = urllib.request.Request(
@@ -622,6 +625,7 @@ jobs:
             "safe_z": 5,
             "z_rough": -1.5,
             "post_id": "LinuxCNC",  # names M52 codes; GRBL has none (POCKET-R9a, D25)
+            "spindle_rpm": 12000,  # POCKET-R9b (D26): required, no default
             "use_trochoids": True,
             "trochoid_radius": 1.5,
             "trochoid_pitch": 3.0,
@@ -686,6 +690,7 @@ jobs:
             "safe_z": 5,
             "z_rough": -1.5,
             "post_id": "LinuxCNC",  # names M52 codes; GRBL has none (POCKET-R9a, D25)
+            "spindle_rpm": 12000,  # POCKET-R9b (D26): required, no default
             "use_trochoids": True,
             "trochoid_radius": 1.5,
             "trochoid_pitch": 3.0,
@@ -1487,7 +1492,8 @@ jobs:
             "feed_z": 300,
             "stepover": 0.45,
             "stepdown": 1.5,
-            "post_id": "GRBL"
+            "post_id": "GRBL",
+            "spindle_rpm": 12000  # POCKET-R9b (D26): required, no default
           }
           
           req_base = urllib.request.Request(
@@ -1500,7 +1506,8 @@ jobs:
             nc_base = r.read().decode()
           
           # Generate scaled G-code (session override = 1.2)
-          body_scaled = {**body_base, "session_override_factor": 1.2}
+          # POCKET-R9b (open item 118): a learned factor raises a cut only on opt-in
+          body_scaled = {**body_base, "session_override_factor": 1.2, "session_override_may_raise": True}
           
           req_scaled = urllib.request.Request(
             "http://127.0.0.1:8000/api/cam/pocket/adaptive/gcode",

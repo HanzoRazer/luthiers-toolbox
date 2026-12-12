@@ -77,7 +77,8 @@ def test_plan_refuses_a_feed_z_that_cannot_move(bad):
 
 
 def test_session_override_leaves_plunges_alone():
-    moves = _plan(feed_z=FEED_Z, session_override_factor=1.25)["moves"]  # 1.5 is outside the Live Learn clamp since POCKET-R9a
+    # 1.5 is outside the Live Learn clamp since POCKET-R9a; raising a cut needs the opt-in since POCKET-R9b (row 118)
+    moves = _plan(feed_z=FEED_Z, session_override_factor=1.25, session_override_may_raise=True)["moves"]
     assert {m["f"] for m in _plunges(moves)} == {FEED_Z}
     base = [m["f"] for m in _cuts(_plan(feed_z=FEED_Z)["moves"])]
     scaled = [m["f"] for m in _cuts(moves)]
@@ -152,7 +153,7 @@ def test_intent_gcode_plunges_at_the_plunge_rate(client, open_gate):
     open_gate("pocketing_intent_gcode")
     pts = [{"x": x, "y": y} for x, y in RECT_100x60]
     body = {"mode": "router_3axis", "units": "mm",
-            "context": {"stepdown_mm": 2.0, "plunge_rate_mm_min": FEED_Z, "feed_rate_mm_min": FEED_XY},
+            "context": {"stepdown_mm": 2.0, "plunge_rate_mm_min": FEED_Z, "feed_rate_mm_min": FEED_XY, "spindle_rpm": 12000.0},
             "options": {},
             "design": {"boundary": pts, "islands": [], "pocket_depth_mm": 4.0,
                        "tool_diameter_mm": 6.0, "stepover_percent": 45.0}}
@@ -183,7 +184,7 @@ def test_gcode_request_without_feed_z_is_refused_by_validation(client):
 
 
 def test_gcode_request_with_feed_z_still_reaches_the_readiness_gate(client):
-    r = client.post("/api/cam/pocket/adaptive/gcode", json={**GCODE_BODY, "feed_z": FEED_Z})
+    r = client.post("/api/cam/pocket/adaptive/gcode", json={**GCODE_BODY, "feed_z": FEED_Z, "spindle_rpm": 12000.0})
     assert r.status_code == 409, r.text
 
 

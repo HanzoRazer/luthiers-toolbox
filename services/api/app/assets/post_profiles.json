@@ -7,7 +7,6 @@
       "G90",
       "G17",
       "G21",
-      "M3 S18000",
       "G4 P2"
     ],
     "footer": [
@@ -17,8 +16,7 @@
     ],
     "adaptive_feed": {
       "mode": "comment",
-      "slowdown_threshold": 0.95,
-      "inline_min_f": 120
+      "slowdown_threshold": 0.95
     }
   },
   {
@@ -29,7 +27,6 @@
       "G90",
       "G17",
       "G21",
-      "M3 S18000",
       "G4 P2"
     ],
     "footer": [
@@ -39,8 +36,7 @@
     ],
     "adaptive_feed": {
       "mode": "inline_f",
-      "slowdown_threshold": 0.9,
-      "inline_min_f": 100
+      "slowdown_threshold": 0.9
     }
   },
   {
@@ -51,7 +47,6 @@
       "G90",
       "G17",
       "G21",
-      "M3 S18000",
       "G4 P2"
     ],
     "footer": [
@@ -62,7 +57,6 @@
     "adaptive_feed": {
       "mode": "mcode",
       "slowdown_threshold": 0.9,
-      "inline_min_f": 100,
       "mcode_start": "M52 P0.7",
       "mcode_end": "M52 P1.0"
     }
@@ -75,7 +69,6 @@
       "G90",
       "G17",
       "G21",
-      "M3 S18000",
       "G4 P2"
     ],
     "footer": [
@@ -85,8 +78,7 @@
     ],
     "adaptive_feed": {
       "mode": "inline_f",
-      "slowdown_threshold": 0.92,
-      "inline_min_f": 100
+      "slowdown_threshold": 0.92
     }
   },
   {
@@ -97,7 +89,6 @@
       "G90",
       "G17",
       "G21",
-      "M3 S18000",
       "G4 P2"
     ],
     "footer": [
@@ -107,8 +98,7 @@
     ],
     "adaptive_feed": {
       "mode": "comment",
-      "slowdown_threshold": 0.95,
-      "inline_min_f": 120
+      "slowdown_threshold": 0.95
     }
   }
 ]

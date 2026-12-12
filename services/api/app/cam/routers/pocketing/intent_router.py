@@ -17,7 +17,7 @@ from __future__ import annotations
 import logging
 import math
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, HTTPException, Body
 from pydantic import BaseModel, Field
@@ -31,6 +31,9 @@ from app.rmos.cam.normalize_intent import (
 )
 from app.cam.pocketing import validate_pocket_design, pocket_params_from_intent
 from app.cam.pocket_links import depth_passes
+from app.cam.machine_limits import enforce_machine_limits, spindle_line
+from app.cam.planner_input_error import PlannerInputError
+from app.routers.adaptive.helpers import load_machine_profile
 
 try:
     from app.cam.pocketing.feasibility import (
@@ -132,8 +135,24 @@ def _estimate_time(
     return round(cut_time + plunge_time, 1)
 
 
+def _spindle_and_profile(adaptation: Any) -> Tuple[str, Optional[Dict[str, Any]]]:
+    """POCKET-R9b: the spindle line (D26, speed required) and the machine profile, if one is named (D27)."""
+    try:
+        return spindle_line(adaptation.spindle_rpm), load_machine_profile(adaptation.machine_profile_id)
+    except PlannerInputError as e:
+        raise HTTPException(status_code=422, detail={"error": "ADAPTER_ERROR", "message": f"context: {e}"})
+
+
+def _enforce_limits_or_422(profile: Optional[Dict[str, Any]], moves: List[Dict[str, Any]], spindle_rpm: Optional[float]) -> None:
+    """POCKET-R9b (D27): feed, travel and spindle against the profile; 422 MACHINE_LIMITS naming each limit."""
+    try:
+        enforce_machine_limits(profile, moves, spindle_rpm)
+    except PlannerInputError as e:
+        raise HTTPException(status_code=422, detail={"error": "MACHINE_LIMITS", "message": str(e)})
+
+
 @router.post("/intent-gcode", response_model=PocketingIntentResponse)
-async def generate_pocketing_intent_gcode(intent: CamIntentV1 = Body(..., examples=[{'mode': 'router_3axis', 'units': 'mm', 'context': {}, 'options': {}, 'design': {'boundary': [{'x': 0.0, 'y': 0.0}, {'x': 100.0, 'y': 0.0}, {'x': 100.0, 'y': 60.0}, {'x': 0.0, 'y': 60.0}], 'islands': [], 'pocket_depth_mm': 6.0, 'tool_diameter_mm': 6.0, 'stepover_percent': 50.0}}])) -> PocketingIntentResponse:  # output sweep body, open item 64  # noqa: E501
+async def generate_pocketing_intent_gcode(intent: CamIntentV1 = Body(..., examples=[{'mode': 'router_3axis', 'units': 'mm', 'context': {'spindle_rpm': 12000.0}, 'options': {}, 'design': {'boundary': [{'x': 0.0, 'y': 0.0}, {'x': 100.0, 'y': 0.0}, {'x': 100.0, 'y': 60.0}, {'x': 0.0, 'y': 60.0}], 'islands': [], 'pocket_depth_mm': 6.0, 'tool_diameter_mm': 6.0, 'stepover_percent': 50.0}}])) -> PocketingIntentResponse:  # output sweep body, open item 64  # noqa: E501
     """
     Generate adaptive pocket-clearing G-code from CamIntentV1.
 
@@ -201,6 +220,9 @@ async def generate_pocketing_intent_gcode(intent: CamIntentV1 = Body(..., exampl
         adaptation = pocket_params_from_intent(normalized)
     except ValueError as e:
         raise HTTPException(status_code=422, detail={"error": "ADAPTER_ERROR", "message": str(e)})
+
+    # Step 4b (POCKET-R9b): spindle speed required (D26); a given machine profile must exist (D27)
+    spindle, profile = _spindle_and_profile(adaptation)
 
     boundary = adaptation.loops[0]
     islands = adaptation.loops[1:]
@@ -273,13 +295,15 @@ async def generate_pocketing_intent_gcode(intent: CamIntentV1 = Body(..., exampl
             f"(Islands: {len(islands)})",
             "G90 (Absolute positioning)",
             "G21 (Units: mm)",
-            "M3 S18000 (Spindle on)",
-            "G4 P2 (Dwell for spindle)",
             f"G0 Z{adaptation.safe_z:.3f} (Safe height)",
+            f"{spindle} (Spindle on)",  # POCKET-R9b (D26): after units and safe Z, before the first cut
+            "G4 P2 (Dwell for spindle)",
         ]
+        all_moves: List[Dict[str, Any]] = []
         for p, z in enumerate(depths, 1):
             lines.append(f"(--- Pass {p}: Z = {z:.3f} ---)")
             moves = to_toolpath(path, adaptation.feed_xy, z, adaptation.safe_z, feed_z=adaptation.plunge_rate)
+            all_moves.extend(moves)
             lines.extend(_moves_to_gcode(moves))
         lines.append("M5 (Spindle off)")
         lines.append("M30 (Program end)")
@@ -309,6 +333,9 @@ async def generate_pocketing_intent_gcode(intent: CamIntentV1 = Body(..., exampl
                 "message": f"L.1 toolpath generation failed: {str(e)}",
             },
         )
+
+    # Step 7b (POCKET-R9b, D27): feed, travel and spindle against the profile, if given
+    _enforce_limits_or_422(profile, all_moves, adaptation.spindle_rpm)
 
     # Step 8: Persist
     gcode_hash = sha256_of_text(gcode)

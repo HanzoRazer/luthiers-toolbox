@@ -45,14 +45,16 @@ def _square_points():
 
 def _adaptive_body():
     return {"loops": [{"pts": RECT}], "tool_d": TOOL, "stepover": 0.4,
-            "stepdown": 2.0, "z_rough": -6.0, "feed_xy": 1200.0, "feed_z": 300.0, "safe_z": 5.0}
+            "stepdown": 2.0, "z_rough": -6.0, "feed_xy": 1200.0, "feed_z": 300.0, "safe_z": 5.0,
+            "spindle_rpm": 12000.0}  # POCKET-R9b (D26): required, else 422 before the gate
 
 
 #: route key -> (path, request kwargs, [(module, attribute) the handler reaches first])
 ROUTES = {
     "rmos_mvp_dxf_to_grbl": (
         "/api/rmos/wrap/mvp/dxf-to-grbl",
-        lambda: {"files": {"file": ("p.dxf", io.BytesIO(b"0\nEOF\n"), "application/dxf")}},
+        lambda: {"files": {"file": ("p.dxf", io.BytesIO(b"0\nEOF\n"), "application/dxf")},
+                 "data": {"spindle_rpm": "12000"}},  # POCKET-R9b (D26): required
         [("app.rmos.mvp_router", "put_bytes_attachment"),
          ("app.routers.adaptive.plan_router", "plan")],
     ),
@@ -72,7 +74,7 @@ ROUTES = {
         # POCKET-R8d: final depth and plunge feed are required; without them the
         # request is 422 before the gate, and the 409 check would not test the gate
         lambda: {"files": {"file": ("p.png", io.BytesIO(b"\x89PNG\r\n"), "image/png")},
-                 "data": {"final_depth_mm": "6", "plunge_feed_mm_min": "300"}},
+                 "data": {"final_depth_mm": "6", "plunge_feed_mm_min": "300", "spindle_rpm": "12000"}},
         [("app.vision.segmentation_router", "put_bytes_attachment"),
          ("app.routers.adaptive.plan_router", "plan")],
     ),

@@ -77,7 +77,7 @@ async def dxf_to_grbl(
     climb: bool = Form(True),
     margin: float = Form(0.0),
     post_id: str = Form("GRBL"),  # POCKET-R8b: unknown -> 422
-    spindle_rpm: int = Form(18000, ge=0, le=30000),
+    spindle_rpm: int = Form(..., gt=0, le=30000, examples=[12000]),  # POCKET-R9b (D26): required, no default
     spindle_dwell_ms: int = Form(2000, ge=0, le=10000),
 ) -> Dict[str, Any]:
     """
@@ -87,12 +87,13 @@ async def dxf_to_grbl(
     Creates RMOS run artifact with full attachment persistence.
 
     Spindle control:
-        spindle_rpm: Spindle speed in RPM (default 18000 for wood routing).
-                     Set to 0 to omit spindle commands entirely (dry run mode).
+        spindle_rpm: Spindle speed in RPM, required, > 0 (POCKET-R9b, D26:
+                     no default; the old default was 18000, and 0 was a dry
+                     run refused for any program that cuts).
         spindle_dwell_ms: Post-spindle dwell in milliseconds (default 2000).
                           Allows spindle to reach target RPM before cutting.
-        spindle_rpm 0 is a dry run: a program that would cut below Z0 is
-        refused (422), never emitted (POCKET-R8b).
+        The spindle line is written once, after safe Z and before the
+        first cut (build_program).
 
     POCKET-R8b: the program comes from build_program (post_id's header and
     footer, one program end, no trailing G0 X0 Y0); the decision reported is

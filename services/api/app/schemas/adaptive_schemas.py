@@ -29,16 +29,15 @@ class AdaptiveFeedOverride(BaseModel):
               "inherit" preserves post profile defaults
         slowdown_threshold: Threshold below which slowdown zone activates (0-1)
                            E.g., 0.95 means slowdown factor < 0.95 triggers zone
-        inline_min_f: Minimum feed rate in mm/min for inline_f mode
-                     Prevents feed rates below this value (safety)
-        mcode_start: M-code emitted at slowdown zone start (e.g., "M52 P50")
-        mcode_end: M-code emitted at slowdown zone end (e.g., "M52 P100")
+        inline_min_f: no longer accepted; any value is refused with 422
+                     (POCKET-R9b, open item 117: the planner's feed is written as given)
+        mcode_start, mcode_end: not accepted; refused with 422 (POCKET-R9a,
+                     open item 116: M-codes come from the post profile only)
 
     Example:
         >>> override = AdaptiveFeedOverride(
         ...     mode="inline_f",
         ...     slowdown_threshold=0.9,
-        ...     inline_min_f=100.0
         ... )
 
     Notes:
@@ -142,6 +141,17 @@ class PlanIn(BaseModel):
         default=None,
         description="Session-only feed scale (Live Learn)"
     )
+    # POCKET-R9b (open item 118, Ross's ruling): a learned factor may slow a cut;
+    # it raises one above the request only when the request opts in.
+    session_override_may_raise: bool = Field(
+        default=False,
+        description="Let a session_override_factor above 1.0 raise cut feeds above the request"
+    )
+    # POCKET-R9b (D27): checked against machine_profile_id's spindle.max_rpm when given.
+    spindle_rpm: Optional[float] = Field(
+        default=None, gt=0,
+        description="Spindle speed in rpm (required on G-code requests, D26)"
+    )
 
 
 class PlanOut(BaseModel):
@@ -202,6 +212,8 @@ class GcodeIn(PlanIn):
     """
     # POCKET-R6b (D2): a G-code request must say its plunge feed; no default.
     feed_z: float = Field(..., gt=0, description="Plunge feed in mm/min (required)", examples=[300.0])
+    # POCKET-R9b (D26): the spindle speed is chosen by the request; no default.
+    spindle_rpm: float = Field(..., gt=0, description="Spindle speed in rpm (required)", examples=[12000.0])
     post_id: Optional[str] = None
     adaptive_feed_override: Optional[AdaptiveFeedOverride] = None
     job_name: Optional[str] = Field(

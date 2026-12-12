@@ -149,7 +149,7 @@ def batch_export(body: BatchExportIn) -> StreamingResponse:
                 # override. Called here, not in a nested helper, so the
                 # manufacturing-output inventory sees this route emit (R8a2).
                 moves, mode_post, override = _mode_plan(body, m)
-                z.writestr(f"{stem}_{m}.nc", build_program(moves, mode_post, feed_override=override))
+                z.writestr(f"{stem}_{m}.nc", build_program(moves, mode_post, body.spindle_rpm, feed_override=override))
 
             # Add manifest with modes list and run metadata
             manifest = {

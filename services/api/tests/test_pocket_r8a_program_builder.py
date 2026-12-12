@@ -19,7 +19,8 @@ from _gcode_judge import read_program
 from _pocket_cut_metrics import RECT_100x60
 
 POSTS = ["GRBL", "Mach4", "LinuxCNC", "PathPilot", "MASSO"]
-BODY = {"loops": [{"pts": RECT_100x60}], "tool_d": 6.0, "feed_z": 300.0, "z_rough": -3.0, "stepdown": 1.5}
+BODY = {"loops": [{"pts": RECT_100x60}], "tool_d": 6.0, "feed_z": 300.0, "z_rough": -3.0, "stepdown": 1.5,
+        "spindle_rpm": 12000.0}  # POCKET-R9b (D26): required
 END = re.compile(r"^\s*M0*(2|30)\b")
 UNITS = re.compile(r"^\s*G2[01]\b")
 
@@ -98,7 +99,7 @@ def test_unknown_post_raises():
     from app.cam.pocket_program import build_program
 
     with pytest.raises(PlannerInputError, match="Unknown post_id"):
-        build_program(MOVES, "NoSuchPost")
+        build_program(MOVES, "NoSuchPost", 12000)
 
 
 def test_spindle_rpm_sets_the_s_word():
@@ -108,21 +109,24 @@ def test_spindle_rpm_sets_the_s_word():
     assert [l for l in text.splitlines() if re.match(r"^\s*M0*3(?!\d)", l)] == ["M3 S12000"]
 
 
-def test_dry_run_refuses_a_cut_below_z0():
+# POCKET-R9b (D26) replaced the two dry-run tests: spindle_rpm=0 used to drop the
+# spindle line (and was refused for any program that cuts); now there is no dry run.
+@pytest.mark.parametrize("rpm", [0, -1, None])
+def test_a_spindle_speed_of_zero_or_none_is_refused(rpm):
     from app.cam.planner_input_error import PlannerInputError
     from app.cam.pocket_program import build_program
 
-    with pytest.raises(PlannerInputError, match="dry run"):
-        build_program(MOVES, "GRBL", spindle_rpm=0)
+    with pytest.raises(PlannerInputError, match="spindle_rpm is required"):
+        build_program(MOVES, "GRBL", spindle_rpm=rpm)
 
 
-def test_dry_run_above_z0_has_no_spindle_on():
+def test_a_program_that_cuts_nothing_is_refused():
+    from app.cam.planner_input_error import PlannerInputError
     from app.cam.pocket_program import build_program
 
     air = [{"code": "G0", "z": 5.0}, {"code": "G0", "x": 10.0, "y": 10.0}, {"code": "G1", "x": 20.0, "y": 10.0, "f": 1200.0}]
-    text = build_program(air, "GRBL", spindle_rpm=0)
-    assert not [l for l in text.splitlines() if re.match(r"^\s*M0*[34]\b", l)]
-    _well_formed(text, "GRBL")
+    with pytest.raises(PlannerInputError, match="nothing to cut"):
+        build_program(air, "GRBL", spindle_rpm=12000)
 
 
 def test_xy_before_safe_z_is_a_defect_not_an_input_error():
@@ -130,7 +134,7 @@ def test_xy_before_safe_z_is_a_defect_not_an_input_error():
     from app.cam.pocket_program import build_program
 
     with pytest.raises(ValueError) as e:
-        build_program([{"code": "G0", "x": 1.0, "y": 1.0}] + MOVES, "GRBL")
+        build_program([{"code": "G0", "x": 1.0, "y": 1.0}] + MOVES, "GRBL", 12000)
     assert not isinstance(e.value, PlannerInputError)
 
 

@@ -85,7 +85,8 @@ def test_mvp_dxf_route_passes_its_inputs_to_the_planner(client, open_gate, monke
 
     monkeypatch.setattr(plan_module, "plan", spy)
     client.post("/api/rmos/wrap/mvp/dxf-to-grbl",
-                data={"tool_d": "6.0", "z_rough": "-4.5", "feed_xy": "777", "feed_z": "123", "rapid": "2500"},
+                data={"tool_d": "6.0", "z_rough": "-4.5", "feed_xy": "777", "feed_z": "123", "rapid": "2500",
+                      "spindle_rpm": "12000"},  # POCKET-R9b (D26): required
                 files={"file": ("p.dxf", io.BytesIO(_dxf_rect()), "application/dxf")})
     body = seen.get("body")
     assert body is not None, "the planner was never reached"

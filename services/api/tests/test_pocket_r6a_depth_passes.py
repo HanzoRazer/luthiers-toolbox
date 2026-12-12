@@ -143,7 +143,7 @@ def _gcode_depths(text):
 def test_intent_gcode_cuts_three_passes_for_2_1_at_0_7(client, open_gate):
     open_gate("pocketing_intent_gcode")
     pts = [{"x": x, "y": y} for x, y in RECT_100x60]
-    body = {"mode": "router_3axis", "units": "mm", "context": {"stepdown_mm": 0.7}, "options": {},
+    body = {"mode": "router_3axis", "units": "mm", "context": {"stepdown_mm": 0.7, "spindle_rpm": 12000.0}, "options": {},
             "design": {"boundary": pts, "islands": [], "pocket_depth_mm": 2.1,
                        "tool_diameter_mm": 6.0, "stepover_percent": 45.0}}
     r = client.post("/api/cam/pocketing/intent-gcode", json=body)

@@ -109,6 +109,7 @@ def gcode(request: Request, body: GcodeIn) -> StreamingResponse:
         program = build_program(
             plan_out["moves"],
             post_id,
+            body.spindle_rpm,  # POCKET-R9b (D26): required on the request
             feed_override=body.adaptive_feed_override.dict() if body.adaptive_feed_override else None,
         ).encode("utf-8")
     except PlannerInputError as e:  # POCKET-R9a: a builder input check (the mcode refusal is above)

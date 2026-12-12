@@ -21,7 +21,8 @@ import pytest
 from _gcode_judge import read_program
 
 ROUTE = "/api/rmos/wrap/mvp/dxf-to-grbl"
-ASK = {"tool_d": 6, "z_rough": -3, "stepdown": 3, "feed_xy": 500, "feed_z": 100, "safe_z": 10}
+ASK = {"tool_d": 6, "z_rough": -3, "stepdown": 3, "feed_xy": 500, "feed_z": 100, "safe_z": 10,
+       "spindle_rpm": 12000}  # POCKET-R9b (D26): required
 
 
 def _dxf(build, insunits=4) -> bytes:
@@ -215,7 +216,7 @@ def test_pockets_are_joined_at_safe_z_and_the_program_is_clean(post):
 
 
 def test_route_still_answers_409_first(client):
-    r = client.post(ROUTE, data={}, files={"file": ("p.dxf", io.BytesIO(b"junk"), "application/dxf")})
+    r = client.post(ROUTE, data={"spindle_rpm": "12000"}, files={"file": ("p.dxf", io.BytesIO(b"junk"), "application/dxf")})
     assert r.status_code == 409
 
 

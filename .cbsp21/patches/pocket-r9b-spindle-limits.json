@@ -1,0 +1,434 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POCKET-R9b",
+  "title": "fix(pocket): the request names the spindle speed, written once after safe Z; machine limits checked; learned factors may not raise feeds; inline_min_f removed (POCKET-R9b)",
+  "intent": "Pocket plan step 9b (Ross's GO and rulings, 2026-12-11). D26: no default spindle speed anywhere; every pocket G-code request names spindle_rpm, and the program writes exactly one 'M3 S<ceil(rpm)>' after the first move to safe Z and before the first cut. D27: a named machine profile must exist (422) and the job is checked against its feed, travel and spindle limits. Row 118: a learned session factor may slow a feed but not raise it unless the request opts in (session_override_may_raise). Row 117: inline_min_f removed from the post profiles and refused with 422 if sent. Rulings: Quick Cut, DXF to G-code and Blueprint each get a required, initially empty 'Spindle speed (rpm)' field; pocketing/intent-gcode brought in (spindle_rpm required, same spindle line and limit checks; field enabled on PocketClearingView).",
+  "change_type": "bugfix",
+  "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode require spindle_rpm (>0); missing or 0 -> 422 (the mvp route's default 18000 and its rpm-0 dry run are gone). Post headers no longer carry M3 S18000; the program writes one M3 S<rpm> after safe Z. build_program refuses a program with no move below Z0. An unknown machine_profile_id -> 422 (was 404); a job beyond the profile's limits.feed_xy, axes.travel_mm or spindle.max_rpm -> 422 naming every limit exceeded. A session feed factor >1 is applied only with session_override_may_raise=true. inline_min_f in a feed override -> 422 FIELD_NOT_ACCEPTED. Client: the three shipped screens and PocketClearingView do not send a request until a spindle speed is entered.",
+  "risk_level": "medium",
+  "risk_notes": "Judge result on finished G-code (gate opened inside the run only; tool 6; GRBL dialect for GRBL), with a spindle-line tally (exactly one 'M3 S12000', after the first move to Z>0 and before the first cut below Z0), each program asked at 12000 rpm. Before, on main 6434f924 (#551 since merged touches no pocket file): 8b mvp route 10 programs, 8c DXF pockets 35, 8d photo route 5, row-101 chaining 10; judge PASS on all 60 (the header spindle line is on before any cut), spindle tally 0/60: every program writes the spindle line at line 4, before the move to safe Z at line 7; the photo route writes M3 S18000 though 12000 was asked (main's photo route had no spindle_rpm field). After, on 9b: judge PASS 60/60, 0 other faults; 8c ACCEPT checks 25/25 PASS; spindle tally 60/60. The routes stay contained. Risk of the change: any caller without spindle_rpm now gets 422 - every caller in client, workflows, scripts and tests is updated in this PR (Rule 1).",
+  "base_sha": "6248d32b93bfe6ec21fb669ead1d1aa79f97c9f1",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/pocket-r9b-spindle-limits.json",
+      ".github/workflows/adaptive_pocket.yml",
+      ".github/workflows/cam_essentials.yml",
+      ".github/workflows/proxy_adaptive.yml",
+      "packages/client/src/api/pocketing.ts",
+      "packages/client/src/components/blueprint/phase3-cam/CamParametersCard.vue",
+      "packages/client/src/components/dxf/CamParametersForm.vue",
+      "packages/client/src/components/dxf/useDxfToGcode.ts",
+      "packages/client/src/composables/useBlueprintWorkflow.ts",
+      "packages/client/src/utils/spindleRpm.spec.ts",
+      "packages/client/src/utils/spindleRpm.ts",
+      "packages/client/src/views/DxfToGcodeView.vue",
+      "packages/client/src/views/QuickCutView.vue",
+      "packages/client/src/views/cam/PocketClearingView.vue",
+      "services/api/app/assets/post_profiles.json",
+      "services/api/app/cam/machine_limits.py",
+      "services/api/app/cam/pocket_program.py",
+      "services/api/app/cam/pocketing/intent_adapter.py",
+      "services/api/app/cam/routers/pocketing/intent_router.py",
+      "services/api/app/rmos/mvp_router.py",
+      "services/api/app/routers/adaptive/batch_router.py",
+      "services/api/app/routers/adaptive/gcode_router.py",
+      "services/api/app/routers/adaptive/helpers.py",
+      "services/api/app/routers/adaptive/plan_router.py",
+      "services/api/app/schemas/adaptive_schemas.py",
+      "services/api/app/vision/segmentation_router.py",
+      "services/api/scripts/regenerate_golden_gcode_all_posts.py",
+      "services/api/scripts/regenerate_mvp_golden_gcode.py",
+      "services/api/tests/cam/test_pocketing_intent_migration.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/rmos/test_manufacturing_authority_stage2.py",
+      "services/api/tests/rmos/test_rmos_sibling_output_convergence.py",
+      "services/api/tests/test_adaptive_router.py",
+      "services/api/tests/test_dxf_to_grbl_endpoint_smoke.py",
+      "services/api/tests/test_mvp_dxf_to_gcode_grbl_golden.py",
+      "services/api/tests/test_mvp_gcode_multi_post_golden.py",
+      "services/api/tests/test_pocket_gcode_containment.py",
+      "services/api/tests/test_pocket_r6a_depth_passes.py",
+      "services/api/tests/test_pocket_r6b_plunge_feed.py",
+      "services/api/tests/test_pocket_r7a_unknown_inputs.py",
+      "services/api/tests/test_pocket_r7e_input_422.py",
+      "services/api/tests/test_pocket_r8a_program_builder.py",
+      "services/api/tests/test_pocket_r8b_mvp_route.py",
+      "services/api/tests/test_pocket_r8c_dxf_pockets.py",
+      "services/api/tests/test_pocket_r8d_segmentation.py",
+      "services/api/tests/test_pocket_r9a_feeds.py",
+      "services/api/tests/test_pocket_r9b_spindle_limits.py",
+      "services/api/tests/test_pocket_row101_line_chaining.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/pocket-r9b-spindle-limits.json",
+      ".github/workflows/adaptive_pocket.yml",
+      ".github/workflows/cam_essentials.yml",
+      ".github/workflows/proxy_adaptive.yml",
+      "packages/client/src/api/pocketing.ts",
+      "packages/client/src/components/blueprint/phase3-cam/CamParametersCard.vue",
+      "packages/client/src/components/dxf/CamParametersForm.vue",
+      "packages/client/src/components/dxf/useDxfToGcode.ts",
+      "packages/client/src/composables/useBlueprintWorkflow.ts",
+      "packages/client/src/utils/spindleRpm.spec.ts",
+      "packages/client/src/utils/spindleRpm.ts",
+      "packages/client/src/views/DxfToGcodeView.vue",
+      "packages/client/src/views/QuickCutView.vue",
+      "packages/client/src/views/cam/PocketClearingView.vue",
+      "services/api/app/assets/post_profiles.json",
+      "services/api/app/cam/machine_limits.py",
+      "services/api/app/cam/pocket_program.py",
+      "services/api/app/cam/pocketing/intent_adapter.py",
+      "services/api/app/cam/routers/pocketing/intent_router.py",
+      "services/api/app/rmos/mvp_router.py",
+      "services/api/app/routers/adaptive/batch_router.py",
+      "services/api/app/routers/adaptive/gcode_router.py",
+      "services/api/app/routers/adaptive/helpers.py",
+      "services/api/app/routers/adaptive/plan_router.py",
+      "services/api/app/schemas/adaptive_schemas.py",
+      "services/api/app/vision/segmentation_router.py",
+      "services/api/scripts/regenerate_golden_gcode_all_posts.py",
+      "services/api/scripts/regenerate_mvp_golden_gcode.py",
+      "services/api/tests/cam/test_pocketing_intent_migration.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/rmos/test_manufacturing_authority_stage2.py",
+      "services/api/tests/rmos/test_rmos_sibling_output_convergence.py",
+      "services/api/tests/test_adaptive_router.py",
+      "services/api/tests/test_dxf_to_grbl_endpoint_smoke.py",
+      "services/api/tests/test_mvp_dxf_to_gcode_grbl_golden.py",
+      "services/api/tests/test_mvp_gcode_multi_post_golden.py",
+      "services/api/tests/test_pocket_gcode_containment.py",
+      "services/api/tests/test_pocket_r6a_depth_passes.py",
+      "services/api/tests/test_pocket_r6b_plunge_feed.py",
+      "services/api/tests/test_pocket_r7a_unknown_inputs.py",
+      "services/api/tests/test_pocket_r7e_input_422.py",
+      "services/api/tests/test_pocket_r8a_program_builder.py",
+      "services/api/tests/test_pocket_r8b_mvp_route.py",
+      "services/api/tests/test_pocket_r8c_dxf_pockets.py",
+      "services/api/tests/test_pocket_r8d_segmentation.py",
+      "services/api/tests/test_pocket_r9a_feeds.py",
+      "services/api/tests/test_pocket_r9b_spindle_limits.py",
+      "services/api/tests/test_pocket_row101_line_chaining.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "New app/cam/machine_limits.py (spindle_rpm_word, spindle_line, check_machine_limits, moves_envelope, enforce_machine_limits). app/cam/pocket_program.py: build_program(moves, post_id, spindle_rpm, ...) writes the spindle block after the first move to safe Z; refuses no-cut programs and inline_min_f. app/assets/post_profiles.json: M3 S18000 and inline_min_f removed from all five posts. Schemas, adaptive plan/gcode/batch routers, helpers (load_machine_profile, inline_min_f refusal), mvp_router, segmentation_router, intent adapter and router. Client: spindleRpm util + spec; Quick Cut, DXF to G-code, Blueprint CAM card, PocketClearingView. Workflows: proxy_adaptive, cam_essentials, adaptive_pocket send spindle_rpm (and the Live Learn step opts in). Tests: new test_pocket_r9b_spindle_limits.py (33); changed request bodies or expectations in the pocket, smoke, golden, adaptive-router, rmos and intent-migration tests; golden-regeneration scripts ask 18000. Ledger rows 117, 118 closed; 113, 114 updated; 119 added.",
+    "why_not_redundant": "Prior-work check: rebased on main 6248d32b (#551, J-45 hub body preview: no shared files); no open PR, branch, Lab item or SPRINTS entry touches machine limits or a required spindle speed. SPRINTS 'Sprint A - GRBL Spindle Command Emission' (merged 2026-04-30, ba17ba68) introduced the mvp route's default 18000 and the rpm-0 dry run that D26 removes; its tests are brought to D26 here."
+  },
+  "verification": {
+    "commands_run": [
+      "py -3.11 -m pytest tests/test_pocket_r9b_spindle_limits.py: 33 passed",
+      "both-ways: app patch reverse-applied -> 33 failed (the two guards fail only because main's schemas forbid spindle_rpm as an extra input); restored -> 33 passed",
+      "judges with spindle tally, before/after: see risk_notes (60 programs; spindle tally 0/60 -> 60/60)",
+      "strict-xfail sweep: 14 xfails on the changed routes failed on the new 422 instead of the 409 after the app change; request bodies fixed; --runxfail now shows every one failing on the 409 again",
+      "smoke file with the route reopened in-process and its fixture in mm (local proof): 22 passed, 2 failed (pre-existing, row 119); main's own file under the same proof: 6 failed",
+      "pre-push: affected tests 901 passed, 3 skipped, 47 xfailed, 1 error (route_registered fixture, open item 13, on main); check_complexity (after moving the intent route's new steps into helpers), check_file_sizes, manufacturing_output_inventory --check, check_bare_except, fence_checker_v2, check_duplication: rc=0; file_size_gate OK, router_count 1228/1228, check_all precommit OK, ci 9/14 as on main, fences rc=0",
+      "client: vitest 942 passed, 17 todo; 1 file failed (src/testing/__tests__/nodeEngineFloor.spec.ts, SyntaxError parsing an unchanged file under local Node v24.11.0; not touched by this PR)",
+      "client: vue-tsc 87 errors, type-check ratchet PASS (ceiling 87); lint ratchet PASS: errors 34 (ceiling 34), warnings 6959 (ceiling 6967), 1494 files (floor 1492); baselines not changed"
+    ]
+  },
+  "limitations": "Routes stay contained (409); reopening is not part of 9b. Step 10 still owns 422 TOOL_DOES_NOT_FIT and warnings for areas the tool cannot reach (row 113 open). Non-pocket G-code sites still carry default spindle speeds (row 114, re-dated to sprint close). Stale expectations hidden by strict xfails predate 9b (row 119). Code lists (row 54): INCONCLUSIVE. Full suite left to GitHub.",
+  "files": [
+    {
+      "path": ".cbsp21/patches/pocket-r9b-spindle-limits.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": ".github/workflows/adaptive_pocket.yml",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": ".github/workflows/cam_essentials.yml",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": ".github/workflows/proxy_adaptive.yml",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "packages/client/src/api/pocketing.ts",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "packages/client/src/components/blueprint/phase3-cam/CamParametersCard.vue",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "packages/client/src/components/dxf/CamParametersForm.vue",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "packages/client/src/components/dxf/useDxfToGcode.ts",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "packages/client/src/composables/useBlueprintWorkflow.ts",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "packages/client/src/utils/spindleRpm.spec.ts",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "packages/client/src/utils/spindleRpm.ts",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "packages/client/src/views/DxfToGcodeView.vue",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "packages/client/src/views/QuickCutView.vue",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "packages/client/src/views/cam/PocketClearingView.vue",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "services/api/app/assets/post_profiles.json",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "services/api/app/cam/machine_limits.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "services/api/app/cam/pocket_program.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "services/api/app/cam/pocketing/intent_adapter.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "services/api/app/cam/routers/pocketing/intent_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "services/api/app/rmos/mvp_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "services/api/app/routers/adaptive/batch_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "services/api/app/routers/adaptive/gcode_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "services/api/app/routers/adaptive/helpers.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "services/api/app/routers/adaptive/plan_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "services/api/app/schemas/adaptive_schemas.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "services/api/app/vision/segmentation_router.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "services/api/scripts/regenerate_golden_gcode_all_posts.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "services/api/scripts/regenerate_mvp_golden_gcode.py",
+      "intent": "See what_changed.",
+      "risk": "medium",
+      "behavior_change": "Contained pocket routes (all still 409 by default): /api/cam/pocket/adaptive/gcode, /batch_export, /api/rmos/wrap/mvp/dxf-to-grbl, /api/vision/photo-to-gcode and /api/cam/pocketing/intent-gcode requir"
+    },
+    {
+      "path": "services/api/tests/cam/test_pocketing_intent_migration.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/rmos/test_manufacturing_authority_stage2.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/rmos/test_rmos_sibling_output_convergence.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_adaptive_router.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_dxf_to_grbl_endpoint_smoke.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_mvp_dxf_to_gcode_grbl_golden.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_mvp_gcode_multi_post_golden.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_gcode_containment.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r6a_depth_passes.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r6b_plunge_feed.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r7a_unknown_inputs.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r7e_input_422.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r8a_program_builder.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r8b_mvp_route.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r8c_dxf_pockets.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r8d_segmentation.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r9a_feeds.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_r9b_spindle_limits.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/test_pocket_row101_line_chaining.py",
+      "intent": "See what_changed.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-07-POCKET-R9b",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 27,
+      "low": 21
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Request contract change on contained routes (spindle_rpm required; inline_min_f refused; unknown machine profile 404 -> 422) and client forms; no route added or removed."
+  }
+}

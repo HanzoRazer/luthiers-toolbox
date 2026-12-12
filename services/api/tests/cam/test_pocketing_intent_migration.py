@@ -137,7 +137,8 @@ class TestPocketingIntentRouterIntegration:
 
     def _req(self, **ov) -> dict:
         body = {"mode": "router_3axis", "units": "mm", "design": _valid_design(),
-                "context": {"stepdown_mm": 2.0, "feed_rate_mm_min": 1500.0}, "options": {}}
+                "context": {"stepdown_mm": 2.0, "feed_rate_mm_min": 1500.0, "spindle_rpm": 12000.0},  # POCKET-R9b (D26)
+                "options": {}}
         body.update(ov)
         return body
 

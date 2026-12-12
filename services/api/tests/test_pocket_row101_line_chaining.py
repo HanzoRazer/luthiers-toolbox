@@ -15,7 +15,8 @@ import random
 import pytest
 
 ROUTE = "/api/rmos/wrap/mvp/dxf-to-grbl"
-ASK = {"tool_d": 6, "z_rough": -3, "stepdown": 3, "feed_xy": 500, "feed_z": 100, "safe_z": 10}
+ASK = {"tool_d": 6, "z_rough": -3, "stepdown": 3, "feed_xy": 500, "feed_z": 100, "safe_z": 10,
+       "spindle_rpm": 12000}  # POCKET-R9b (D26): required
 RECT = [(0, 0), (100, 0), (100, 60), (0, 60)]
 ISLAND = [(40, 20), (60, 20), (60, 40), (40, 40)]
 

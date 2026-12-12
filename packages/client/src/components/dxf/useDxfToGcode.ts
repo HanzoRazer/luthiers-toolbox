@@ -2,6 +2,7 @@ import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '@/services/apiBase'
 import { runs as rmosRuns } from '@/sdk/rmos'
+import { SPINDLE_RPM_REQUIRED, validSpindleRpm } from '@/utils/spindleRpm'
 
 export interface CamParams {
   tool_d: number
@@ -16,6 +17,8 @@ export interface CamParams {
   layer_name: string
   climb: boolean
   margin: number
+  /** POCKET-R9b (D26): typed by the user; '' until then. No default. */
+  spindle_rpm: number | ''
 }
 
 export function useDxfToGcode() {
@@ -58,10 +61,12 @@ export function useDxfToGcode() {
     strategy: 'Spiral',
     layer_name: 'GEOMETRY',
     climb: true,
-    margin: 0.0
+    margin: 0.0,
+    spindle_rpm: ''
   })
 
   // Computed
+  const hasSpindleRpm = computed(() => validSpindleRpm(params.value.spindle_rpm) !== null)
   const canDownload = computed(() => result.value?.gcode?.inline && !!result.value?.gcode?.text)
 
   const canCompare = computed(() => {
@@ -229,6 +234,10 @@ export function useDxfToGcode() {
 
   async function generateGcode() {
     if (!dxfFile.value) return
+    if (!hasSpindleRpm.value) {
+      error.value = SPINDLE_RPM_REQUIRED
+      return
+    }
 
     if (abortController.value) {
       abortController.value.abort()
@@ -376,6 +385,7 @@ export function useDxfToGcode() {
     result,
     error,
     generateGcode,
+    hasSpindleRpm,
     // Download
     canDownload,
     downloadGcode,

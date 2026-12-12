@@ -78,6 +78,7 @@ def main() -> None:
     req = plan_resp.json()["request"]
     req["post_id"] = "GRBL"
     req["units"] = "mm"
+    req["spindle_rpm"] = 18000  # POCKET-R9b (D26): required; the golden fixtures were cut at 18000
 
     print("Step 2: Calling gcode endpoint...")
     gcode_resp = client.post("/api/cam/pocket/adaptive/gcode", json=req)

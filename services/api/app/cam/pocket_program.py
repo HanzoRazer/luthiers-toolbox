@@ -5,13 +5,14 @@ Header, body and footer come from ``post_profiles.json`` through the existing
 
 * exactly one unit code (G21: the planner refuses anything but mm, POCKET-R7b);
 * a move to safe Z (above Z0) before any XY move;
-* the spindle on before the first move below Z0;
+* exactly one spindle line, ``spindle_line(spindle_rpm)``, after the first
+  move to safe Z and before the first cut (POCKET-R9b, D26); the post headers
+  carry none. ``spindle_rpm`` is required and > 0: there is no default speed and
+  no dry run (``0`` used to drop the spindle line, and was refused for any
+  program that cuts);
+* at least one move below Z0: a program that cuts nothing is refused;
 * exactly one program end (M2 or M30), as the last line;
 * an unknown ``post_id`` raises.
-
-``spindle_rpm`` replaces the S word of the post's spindle-on line. ``0`` is the
-DXF dry run: the spindle line is dropped, and a program with any move below Z0
-is refused, never emitted.
 
 Before this, ``/gcode`` built a program and then ``export_gcode`` wrapped it in
 a second header and footer (two unit codes, two program ends), and the hash
@@ -22,13 +23,13 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional
 
+from .machine_limits import spindle_line
 from .planner_input_error import PlannerInputError
 from .post_profiles import _apply_adaptive_feed, _load_post_profiles, _merge_adaptive_override
 
 _END = re.compile(r"^\s*M0*(2|30)\b", re.I)
 _UNITS = re.compile(r"^\s*G2[01]\b", re.I)
 _SPINDLE_ON = re.compile(r"^\s*M0*[34]\b", re.I)
-_S_WORD = re.compile(r"\bS\s*[-+]?\d*\.?\d+", re.I)
 _DWELL = re.compile(r"^\s*G0*4\b", re.I)
 
 
@@ -55,35 +56,28 @@ def _post(post_id: str, feed_override: Optional[Dict[str, Any]]) -> Dict[str, An
         raise PlannerInputError(f"Unknown post_id {post_id!r}. Available: {', '.join(sorted(profiles))}")
     if any((feed_override or {}).get(k) is not None for k in ("mcode_start", "mcode_end")):
         raise PlannerInputError("a feed override may not supply M-code text; M-codes come from the post profile (open item 116)")
+    if (feed_override or {}).get("inline_min_f") is not None:
+        raise PlannerInputError("inline_min_f is no longer accepted: the planner's feed is written as given (open item 117)")
     refusal = mcode_refusal(post_id, feed_override)
     if refusal:
         raise PlannerInputError(refusal)
     return _merge_adaptive_override(profiles[post_id], feed_override)
 
 
-def _dwell(hdr: List[str], seconds: float) -> List[str]:
-    """POCKET-R8b: the spindle ramp-up dwell, placed after spindle-on; 0 removes it."""
-    if seconds < 0:
-        raise PlannerInputError(f"spindle dwell must be 0 or positive, got: {seconds} s")
-    out = [l for l in hdr if not _DWELL.match(l)]
-    if seconds == 0:
-        return out
-    at = max((i + 1 for i, l in enumerate(out) if _SPINDLE_ON.match(l)), default=len(out))
-    return out[:at] + [f"G4 P{seconds:g}"] + out[at:]
+def _header(post: Dict[str, Any]) -> List[str]:
+    """One G21, then the post's header without unit, spindle or dwell lines (D26)."""
+    return ["G21"] + [l for l in post.get("header") or []
+                      if not (_UNITS.match(l) or _SPINDLE_ON.match(l) or _DWELL.match(l))]
 
 
-def _header(post: Dict[str, Any], spindle_rpm: Optional[float], dwell_s: Optional[float]) -> List[str]:
-    hdr = [l for l in post.get("header") or [] if not _UNITS.match(l)]
-    if dwell_s is not None:
-        hdr = _dwell(hdr, dwell_s)
-    if spindle_rpm is not None:
-        if spindle_rpm < 0:
-            raise PlannerInputError(f"spindle_rpm must be 0 (dry run) or positive, got: {spindle_rpm}")
-        hdr = [l for l in hdr if not _SPINDLE_ON.match(l)] if spindle_rpm == 0 else [
-            _S_WORD.sub(f"S{spindle_rpm:g}", l) if _SPINDLE_ON.match(l) else l for l in hdr]
-        if spindle_rpm > 0 and not any(_SPINDLE_ON.match(l) for l in hdr):
-            hdr.append(f"M3 S{spindle_rpm:g}")
-    return ["G21"] + hdr
+def _spindle_block(post: Dict[str, Any], spindle_rpm: float, dwell_s: Optional[float]) -> List[str]:
+    """``spindle_line`` then the ramp-up dwell: the post's own G4 line, or
+    ``dwell_s`` seconds when given (0 removes it; POCKET-R8b)."""
+    if dwell_s is None:
+        return [spindle_line(spindle_rpm)] + [l for l in post.get("header") or [] if _DWELL.match(l)]
+    if dwell_s < 0:
+        raise PlannerInputError(f"spindle dwell must be 0 or positive, got: {dwell_s} s")
+    return [spindle_line(spindle_rpm)] + ([f"G4 P{dwell_s:g}"] if dwell_s > 0 else [])
 
 
 def _footer(post: Dict[str, Any], post_id: str) -> List[str]:
@@ -95,22 +89,33 @@ def _footer(post: Dict[str, Any], post_id: str) -> List[str]:
     return [l for l in ftr if not _END.match(l)] + ends
 
 
-def _check_moves(moves: List[Dict[str, Any]], spindle_on: bool) -> None:
-    safe = False  # has any move reached a Z above Z0 yet?
+def _check_moves(moves: List[Dict[str, Any]]) -> int:
+    """Index just after the first move to safe Z (above Z0): the spindle goes on there.
+
+    XY before safe Z, or a move below Z0 before safe Z, is a defect (ValueError,
+    500). No move below Z0 at all is refused (422): the spindle would run with
+    nothing to cut (open item 113's symptom, on every program this writes).
+    """
+    at: Optional[int] = None
+    cuts = False
     for i, m in enumerate(moves):
-        if ("x" in m or "y" in m) and not safe:
+        if ("x" in m or "y" in m) and at is None:
             raise ValueError(f"move {i} goes to XY before any move to safe Z: {m}")
         if "z" in m:
             z = float(m["z"])
-            safe = safe or z > 0
-            if z < 0 and not spindle_on:
-                raise PlannerInputError("spindle_rpm=0 is a dry run: it cannot hold a move below Z0")
+            if z < 0 and at is None:
+                raise ValueError(f"move {i} goes below Z0 before any move to safe Z: {m}")
+            at = i + 1 if at is None and z > 0 else at
+            cuts = cuts or z < 0
+    if not cuts:
+        raise PlannerInputError("the program holds no move below Z0: nothing to cut (open item 113)")
+    return at
 
 
 def build_program(
     moves: List[Dict[str, Any]],
     post_id: str,
-    spindle_rpm: Optional[float] = None,
+    spindle_rpm: float,
     *,
     feed_override: Optional[Dict[str, Any]] = None,
     spindle_dwell_s: Optional[float] = None,
@@ -119,13 +124,15 @@ def build_program(
 
     ``feed_override`` is the adaptive-feed override merged into the post
     (``_merge_adaptive_override``); batch export uses it to pick the mode.
-    ``spindle_dwell_s`` replaces the post's spindle ramp-up dwell (0 removes
-    it); the DXF route takes it as input (POCKET-R8b).
+    ``spindle_rpm`` is required (D26). ``spindle_dwell_s`` replaces the post's
+    spindle ramp-up dwell (0 removes it); the DXF route takes it as input
+    (POCKET-R8b).
     """
     post = _post(post_id, feed_override)
-    hdr = _header(post, spindle_rpm, spindle_dwell_s)
-    _check_moves(moves, spindle_on=any(_SPINDLE_ON.match(l) for l in hdr))
+    spindle = _spindle_block(post, spindle_rpm, spindle_dwell_s)
+    at = _check_moves(moves)
     mode = (post.get("adaptive_feed") or {}).get("mode", "comment")
     meta = f"(POST={post_id};UNITS=mm;FEED_MODE={mode})"
-    body = _apply_adaptive_feed(moves=moves, post=post, base_units="mm")
-    return "\n".join(hdr + [meta] + body + _footer(post, post_id)) + "\n"
+    body = (_apply_adaptive_feed(moves=moves[:at], post=post, base_units="mm") + spindle
+            + _apply_adaptive_feed(moves=moves[at:], post=post, base_units="mm"))
+    return "\n".join(_header(post) + [meta] + body + _footer(post, post_id)) + "\n"

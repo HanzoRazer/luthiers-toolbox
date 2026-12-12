@@ -13,6 +13,7 @@ import { ref, computed } from 'vue'
 import RiskBadge from '@/components/ui/RiskBadge.vue'
 import RmosTooltip from '@/components/rmos/RmosTooltip.vue'
 import styles from './QuickCutView.module.css'
+import { SPINDLE_RPM_REQUIRED, validSpindleRpm } from '@/utils/spindleRpm'
 
 const API_BASE = (import.meta as any).env?.VITE_API_BASE || ''
 
@@ -42,6 +43,9 @@ const selectedMaterial = ref('softwood')
 const toolDiameter = ref(6.0)
 const stepdown = ref(3.0)
 const targetDepth = ref(-6.0)
+// POCKET-R9b (D26): typed by the user; starts empty, no material default
+const spindleRpm = ref<number | ''>('')
+const spindleRpmValue = computed(() => validSpindleRpm(spindleRpm.value))
 
 // Step 3: Result
 const isGenerating = ref(false)
@@ -124,6 +128,10 @@ function handleDrop(event: DragEvent) {
 
 async function generateGcode() {
   if (!dxfFile.value) return
+  if (spindleRpmValue.value === null) {
+    generateError.value = SPINDLE_RPM_REQUIRED
+    return
+  }
 
   isGenerating.value = true
   generateError.value = null
@@ -142,6 +150,7 @@ async function generateGcode() {
     fd.append('stepover', '0.45')
     fd.append('strategy', 'Spiral')
     fd.append('post_id', selectedMachine.value)
+    fd.append('spindle_rpm', String(spindleRpmValue.value))
 
     const response = await fetch(`${API_BASE}/api/rmos/wrap/mvp/dxf-to-grbl`, {
       method: 'POST',
@@ -354,6 +363,23 @@ function reset() {
             Negative value (e.g., -6 for 6mm deep pocket)
           </p>
         </div>
+
+        <div :class="styles.configSectionFullWidth">
+          <h3>Spindle speed (rpm)</h3>
+          <input
+            v-model.number="spindleRpm"
+            type="number"
+            min="1"
+            step="100"
+            required
+            placeholder="Required"
+            data-testid="spindle-rpm"
+            :class="styles.numberInput"
+          >
+          <p :class="styles.hint">
+            Required. No default: enter the speed for this tool and material on your machine.
+          </p>
+        </div>
       </div>
 
       <p
@@ -372,7 +398,7 @@ function reset() {
         </button>
         <button
           :class="styles.btnPrimary"
-          :disabled="isGenerating"
+          :disabled="isGenerating || spindleRpmValue === null"
           @click="generateGcode"
         >
           {{ isGenerating ? 'Generating...' : 'Generate G-code' }}

@@ -69,7 +69,8 @@ OVERRIDE_TEXT_FIELDS = ("mcode_start", "mcode_end")
 
 
 def refuse_feed_override_text(override) -> None:
-    """422 INVALID_MODE when adaptive_feed_override carries M-code text."""
+    """422 INVALID_MODE when adaptive_feed_override carries M-code text;
+    422 FIELD_NOT_ACCEPTED when it carries inline_min_f (POCKET-R9b, open item 117)."""
     from fastapi import HTTPException
 
     given = [k for k in OVERRIDE_TEXT_FIELDS if override is not None and getattr(override, k, None) is not None]
@@ -79,3 +80,27 @@ def refuse_feed_override_text(override) -> None:
             "message": f"adaptive_feed_override may not supply {', '.join(given)}: M-codes come from the post profile only",
             "actual": given,
         })
+    if override is not None and getattr(override, "inline_min_f", None) is not None:
+        raise HTTPException(422, {
+            "error": "FIELD_NOT_ACCEPTED",
+            "message": "adaptive_feed_override.inline_min_f is no longer accepted: the planner's feed is written as given",
+            "actual": ["inline_min_f"],
+        })
+
+
+def load_machine_profile(profile_id: Optional[str]):
+    """POCKET-R9b (D27): None when no profile is given; a given id must exist.
+
+    Before, an unknown id answered 404 from get_profile ("Profile not found").
+    """
+    from ...cam.planner_input_error import PlannerInputError
+    from ..machines_consolidated_router import _load_profiles
+
+    if not profile_id:
+        return None
+    profiles = _load_profiles()
+    for p in profiles:
+        if p.get("id") == profile_id:
+            return p
+    known = ", ".join(sorted(str(p.get("id")) for p in profiles))
+    raise PlannerInputError(f"unknown machine_profile_id {profile_id!r}; known: {known}")
