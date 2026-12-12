@@ -1,0 +1,65 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1.0,
+  "patch_id": "LTB_J45_CUT_J1",
+  "title": "Correct the acoustic perimeter offset so winding does not flip the cutter",
+  "intent": "J1 of WO-J45-CUT-1A. Replace the winding-dependent vertex nudge in the acoustic generator with the existing polygon offset, so a positive distance is cutter compensation outside the finished edge for both windings. Design clearance is not added. An empty or split offset is refused where the caller needs one closed contour. Emission gates stay as they are.",
+  "change_type": "bugfix",
+  "behavior_change": "acoustic-perimeter-offset-is-winding-independent",
+  "risk_level": "medium",
+  "risk_notes": "Dreadnought, jumbo, OM, OO, parlor, classical, and L-00 perimeter and binding programs now place the cutter center a tool radius outside or inside the finished edge. On the pinned base 7651f586 a CCW 100 mm square offset by +5 mm came back at about (3.536, 3.536, 96.464, 96.464), inside the square. After the change the same square is (-5, -5, 105, 105), and the clockwise copy matches it. J-45 G-code emission is still refused. Pocket open item 25 (depth-pass rounding in this generator) stays open.",
+  "base_sha": "7651f5865a27a304d7822a712e1a31af436bce07",
+  "scope": {
+    "paths_in_scope": [
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/app/generators/acoustic_contour_offset.py",
+      "services/api/tests/test_acoustic_perimeter_offset.py",
+      "services/api/tests/pocket_open_items.json"
+    ],
+    "files_expected_to_change": [
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/app/generators/acoustic_contour_offset.py",
+      "services/api/tests/test_acoustic_perimeter_offset.py",
+      "services/api/tests/pocket_open_items.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "AcousticBodyGenerator._offset_path now calls offset_closed_contour. That uses offset_polygon_mm (round joins, 0.05 mm arc tolerance) so positive distance is outside the finished edge for either winding. The distance is the cutter radius already chosen by the caller; no design clearance is added. Fewer than three points, an empty offset, or more than one polygon raises DatumContractError open_profile, which the acoustic routes already turn into 422. offset_closed_contour also imports HAS_PYCLIPPER from app.cam.polygon_offset_n17 on each call and raises the same error ('offset needs pyclipper; the fallback is winding-dependent') when it is false, before offset_polygon_mm. _offset_fallback is not used and was not modified. Without that check, monkeypatching HAS_PYCLIPPER false made a CCW 100 mm square offset by +5 mm return bounds (5, 5, 95, 95). Observed on 7651f586 before the fix: the CCW control square's bounds were (3.5355339059327373, 3.5355339059327373, 96.46446609406726, 96.46446609406726) instead of (-5, -5, 105, 105). After the fix the square is exact, clockwise and counter-clockwise cutter centers match within 0.05 mm both ways (vertex-to-segment distance, not bounds alone), and the implied cut boundary (cutter center offset back by the radius) stays within 0.05 mm of the intended contour. Rows 122-126 stay open (added_in J45-CUT-J1): F3 and F7 close in J4, F4 closes in J3, and the cut direction and plunge start close in J2. Row 127 is closed by this PR. Pocket open item 25 is not closed.",
+    "why_not_redundant": "The polygon offset library already expands either winding, but the acoustic generator still nudged each vertex along an averaged left normal, so a counter-clockwise Brunel v5 or dreadnought outline moved the cutter inside the part."
+  },
+  "verification": {
+    "commands_run": [
+      "On 7651f586, before the fix: pytest tests/test_acoustic_perimeter_offset.py::test_ccw_control_square_offsets_outward_by_the_cutter_radius FAILED. Obtained (3.5355339059327373, 3.5355339059327373, 96.46446609406726, 96.46446609406726), expected (-5, -5, 105, 105).",
+      "After the fix: pytest tests/test_acoustic_perimeter_offset.py tests/test_acoustic_body_generator_smoke.py -> 41 passed.",
+      "pytest tests/test_ltb_j45_emission_gate.py tests/test_ltb_j45_v5.py tests/test_ltb_j45_datum.py tests/test_generator_readiness.py tests/test_generator_readiness_routes.py tests/test_ltb_datum_001_baseline.py -> 121 passed.",
+      "python ci/file_size_gate.py -> PASS. acoustic_body_generator.py is 688 lines, baseline 732. The baseline was not rewritten."
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/app/generators/acoustic_contour_offset.py",
+      "intent": "Winding-independent cutter-center offset. Refuses an empty or split result, and refuses when pyclipper is missing.",
+      "risk": "medium",
+      "behavior_change": "new-offset-for-acoustic-cutter-centers"
+    },
+    {
+      "path": "services/api/app/generators/acoustic_body_generator.py",
+      "intent": "Perimeter and binding paths use the new offset. The old left-normal nudge is gone.",
+      "risk": "medium",
+      "behavior_change": "perimeter-and-binding-offsets-follow-winding"
+    },
+    {
+      "path": "services/api/tests/test_acoustic_perimeter_offset.py",
+      "intent": "CCW square regression, two-way cutter-center match within 0.05 mm, implied J-45 cut boundary, empty or split refusal, and refusal when pyclipper is missing.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "Records F3, F4, F7 and the three findings from this offset. Row 127 is closed by #554. Rows 122-126 stay open.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}

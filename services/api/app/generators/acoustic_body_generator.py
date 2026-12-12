@@ -597,40 +597,10 @@ class AcousticBodyGenerator:
         return "\n".join(lines)
 
     def _offset_path(self, points: List[Tuple[float, float]], offset: float) -> List[Tuple[float, float]]:
-        """Offset a closed path by the given distance (positive = outward)."""
-        if len(points) < 3:
-            return points
+        """Cutter compensation only. Positive is outside; winding does not flip it."""
+        from .acoustic_contour_offset import offset_closed_contour
 
-        result = []
-        n = len(points)
-
-        for i in range(n):
-            # Get adjacent points
-            p0 = points[(i - 1) % n]
-            p1 = points[i]
-            p2 = points[(i + 1) % n]
-
-            # Calculate normals for both edges
-            dx1 = p1[0] - p0[0]
-            dy1 = p1[1] - p0[1]
-            len1 = math.sqrt(dx1**2 + dy1**2) or 1
-            n1 = (-dy1 / len1, dx1 / len1)
-
-            dx2 = p2[0] - p1[0]
-            dy2 = p2[1] - p1[1]
-            len2 = math.sqrt(dx2**2 + dy2**2) or 1
-            n2 = (-dy2 / len2, dx2 / len2)
-
-            # Average normal
-            nx = (n1[0] + n2[0]) / 2
-            ny = (n1[1] + n2[1]) / 2
-            nlen = math.sqrt(nx**2 + ny**2) or 1
-            nx, ny = nx / nlen, ny / nlen
-
-            # Offset point
-            result.append((p1[0] + nx * offset, p1[1] + ny * offset))
-
-        return result
+        return offset_closed_contour(points, offset)
 
     def _path_length(self, points: List[Tuple[float, float]]) -> float:
         """Calculate total path length."""
