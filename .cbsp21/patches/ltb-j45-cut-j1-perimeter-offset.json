@@ -25,7 +25,7 @@
     ]
   },
   "diff_articulation": {
-    "what_changed": "AcousticBodyGenerator._offset_path now calls offset_closed_contour. That uses offset_polygon_mm (round joins, 0.05 mm arc tolerance) so positive distance is outside the finished edge for either winding. The distance is the cutter radius already chosen by the caller; no design clearance is added. Fewer than three points, an empty offset, or more than one polygon raises DatumContractError open_profile, which the acoustic routes already turn into 422. Observed on 7651f586 before the fix: the CCW control square's bounds were (3.5355339059327373, 3.5355339059327373, 96.46446609406726, 96.46446609406726) instead of (-5, -5, 105, 105). After the fix the square is exact, Brunel v5 clockwise and counter-clockwise cutter centers match, and the implied cut boundary (cutter center offset back by the radius) stays within 0.05 mm of the intended contour. Deferred, recorded and left open as rows 122-127 (added_in J45-CUT-J1): F3 closes in J4, F4 closes in J3, F7 closes in J4, and the cut direction, plunge start, and missing-pyclipper fallback close in J2. Pocket open item 25 is not closed.",
+    "what_changed": "AcousticBodyGenerator._offset_path now calls offset_closed_contour. That uses offset_polygon_mm (round joins, 0.05 mm arc tolerance) so positive distance is outside the finished edge for either winding. The distance is the cutter radius already chosen by the caller; no design clearance is added. Fewer than three points, an empty offset, or more than one polygon raises DatumContractError open_profile, which the acoustic routes already turn into 422. offset_closed_contour also imports HAS_PYCLIPPER from app.cam.polygon_offset_n17 on each call and raises the same error ('offset needs pyclipper; the fallback is winding-dependent') when it is false, before offset_polygon_mm. _offset_fallback is not used and was not modified. Without that check, monkeypatching HAS_PYCLIPPER false made a CCW 100 mm square offset by +5 mm return bounds (5, 5, 95, 95). Observed on 7651f586 before the fix: the CCW control square's bounds were (3.5355339059327373, 3.5355339059327373, 96.46446609406726, 96.46446609406726) instead of (-5, -5, 105, 105). After the fix the square is exact, clockwise and counter-clockwise cutter centers match within 0.05 mm both ways (vertex-to-segment distance, not bounds alone), and the implied cut boundary (cutter center offset back by the radius) stays within 0.05 mm of the intended contour. Rows 122-126 stay open (added_in J45-CUT-J1): F3 and F7 close in J4, F4 closes in J3, and the cut direction and plunge start close in J2. Row 127 is closed by this PR. Pocket open item 25 is not closed.",
     "why_not_redundant": "The polygon offset library already expands either winding, but the acoustic generator still nudged each vertex along an averaged left normal, so a counter-clockwise Brunel v5 or dreadnought outline moved the cutter inside the part."
   },
   "verification": {
@@ -39,7 +39,7 @@
   "files": [
     {
       "path": "services/api/app/generators/acoustic_contour_offset.py",
-      "intent": "Winding-independent cutter-center offset. Refuses an empty or split result.",
+      "intent": "Winding-independent cutter-center offset. Refuses an empty or split result, and refuses when pyclipper is missing.",
       "risk": "medium",
       "behavior_change": "new-offset-for-acoustic-cutter-centers"
     },
@@ -51,13 +51,13 @@
     },
     {
       "path": "services/api/tests/test_acoustic_perimeter_offset.py",
-      "intent": "CCW square regression, matching windings for Brunel v5 and a dreadnought, implied J-45 cut boundary, and empty or split refusal.",
+      "intent": "CCW square regression, two-way cutter-center match within 0.05 mm, implied J-45 cut boundary, empty or split refusal, and refusal when pyclipper is missing.",
       "risk": "low",
       "behavior_change": "none"
     },
     {
       "path": "services/api/tests/pocket_open_items.json",
-      "intent": "Records F3, F4, F7 and the three findings from this offset. None are closed.",
+      "intent": "Records F3, F4, F7 and the three findings from this offset. Row 127 is closed by #554. Rows 122-126 stay open.",
       "risk": "low",
       "behavior_change": "none"
     }

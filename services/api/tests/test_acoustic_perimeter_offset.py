@@ -13,7 +13,9 @@ import math
 
 import pytest
 
+from app.cam import polygon_offset_n17
 from app.generators.acoustic_body_generator import AcousticBodyGenerator
+from app.generators.acoustic_contour_offset import offset_closed_contour
 from app.instrument_geometry.body.j45_output import scoped_outline_payload
 from app.instrument_geometry.body.j45_v5 import resolve_brunel_v5
 from app.instrument_geometry.datum import DatumContractError
@@ -56,7 +58,8 @@ def _max_distance(samples, contour) -> float:
 
 
 def _equivalent(left, right) -> None:
-    assert _bounds(left) == pytest.approx(_bounds(right), abs=1e-3)
+    assert _max_distance(left, right) <= OFFSET_ARC_TOLERANCE_MM
+    assert _max_distance(right, left) <= OFFSET_ARC_TOLERANCE_MM
 
 
 def test_ccw_control_square_offsets_outward_by_the_cutter_radius():
@@ -103,6 +106,20 @@ def test_dreadnought_windings_offset_the_same_way():
     center_bounds = _bounds(ccw_center)
     assert center_bounds[0] < outline_bounds[0]
     assert center_bounds[2] > outline_bounds[2]
+
+
+def test_missing_pyclipper_is_refused(monkeypatch):
+    """The winding-dependent fallback is not a cutter-center contour.
+
+    Before this refusal, the same monkeypatch on the CCW 100 mm square
+    offset by +5 mm returned bounds (5, 5, 95, 95).
+    """
+    monkeypatch.setattr(polygon_offset_n17, "HAS_PYCLIPPER", False)
+    with pytest.raises(
+        DatumContractError,
+        match="offset needs pyclipper; the fallback is winding-dependent",
+    ):
+        offset_closed_contour(SQUARE, CUTTER_RADIUS_MM)
 
 
 def test_empty_or_split_offset_is_refused():
