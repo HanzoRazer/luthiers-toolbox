@@ -340,6 +340,8 @@ describe("SPINE-005 preserves the public composable interface", () => {
       "materialSelection",
       "analyzerObservations",
       "manufacturingState",
+      "j45StartingGeometry",
+      "hasJ45StartingGeometry",
       "scaleLengthMm",
       "fretCount",
       "neckAngleDeg",
@@ -454,5 +456,42 @@ describe("SPINE-005 higher-order request interleaving", () => {
 
     expect(await saving2).toBe(true);
     expect(hub.lastSavedAt.value).toBe("b-saved");
+  });
+});
+
+describe("saved J-45 starting geometry", () => {
+  function withRecord(id: string, record: unknown): DesignStateResponse {
+    return {
+      ...response(id),
+      instrument_type: "acoustic_guitar",
+      design_state: {
+        ...designState(),
+        instrument_type: "acoustic_guitar",
+        custom_data: { j45_starting_geometry: record },
+      },
+    };
+  }
+
+  it("exposes a present saved record, including a malformed one, and nothing when it is absent", async () => {
+    const hub = useInstrumentProject();
+    mockGet.mockResolvedValueOnce(withRecord("J", { revision: "brunel-2009-v5" }));
+    await hub.loadProject("J");
+    expect(hub.hasJ45StartingGeometry.value).toBe(true);
+    expect(hub.j45StartingGeometry.value).toEqual({ revision: "brunel-2009-v5" });
+
+    mockGet.mockResolvedValueOnce(withRecord("M", "not-an-object"));
+    await hub.loadProject("M");
+    expect(hub.hasJ45StartingGeometry.value).toBe(true);
+    expect(hub.j45StartingGeometry.value).toBe("not-an-object");
+
+    mockGet.mockResolvedValueOnce(withRecord("N", null));
+    await hub.loadProject("N");
+    expect(hub.hasJ45StartingGeometry.value).toBe(false);
+    expect(hub.j45StartingGeometry.value).toBeNull();
+
+    mockGet.mockResolvedValueOnce(response("E"));
+    await hub.loadProject("E");
+    expect(hub.hasJ45StartingGeometry.value).toBe(false);
+    expect(hub.j45StartingGeometry.value).toBeNull();
   });
 });
