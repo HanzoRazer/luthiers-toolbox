@@ -111,20 +111,43 @@ def test_mold_cavity_reference_is_the_stored_perimeter() -> None:
     assert cavity["vertex_count"] == 30
     assert cavity["arc_count"] == 28
     assert cavity["vertices_mm"] == record["finished_perimeter_mm"]
-    assert cavity["clearance_mm"] == 0.0
-    assert cavity["kerf_allowance_mm"] == 0.0
-    assert cavity["trim_allowance_mm"] == 0.0
-    assert cavity["cut_side"] == "inside"
-    assert cavity["cutter_center"] == "-r"
-    assert cavity["cut_direction_required"] is True
-    assert cavity["outer_edge"] == "stock"
-    assert round(cavity["width_mm"], 3) == 405.314
-    assert round(cavity["length_mm"], 3) == 511.175
-    assert cavity["acceptance_width_mm"] == 405.314
-    assert cavity["acceptance_length_mm"] == 511.175
-    assert cavity["acceptance_tolerance_mm"] is None
-    assert cavity["construction"] is None
-    assert cavity["admits_evidence"] is None
+
+
+def test_mold_cavity_reference_records_j_d6() -> None:
+    """One comparison. A row of asserts here crosses the complexity gate."""
+    _state, _record, geometry = _seeded_geometry()
+    cavity = geometry.to_dict()["mold_cavity"]
+    assert {
+        "clearance_mm": cavity["clearance_mm"],
+        "kerf_allowance_mm": cavity["kerf_allowance_mm"],
+        "trim_allowance_mm": cavity["trim_allowance_mm"],
+        "cut_side": cavity["cut_side"],
+        "cutter_center": cavity["cutter_center"],
+        "cut_direction_required": cavity["cut_direction_required"],
+        "outer_edge": cavity["outer_edge"],
+        "width_mm": round(cavity["width_mm"], 3),
+        "length_mm": round(cavity["length_mm"], 3),
+        "acceptance_width_mm": cavity["acceptance_width_mm"],
+        "acceptance_length_mm": cavity["acceptance_length_mm"],
+        "acceptance_tolerance_mm": cavity["acceptance_tolerance_mm"],
+        "construction": cavity["construction"],
+        "admits_evidence": cavity["admits_evidence"],
+    } == {
+        "clearance_mm": 0.0,
+        "kerf_allowance_mm": 0.0,
+        "trim_allowance_mm": 0.0,
+        "cut_side": "inside",
+        "cutter_center": "-r",
+        "cut_direction_required": True,
+        "outer_edge": "stock",
+        "width_mm": 405.314,
+        "length_mm": 511.175,
+        "acceptance_width_mm": 405.314,
+        "acceptance_length_mm": 511.175,
+        "acceptance_tolerance_mm": None,
+        "construction": None,
+        "admits_evidence": None,
+    }
 
 
 def test_other_styles_and_saved_projects_do_not_receive_v5() -> None:
