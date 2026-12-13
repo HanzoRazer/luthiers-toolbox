@@ -1,0 +1,39 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1.0,
+  "patch_id": "pocket-ledger-row16-inv037",
+  "title": "Close pocket ledger row 16",
+  "intent": "Ledger only. Row 16 records that the Inv-037 code branches are on origin under backup/inv-037/, the lab write-up is on the consolidation lab, and the two C:/tmp checkouts held nothing unique.",
+  "change_type": "docs",
+  "behavior_change": "none",
+  "risk_level": "low",
+  "risk_notes": "No route, generator, or program changes. Row 16 leaves the reopen gate. Other items due by reopen stay open, so pocket routes stay BLOCKED.",
+  "base_sha": "684e46d4067d64b3224f9dbc310c3f2cc76825bc",
+  "scope": {
+    "paths_in_scope": [
+      "services/api/tests/pocket_open_items.json"
+    ],
+    "files_expected_to_change": [
+      "services/api/tests/pocket_open_items.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "services/api/tests/pocket_open_items.json only. Row 16 status CLOSED, closed by Ross Echols on 2026-12-12, with the six backup/inv-037 heads, the lab write-up SHA, and the note that C:/tmp/ltb-037p2 and C:/tmp/cl-037 held nothing unique. No other row changes.",
+    "why_not_redundant": "Row 16 was still CONFIRMED with closed null on main 684e46d4. The backup refs were not recorded there."
+  },
+  "verification": {
+    "commands_run": [
+      "git ls-remote --heads origin refs/heads/backup/inv-037/* matched all six heads named in the row.",
+      "cd services/api && python -m pytest tests/test_pocket_open_items.py -q --no-cov: 31 passed, including item-16."
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "Close row 16 on the origin backup of the Inv-037 code branches.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}
