@@ -2,7 +2,15 @@
 
 Status: not measured. Coupon acceptance is open. Nothing in this record is a shop result.
 
-The candidate operation is the J-45 body perimeter. It is named so the first trial has one operation to aim at. It is not approved. The generator currently exports the chord outline, not the bulged profile, and no design-to-fixture mapping has been verified.
+## J-D6, pre-registered 2026-12-12
+
+Ross, final. The mould inside is the Brunel v5 plan outline, 405.314 x 511.175 mm. No clearance. No kerf or trim allowance. The cut is inside, and the cutter center is one tool radius inside that outline. `cut_direction` is required, the same rule as J2. The outer edge of the blank stays stock.
+
+A measured cavity of 405.314 x 511.175 mm, each axis within ±[TOL] mm, admits the J-45 outline as COUPON evidence. [TOL] is not named. Construction is not set: [one piece | two halves split at ___]; plywood [__ mm] x [__ layers], the same program per layer.
+
+No mould program is emitted from this record. The evidence gate stays empty until a measured pass exists and the tolerance is named.
+
+The earlier candidate, still not cut, is the J-45 body perimeter. It was named so the first trial had one operation to aim at. It is not approved. The generator currently exports the chord outline, not the bulged profile, and no design-to-fixture mapping has been verified.
 
 ## Scope of a future measurement
 

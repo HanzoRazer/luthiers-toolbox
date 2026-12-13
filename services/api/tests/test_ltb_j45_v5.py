@@ -111,6 +111,20 @@ def test_mold_cavity_reference_is_the_stored_perimeter() -> None:
     assert cavity["vertex_count"] == 30
     assert cavity["arc_count"] == 28
     assert cavity["vertices_mm"] == record["finished_perimeter_mm"]
+    assert cavity["clearance_mm"] == 0.0
+    assert cavity["kerf_allowance_mm"] == 0.0
+    assert cavity["trim_allowance_mm"] == 0.0
+    assert cavity["cut_side"] == "inside"
+    assert cavity["cutter_center"] == "-r"
+    assert cavity["cut_direction_required"] is True
+    assert cavity["outer_edge"] == "stock"
+    assert round(cavity["width_mm"], 3) == 405.314
+    assert round(cavity["length_mm"], 3) == 511.175
+    assert cavity["acceptance_width_mm"] == 405.314
+    assert cavity["acceptance_length_mm"] == 511.175
+    assert cavity["acceptance_tolerance_mm"] is None
+    assert cavity["construction"] is None
+    assert cavity["admits_evidence"] is None
 
 
 def test_other_styles_and_saved_projects_do_not_receive_v5() -> None:

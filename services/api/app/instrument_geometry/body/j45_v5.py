@@ -3,7 +3,9 @@
 The record's coordinates already include the drawing's Y reflection, so the
 only hop is inches to millimetres. The legacy chord outline is left in place.
 The 1/8 inch inset line is not loaded. No mold consumer reads the cavity
-reference this module returns.
+reference this module returns. J-D6 (Ross, 2026-12-12) fixes that reference:
+the mould inside is this outline, with no clearance, kerf, or trim. Tolerance
+and construction are still unset, so the reference does not admit evidence.
 """
 
 from __future__ import annotations
@@ -30,8 +32,13 @@ from .j45_datum import (
     J45PerimeterSource,
     J45SoundholeSource,
     ResolvedJ45,
+    perimeter_bounds,
     resolve_j45,
 )
+
+# J-D6. The plan outline's arc extents, stated to 0.001 mm.
+MOULD_CAVITY_WIDTH_MM = 405.314
+MOULD_CAVITY_LENGTH_MM = 511.175
 
 BRUNEL_V5_REVISION = "brunel-2009-v5"
 J45_STARTING_GEOMETRY_KEY = "j45_starting_geometry"
@@ -164,8 +171,15 @@ def arc_count(resolved: ResolvedJ45) -> int:
 
 
 def mold_cavity_reference(resolved: ResolvedJ45) -> dict:
-    """The finished perimeter as a cavity reference. Nothing consumes it yet."""
+    """J-D6: the mould inside is this finished perimeter, and nothing else.
+
+    An inside cut places the cutter center one tool radius inside the outline.
+    Cut direction is required when a program is made, and this reference does
+    not choose one. The blank's outer edge stays stock. Tolerance and
+    construction are unset, so nothing here admits coupon evidence.
+    """
     vertices = segment_records(resolved)
+    bounds = perimeter_bounds(resolved.perimeter)
     return {
         "role": "mold_cavity_reference",
         "perimeter_role": FeatureRole.FINISHED_OUTSIDE.value,
@@ -176,9 +190,27 @@ def mold_cavity_reference(resolved: ResolvedJ45) -> dict:
         "vertices_mm": vertices,
         "includes_inset": False,
         "consumer": None,
+        "width_mm": bounds["max_x"] - bounds["min_x"],
+        "length_mm": bounds["max_y"] - bounds["min_y"],
+        "clearance_mm": 0.0,
+        "kerf_allowance_mm": 0.0,
+        "trim_allowance_mm": 0.0,
+        "cut_side": "inside",
+        "cutter_center": "-r",
+        "cut_direction_required": True,
+        "outer_edge": "stock",
+        "acceptance_width_mm": MOULD_CAVITY_WIDTH_MM,
+        "acceptance_length_mm": MOULD_CAVITY_LENGTH_MM,
+        "acceptance_tolerance_mm": None,
+        "construction": None,
+        "admits_evidence": None,
         "note": (
-            "The cavity reference is the finished perimeter in the neck-end frame. "
-            "No J-45 mold consumer is wired."
+            "J-D6 (Ross 2026-12-12): the mould inside is the plan outline exactly. "
+            "No clearance, kerf, or trim. Inside cut, cutter center at -r. "
+            "cut_direction is required when a program is made. The outer edge stays stock. "
+            "A measured cavity of 405.314 x 511.175 mm, each axis within a tolerance "
+            "that is not named, would admit the outline as COUPON evidence. "
+            "Construction is not set. No mould program is emitted."
         ),
     }
 

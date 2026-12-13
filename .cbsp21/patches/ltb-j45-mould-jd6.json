@@ -1,0 +1,54 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1.0,
+  "patch_id": "LTB_J45_MOULD_JD6",
+  "title": "Record J-D6: the mould inside is the plan outline",
+  "intent": "J-D6 (Ross 2026-12-12, final). The mould inside is the Brunel v5 plan outline, 405.314 x 511.175 mm. No clearance, kerf, or trim. Inside cut, cutter center at -r. cut_direction is required when a program is made. The outer edge stays stock. Tolerance and construction are not named, so this does not emit a mould program and does not admit coupon evidence.",
+  "change_type": "bugfix",
+  "behavior_change": "mold-cavity-reference-carries-j-d6",
+  "risk_level": "low",
+  "risk_notes": "The preview mold_cavity object gains the J-D6 fields. Vertices are unchanged. No G-code route is added. EMITTABLE_J45_EVIDENCE stays empty. acceptance_tolerance_mm and construction stay null.",
+  "base_sha": "570144d1d7ca3c372f0eb6111cc56a3735df4f6c",
+  "scope": {
+    "paths_in_scope": [
+      "services/api/app/instrument_geometry/body/j45_v5.py",
+      "services/api/tests/test_ltb_j45_v5.py",
+      "docs/investigations/ltb-datum-001/J45_COUPON_RECORD.md"
+    ],
+    "files_expected_to_change": [
+      "services/api/app/instrument_geometry/body/j45_v5.py",
+      "services/api/tests/test_ltb_j45_v5.py",
+      "docs/investigations/ltb-datum-001/J45_COUPON_RECORD.md"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "mold_cavity_reference records zero clearance, zero kerf, zero trim, an inside cut at cutter center -r, and that cut_direction is required. The arc extents are stored beside the acceptance figures 405.314 x 511.175 mm. Tolerance and construction stay null, and admits_evidence stays null. The coupon record pre-registers the same ruling and leaves [TOL] and the plywood construction unnamed.",
+    "why_not_redundant": "Before this change the cavity reference was only the finished-perimeter vertices plus a note that no consumer is wired. It did not say that clearance, kerf, and trim are zero, or that the cut is inside at -r. Measured on 570144d1, the resolved Brunel v5 arc extents are 405.314266 x 511.175001 mm, which is the named 405.314 x 511.175 mm at 0.001 mm."
+  },
+  "verification": {
+    "commands_run": [
+      "cd services/api && python -m pytest tests/test_ltb_j45_v5.py tests/test_ltb_j45_emission_gate.py tests/test_ltb_j45_datum.py -q --no-cov"
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/app/instrument_geometry/body/j45_v5.py",
+      "intent": "State the J-D6 cavity contract on the existing reference. Do not choose a cut direction, a tolerance, or a construction.",
+      "risk": "low",
+      "behavior_change": "preview-mold-cavity-includes-j-d6"
+    },
+    {
+      "path": "services/api/tests/test_ltb_j45_v5.py",
+      "intent": "The stored outline rounds to 405.314 x 511.175 mm, allowances are zero, and tolerance, construction, and admitted evidence stay unset.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "docs/investigations/ltb-datum-001/J45_COUPON_RECORD.md",
+      "intent": "Pre-register the mould acceptance. Leave the tolerance and the construction blanks unnamed. Record that nothing was measured.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}
