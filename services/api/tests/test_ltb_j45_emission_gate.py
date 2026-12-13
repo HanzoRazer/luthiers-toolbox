@@ -137,7 +137,8 @@ def test_preview_route_reports_evidence_class(client, style: str, evidence) -> N
 @pytest.mark.parametrize("method", GCODE_METHODS)
 def test_gate_is_scoped_to_j45_and_dreadnought_still_emits(method: str) -> None:
     """Control: the gate must not be a blanket refusal."""
-    gcode = getattr(AcousticBodyGenerator.from_style("dreadnought"), method)()
+    kwargs = {} if method == "generate_soundhole_gcode" else {"cut_direction": "climb"}
+    gcode = getattr(AcousticBodyGenerator.from_style("dreadnought"), method)(**kwargs)
     assert any(line.startswith("G1") for line in gcode.splitlines())
 
 

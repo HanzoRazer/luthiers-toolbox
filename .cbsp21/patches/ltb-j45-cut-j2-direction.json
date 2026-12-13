@@ -1,0 +1,102 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1.0,
+  "patch_id": "LTB_J45_CUT_J2",
+  "title": "Require a cut direction on acoustic perimeter and binding",
+  "intent": "J2 of WO-J45-CUT-1A, row 125 reframed. Cut direction is a required per-operation input. Acoustic perimeter and binding take CutDirection from app.schemas.cam_profile. Missing, manual, and mixed are refused. The offset contour is wound for spindle M3: climb outside travels CW, climb inside travels CCW, conventional the reverse. The program header states that direction. Mould is later. Pocket climb defaults are recorded, not fixed.",
+  "change_type": "bugfix",
+  "behavior_change": "acoustic-perimeter-and-binding-require-cut-direction",
+  "risk_level": "medium",
+  "risk_notes": "A perimeter or binding request without cut_direction is 422. Climb outside now travels clockwise; before this change the library contour was counter-clockwise for both sides. J-45 emission stays refused. Spindle speed still defaults to 18000 (row 123). The plunge start is still the contour's first vertex (row 126).",
+  "base_sha": "570144d1d7ca3c372f0eb6111cc56a3735df4f6c",
+  "scope": {
+    "paths_in_scope": [
+      "services/api/app/generators/acoustic_cut_direction.py",
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "services/api/tests/test_acoustic_cut_direction.py",
+      "services/api/tests/test_acoustic_body_generator_smoke.py",
+      "services/api/tests/test_ltb_j45_emission_gate.py",
+      "services/api/tests/test_ltb_j45_shape_checks.py",
+      "services/api/tests/test_generator_readiness_routes.py",
+      "services/api/tests/pocket_open_items.json"
+    ],
+    "files_expected_to_change": [
+      "services/api/app/generators/acoustic_cut_direction.py",
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "services/api/tests/test_acoustic_cut_direction.py",
+      "services/api/tests/test_acoustic_body_generator_smoke.py",
+      "services/api/tests/test_ltb_j45_emission_gate.py",
+      "services/api/tests/test_ltb_j45_shape_checks.py",
+      "services/api/tests/test_generator_readiness_routes.py",
+      "services/api/tests/pocket_open_items.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "PerimeterRequest and BindingRequest require cut_direction: CutDirection. manual and mixed raise before a program is built. generate_perimeter_gcode and generate_binding_channel_gcode refuse an omitted direction after the J-45 emission check, then reverse the offset contour when the operation's travel is clockwise. The header line names the direction, the side, the travel, and spindle M3 CW. Ledger follows in this PR: row 125 closed, row 9 closes_in 12b, and a new row for the pocket climb default (due_by step 13), which is not fixed here.",
+    "why_not_redundant": "pyclipper returns a counter-clockwise contour for either winding of the part, so perimeter and binding travel was fixed by the library. Measured on 570144d1 before this change: a dreadnought offset of +3.175 mm had signed area about 200968, and -3.175 mm about 190122, both counter-clockwise."
+  },
+  "verification": {
+    "commands_run": [
+      "cd services/api && python -m pytest tests/test_acoustic_cut_direction.py tests/test_acoustic_body_generator_smoke.py tests/test_acoustic_perimeter_offset.py tests/test_ltb_j45_emission_gate.py tests/test_ltb_j45_v5.py tests/test_ltb_j45_shape_checks.py tests/test_generator_readiness_routes.py -q --no-cov"
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/app/generators/acoustic_cut_direction.py",
+      "intent": "Map climb and conventional, outside and inside, onto CW or CCW travel for spindle M3. Refuse an omitted, manual, or mixed direction.",
+      "risk": "medium",
+      "behavior_change": "cut-travel-follows-the-operation"
+    },
+    {
+      "path": "services/api/app/generators/acoustic_body_generator.py",
+      "intent": "Perimeter and binding wind the offset contour and name the direction in the header.",
+      "risk": "medium",
+      "behavior_change": "perimeter-and-binding-travel-is-chosen"
+    },
+    {
+      "path": "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "intent": "Perimeter and binding requests require CutDirection. Manual and mixed are 422.",
+      "risk": "medium",
+      "behavior_change": "missing-cut-direction-is-422"
+    },
+    {
+      "path": "services/api/tests/test_acoustic_cut_direction.py",
+      "intent": "Four windings by signed area, header text, and 422 for a missing, manual, or mixed direction.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_acoustic_body_generator_smoke.py",
+      "intent": "Existing smoke calls pass climb, which is now required.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_ltb_j45_emission_gate.py",
+      "intent": "The dreadnought control passes climb. J-45 calls still omit it and refuse on provisional evidence.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_ltb_j45_shape_checks.py",
+      "intent": "Route controls send climb on perimeter and binding so the datum refusal is not a missing-field 422.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_generator_readiness_routes.py",
+      "intent": "The acoustic request includes climb so the readiness 422 is still the gate, not a missing field.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "Close row 125. Move row 9 closes_in to 12b. Record the pocket climb default as a new open row due at step 13.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}

@@ -179,7 +179,7 @@ def test_to_svg_with_centerline():
 def test_perimeter_gcode_returns_string():
     from app.generators.acoustic_body_generator import AcousticBodyGenerator
     gen = AcousticBodyGenerator.from_style("dreadnought")
-    gcode = gen.generate_perimeter_gcode()
+    gcode = gen.generate_perimeter_gcode(cut_direction="climb")
     assert isinstance(gcode, str)
     assert "G21" in gcode  # mm units
     assert "G90" in gcode  # absolute
@@ -190,7 +190,7 @@ def test_perimeter_gcode_returns_string():
 def test_perimeter_gcode_contains_passes():
     from app.generators.acoustic_body_generator import AcousticBodyGenerator
     gen = AcousticBodyGenerator.from_style("dreadnought")
-    gcode = gen.generate_perimeter_gcode(total_depth_mm=9.0, stepdown_mm=3.0)
+    gcode = gen.generate_perimeter_gcode(total_depth_mm=9.0, stepdown_mm=3.0, cut_direction="climb")
     assert "Pass 1/" in gcode
     assert "Pass 3/" in gcode
 
@@ -207,7 +207,7 @@ def test_soundhole_gcode_returns_string():
 def test_binding_channel_gcode_returns_string():
     from app.generators.acoustic_body_generator import AcousticBodyGenerator
     gen = AcousticBodyGenerator.from_style("dreadnought")
-    gcode = gen.generate_binding_channel_gcode()
+    gcode = gen.generate_binding_channel_gcode(cut_direction="climb")
     assert isinstance(gcode, str)
     assert "BINDING CHANNEL" in gcode
     assert "M30" in gcode
