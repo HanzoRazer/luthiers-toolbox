@@ -300,9 +300,16 @@ def readiness_lifted(monkeypatch):
     monkeypatch.setattr(module, "_readiness_gate", lambda route_key: None)
 
 
+def _with_cut_direction(route: str) -> dict:
+    """Perimeter and binding require a direction. The soundhole does not."""
+    if route.endswith("/soundhole/gcode"):
+        return {}
+    return {"cut_direction": "climb"}
+
+
 @pytest.mark.parametrize("route", J45_GCODE_ROUTES)
 def test_j45_refusal_is_422_when_readiness_is_lifted(client, readiness_lifted, route: str) -> None:
-    response = client.post(route, params={"download": "false"}, json={})
+    response = client.post(route, params={"download": "false"}, json=_with_cut_direction(route))
     assert response.status_code == 422, response.text
     detail = response.json()["detail"]
     assert detail["code"] == "DATUM_CONTRACT_REFUSED"
@@ -312,6 +319,6 @@ def test_j45_refusal_is_422_when_readiness_is_lifted(client, readiness_lifted, r
 @pytest.mark.parametrize("route", [r.replace("/j45/", "/dreadnought/") for r in J45_GCODE_ROUTES])
 def test_dreadnought_still_emits_when_readiness_is_lifted(client, readiness_lifted, route: str) -> None:
     """Control: the 422 comes from the J-45 datum refusal, not from the lifted gate."""
-    response = client.post(route, params={"download": "false"}, json={})
+    response = client.post(route, params={"download": "false"}, json=_with_cut_direction(route))
     assert response.status_code == 200, response.text
     assert response.json()["line_count"] > 0

@@ -31,6 +31,7 @@ J45_BINDING_ROUTE = "/api/cam/guitar/acoustic/j45/binding/gcode"
 # Bodies that would otherwise produce a real program, so a refusal cannot be
 # mistaken for a validation error on missing fields.
 _ACOUSTIC_BODY_REQUEST = {
+    "cut_direction": "climb",
     "scale": 1.0,
     "machine": {},
     "tool_diameter_mm": 6.0,

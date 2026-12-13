@@ -20,7 +20,7 @@ from typing import Any, Dict, Iterator, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from ....generators.acoustic_body_generator import (
@@ -36,6 +36,7 @@ from ....auth.principal import Principal
 from ....db.session import get_db
 from ....projects.service import parse_design_state
 from app.core.safety import safety_critical
+from app.schemas.cam_profile import CutDirection
 from ..._project_gcode_common import _get_project_or_404, _readiness_gate
 
 router = APIRouter(tags=["Acoustic", "CAM", "GEN-6"])
@@ -55,8 +56,19 @@ class MachineSettings(BaseModel):
     spindle_rpm: int = Field(18000, description="Spindle speed RPM")
 
 
+def _defined_cut_direction(value: str) -> str:
+    """Climb and conventional are the operations these routes cut. The other names are not."""
+    if value in ("manual", "mixed"):
+        raise ValueError("manual and mixed are not defined")
+    return value
+
+
 class PerimeterRequest(BaseModel):
     """Request for body perimeter G-code."""
+    cut_direction: CutDirection = Field(
+        ...,
+        description="Required. Climb or conventional. Manual and mixed are not defined.",
+    )
     tool_diameter_mm: float = Field(6.35, description="End mill diameter (1/4\" = 6.35mm)")
     total_depth_mm: float = Field(12.7, description="Total cut depth (1/2\" = 12.7mm)")
     stepdown_mm: float = Field(3.0, description="Depth per pass")
@@ -65,6 +77,11 @@ class PerimeterRequest(BaseModel):
     tab_height_mm: float = Field(3.0, description="Tab height")
     scale: float = Field(1.0, description="Scale factor (1.0 = full size)")
     machine: MachineSettings = Field(default_factory=MachineSettings)
+
+    @field_validator("cut_direction")
+    @classmethod
+    def _cut_direction_is_defined(cls, value: str) -> str:
+        return _defined_cut_direction(value)
 
 
 class SoundholeRequest(BaseModel):
@@ -79,12 +96,21 @@ class SoundholeRequest(BaseModel):
 
 class BindingRequest(BaseModel):
     """Request for binding channel G-code."""
+    cut_direction: CutDirection = Field(
+        ...,
+        description="Required. Climb or conventional. Manual and mixed are not defined.",
+    )
     channel_width_mm: float = Field(2.0, description="Binding channel width")
     channel_depth_mm: float = Field(2.0, description="Binding channel depth")
     tool_diameter_mm: float = Field(2.0, description="Slot cutter or end mill diameter")
     stepdown_mm: float = Field(0.5, description="Depth per pass")
     scale: float = Field(1.0, description="Scale factor")
     machine: MachineSettings = Field(default_factory=MachineSettings)
+
+    @field_validator("cut_direction")
+    @classmethod
+    def _cut_direction_is_defined(cls, value: str) -> str:
+        return _defined_cut_direction(value)
 
 
 class OutlinePreviewRequest(BaseModel):
@@ -286,6 +312,7 @@ def generate_body_perimeter(
             tab_count=request.tab_count,
             tab_width_mm=request.tab_width_mm,
             tab_height_mm=request.tab_height_mm,
+            cut_direction=request.cut_direction,
         )
 
     if download:
@@ -369,6 +396,7 @@ def generate_binding_channel(
             channel_depth_mm=request.channel_depth_mm,
             tool_diameter_mm=request.tool_diameter_mm,
             stepdown_mm=request.stepdown_mm,
+            cut_direction=request.cut_direction,
         )
 
     if download:

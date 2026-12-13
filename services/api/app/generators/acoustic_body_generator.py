@@ -324,6 +324,7 @@ class AcousticBodyGenerator:
         tab_width_mm: float = 15.0,
         tab_height_mm: float = 3.0,
         offset_direction: str = "outside",  # or "inside"
+        cut_direction: str | None = None,
     ) -> str:
         """
         Generate G-code for body perimeter cut.
@@ -336,22 +337,35 @@ class AcousticBodyGenerator:
             tab_width_mm: Tab width
             tab_height_mm: Tab height
             offset_direction: "outside" for perimeter, "inside" for pocket
+            cut_direction: climb or conventional. Omitted, manual, and mixed are refused.
 
         Returns:
             G-code string for perimeter operation
         """
+        from .acoustic_cut_direction import (
+            cut_direction_header,
+            orient_cut_travel,
+            require_defined_cut_direction,
+        )
+
         outline = self._emission_outline()
+        inside = offset_direction == "inside"
+        direction = require_defined_cut_direction(cut_direction)
 
         if not outline.points:
             return "; ERROR: No outline points available for this style"
 
         # Calculate tool offset
         offset = tool_diameter_mm / 2
-        if offset_direction == "inside":
+        if inside:
             offset = -offset
 
-        # Offset the path
-        path = self._offset_path(outline.points, offset)
+        # Offset the path, then wind it for this operation. Spindle is M3.
+        path = orient_cut_travel(
+            self._offset_path(outline.points, offset),
+            direction,
+            inside=inside,
+        )
 
         # Calculate passes
         num_passes = max(1, math.ceil(total_depth_mm / stepdown_mm))
@@ -371,6 +385,7 @@ class AcousticBodyGenerator:
         lines.append(f"( Stepdown: {stepdown_mm}mm per pass )")
         lines.append(f"( Tabs: {tab_count} x {tab_width_mm}mm wide x {tab_height_mm}mm tall )")
         lines.append(f"( Body size: {outline.width_mm:.1f}mm W x {outline.length_mm:.1f}mm L )")
+        lines.append(cut_direction_header(direction, inside=inside))
         lines.append("")
 
         # Setup
@@ -529,6 +544,7 @@ class AcousticBodyGenerator:
         channel_depth_mm: float = 2.0,
         tool_diameter_mm: float = 2.0,  # Match channel width
         stepdown_mm: float = 0.5,
+        cut_direction: str | None = None,
     ) -> str:
         """
         Generate G-code for binding channel routing.
@@ -538,18 +554,26 @@ class AcousticBodyGenerator:
             channel_depth_mm: Binding channel depth
             tool_diameter_mm: Slot cutter or end mill diameter
             stepdown_mm: Depth per pass
+            cut_direction: climb or conventional. Omitted, manual, and mixed are refused.
 
         Returns:
             G-code string for binding channel operation
         """
+        from .acoustic_cut_direction import cut_direction_header, orient_cut_travel, require_defined_cut_direction
+
         outline = self._emission_outline()
+        direction = require_defined_cut_direction(cut_direction)
 
         if not outline.points:
             return "; ERROR: No outline points available"
 
-        # Offset path inward by half tool diameter
+        # Offset path inward by half tool diameter, then wind it. Spindle is M3.
         offset = -tool_diameter_mm / 2
-        path = self._offset_path(outline.points, offset)
+        path = orient_cut_travel(
+            self._offset_path(outline.points, offset),
+            direction,
+            inside=True,
+        )
 
         num_passes = max(1, math.ceil(channel_depth_mm / stepdown_mm))
 
@@ -560,6 +584,7 @@ class AcousticBodyGenerator:
         lines.append(f"( Channel: {channel_width_mm}mm W x {channel_depth_mm}mm D )")
         lines.append(f"( Tool: {tool_diameter_mm}mm )")
         lines.append(f"( Passes: {num_passes} )")
+        lines.append(cut_direction_header(direction, inside=True))
         lines.append("")
 
         # Setup
