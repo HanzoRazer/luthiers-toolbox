@@ -1,0 +1,127 @@
+{
+  "source_commit": "3b52fbce5153c644390719075e4e5e87a405f1ae",
+  "original_json_sha256_16": "01af83069dc1048c",
+  "station_zero": "Provisional under ledger row 126. Station 0 is (0, -3.175), the neck-end centerline on the tool-centre path, and the stations run counter-clockwise. For clockwise travel, station s becomes the path length minus s. The library plunge is not this point. If row 126 moves the start, recompute the stations from the new start. The spacing does not change.",
+  "A_body_outside_cut": {
+    "geometry": "J-45 v5 body outline, outside profile, tool-centre path = outline offset +3.175 mm (1/4 in cutter)",
+    "outline_mm": {
+      "width": 405.314,
+      "length": 511.175,
+      "perimeter": 1540.941,
+      "half_perimeter": 770.47
+    },
+    "tool_centre_path": {
+      "offset_mm": 3.175,
+      "length_mm": 1560.89,
+      "start_xy": [
+        0.0,
+        -3.175
+      ],
+      "start_note": "neck-end centerline; station 0 here (row 126 plunge point not yet decided)",
+      "direction": "CCW (v5 frame: +X bass, +Y neck->tail). For CW travel, station s becomes length - s."
+    },
+    "tabs_requested": {
+      "tab_count": 8,
+      "tab_width_mm": 15.0,
+      "tab_height_mm": 3.0
+    },
+    "expected_tabs": [
+      {
+        "i": 0,
+        "station_mm": 97.556,
+        "centre_xy": [
+          95.282,
+          12.478
+        ],
+        "span_mm": [
+          90.056,
+          105.056
+        ]
+      },
+      {
+        "i": 1,
+        "station_mm": 292.667,
+        "centre_xy": [
+          138.685,
+          185.748
+        ],
+        "span_mm": [
+          285.167,
+          300.167
+        ]
+      },
+      {
+        "i": 2,
+        "station_mm": 487.778,
+        "centre_xy": [
+          205.734,
+          367.366
+        ],
+        "span_mm": [
+          480.278,
+          495.278
+        ]
+      },
+      {
+        "i": 3,
+        "station_mm": 682.889,
+        "centre_xy": [
+          97.179,
+          508.412
+        ],
+        "span_mm": [
+          675.389,
+          690.389
+        ]
+      },
+      {
+        "i": 4,
+        "station_mm": 878.001,
+        "centre_xy": [
+          -97.18,
+          508.412
+        ],
+        "span_mm": [
+          870.501,
+          885.501
+        ]
+      },
+      {
+        "i": 5,
+        "station_mm": 1073.112,
+        "centre_xy": [
+          -205.734,
+          367.366
+        ],
+        "span_mm": [
+          1065.612,
+          1080.612
+        ]
+      },
+      {
+        "i": 6,
+        "station_mm": 1268.223,
+        "centre_xy": [
+          -138.685,
+          185.748
+        ],
+        "span_mm": [
+          1260.723,
+          1275.723
+        ]
+      },
+      {
+        "i": 7,
+        "station_mm": 1463.334,
+        "centre_xy": [
+          -95.282,
+          12.478
+        ],
+        "span_mm": [
+          1455.834,
+          1470.834
+        ]
+      }
+    ]
+  }
+}

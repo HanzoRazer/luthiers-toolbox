@@ -370,10 +370,15 @@ class AcousticBodyGenerator:
         # Calculate passes
         num_passes = max(1, math.ceil(total_depth_mm / stepdown_mm))
 
-        # Calculate tab positions along path
-        perimeter = self._path_length(path)
-        tab_spacing = perimeter / tab_count
-        tab_positions = [(i + 0.5) * tab_spacing for i in range(tab_count)]
+        from .acoustic_holding_tabs import (
+            append_holding_pass,
+            plan_holding_spans,
+            span_covers_start,
+            tab_header,
+        )
+
+        # Tabs are intervals of path distance. The header names the spans emitted.
+        tabs = plan_holding_spans(path, tab_count, tab_width_mm)[1]
 
         lines = []
 
@@ -383,7 +388,7 @@ class AcousticBodyGenerator:
         lines.append(f"( Tool: {tool_diameter_mm}mm end mill )")
         lines.append(f"( Depth: {total_depth_mm}mm in {num_passes} passes )")
         lines.append(f"( Stepdown: {stepdown_mm}mm per pass )")
-        lines.append(f"( Tabs: {tab_count} x {tab_width_mm}mm wide x {tab_height_mm}mm tall )")
+        lines.append(tab_header(len(tabs), tab_width_mm, tab_height_mm))
         lines.append(f"( Body size: {outline.width_mm:.1f}mm W x {outline.length_mm:.1f}mm L )")
         lines.append(cut_direction_header(direction, inside=inside))
         lines.append("")
@@ -414,49 +419,23 @@ class AcousticBodyGenerator:
             lines.append(f"G0 X{start_x:.3f} Y{start_y:.3f}")
             lines.append(f"G0 Z{self.rapid_z:.3f}")
 
-            # Plunge
-            lines.append(f"G1 Z{current_depth:.3f} F{self.feed_z:.0f}")
-
-            # Cut path with tabs
-            accumulated_dist = 0.0
-            tab_idx = 0
-
-            for i in range(1, len(path)):
-                x, y = path[i]
-                px, py = path[i - 1]
-                seg_len = math.sqrt((x - px)**2 + (y - py)**2)
-
-                # Check for tab in this segment
-                in_tab = False
-                if is_tab_pass and tab_idx < len(tab_positions):
-                    tab_pos = tab_positions[tab_idx]
-                    if accumulated_dist <= tab_pos < accumulated_dist + seg_len:
-                        # Tab is in this segment
-                        in_tab = True
-                        t = (tab_pos - accumulated_dist) / seg_len
-                        tab_start_x = px + (x - px) * max(0, t - tab_width_mm / (2 * seg_len))
-                        tab_start_y = py + (y - py) * max(0, t - tab_width_mm / (2 * seg_len))
-                        tab_end_x = px + (x - px) * min(1, t + tab_width_mm / (2 * seg_len))
-                        tab_end_y = py + (y - py) * min(1, t + tab_width_mm / (2 * seg_len))
-
-                        # Cut to tab start
-                        lines.append(f"G1 X{tab_start_x:.3f} Y{tab_start_y:.3f} F{self.feed_xy:.0f}")
-                        # Lift for tab
-                        lines.append(f"G1 Z{tab_z:.3f} F{self.feed_z:.0f}")
-                        # Cross tab
-                        lines.append(f"G1 X{tab_end_x:.3f} Y{tab_end_y:.3f} F{self.feed_xy:.0f}")
-                        # Plunge back down
-                        lines.append(f"G1 Z{current_depth:.3f} F{self.feed_z:.0f}")
-
-                        tab_idx += 1
-
-                if not in_tab:
+            if is_tab_pass:
+                plunge_z = tab_z if span_covers_start(tabs) else current_depth
+                lines.append(f"G1 Z{plunge_z:.3f} F{self.feed_z:.0f}")
+                append_holding_pass(
+                    lines,
+                    path,
+                    tabs,
+                    cut_z=current_depth,
+                    tab_z=tab_z,
+                    feed_xy=self.feed_xy,
+                    feed_z=self.feed_z,
+                )
+            else:
+                lines.append(f"G1 Z{current_depth:.3f} F{self.feed_z:.0f}")
+                for x, y in path[1:]:
                     lines.append(f"G1 X{x:.3f} Y{y:.3f} F{self.feed_xy:.0f}")
-
-                accumulated_dist += seg_len
-
-            # Close path
-            lines.append(f"G1 X{start_x:.3f} Y{start_y:.3f}")
+                lines.append(f"G1 X{start_x:.3f} Y{start_y:.3f}")
             lines.append("")
 
         # Retract
@@ -626,21 +605,6 @@ class AcousticBodyGenerator:
         from .acoustic_contour_offset import offset_closed_contour
 
         return offset_closed_contour(points, offset)
-
-    def _path_length(self, points: List[Tuple[float, float]]) -> float:
-        """Calculate total path length."""
-        total = 0.0
-        for i in range(1, len(points)):
-            dx = points[i][0] - points[i-1][0]
-            dy = points[i][1] - points[i-1][1]
-            total += math.sqrt(dx**2 + dy**2)
-        # Close path
-        if points:
-            dx = points[0][0] - points[-1][0]
-            dy = points[0][1] - points[-1][1]
-            total += math.sqrt(dx**2 + dy**2)
-        return total
-
 
 # =============================================================================
 # CONVENIENCE FUNCTIONS
