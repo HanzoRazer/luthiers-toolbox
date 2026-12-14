@@ -77,7 +77,7 @@ def test_omitted_manual_and_mixed_are_refused():
 
 
 def test_program_header_states_the_travel():
-    generator = AcousticBodyGenerator.from_style("dreadnought")
+    generator = AcousticBodyGenerator.from_style("dreadnought", spindle_rpm=12000)
     outside = generator.generate_perimeter_gcode(cut_direction="climb")
     inside = generator.generate_perimeter_gcode(cut_direction="climb", offset_direction="inside")
     conventional = generator.generate_perimeter_gcode(cut_direction="conventional")
@@ -107,7 +107,7 @@ def test_manual_and_mixed_are_422(client, readiness_lifted, route, cut_direction
     response = client.post(
         route,
         params={"download": "false"},
-        json={"cut_direction": cut_direction},
+        json={"cut_direction": cut_direction, "machine": {"spindle_rpm": 12000}},
     )
     assert response.status_code == 422, response.text
     assert "manual and mixed are not defined" in response.text

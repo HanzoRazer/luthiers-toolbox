@@ -1,0 +1,127 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1.0,
+  "patch_id": "j45-cut-j3-spindle",
+  "title": "Require an integer spindle speed on acoustic programs",
+  "intent": "Remove the 18000 rpm default from the acoustic generator and its three gcode routes. A missing, non-positive, non-integer, or over-limit speed is refused by the pocket path's spindle word and machine-limit check. Outline preview and the J-45 starting-geometry read-back take no speed. acoustic_body stays blocked.",
+  "change_type": "bugfix",
+  "behavior_change": "bugfix",
+  "risk_level": "low",
+  "risk_notes": "A program that previously started the spindle at 18000 now refuses until the caller passes an integer speed within the machine profile, when a profile is given. The acoustic routes stay blocked by the readiness gate, so a blocked request still returns no program. Feed and travel are not compared on this path.",
+  "base_sha": "a5e731dff1088e5fade032f6af07758f82dd0b47",
+  "scope": {
+    "paths_in_scope": [
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/app/generators/acoustic_j45_adapter.py",
+      "services/api/app/generators/body_generator.py",
+      "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_acoustic_body_generator_smoke.py",
+      "services/api/tests/test_acoustic_cut_direction.py",
+      "services/api/tests/test_generator_readiness_routes.py",
+      "services/api/tests/test_j45_cut_j2b_tab_bounds.py",
+      "services/api/tests/test_j45_cut_j2b_tabs.py",
+      "services/api/tests/test_ltb_j45_emission_gate.py",
+      "services/api/tests/test_j45_cut_j3_spindle.py"
+    ],
+    "files_expected_to_change": [
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/app/generators/acoustic_j45_adapter.py",
+      "services/api/app/generators/body_generator.py",
+      "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_acoustic_body_generator_smoke.py",
+      "services/api/tests/test_acoustic_cut_direction.py",
+      "services/api/tests/test_generator_readiness_routes.py",
+      "services/api/tests/test_j45_cut_j2b_tab_bounds.py",
+      "services/api/tests/test_j45_cut_j2b_tabs.py",
+      "services/api/tests/test_ltb_j45_emission_gate.py",
+      "services/api/tests/test_j45_cut_j3_spindle.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "AcousticBodyGenerator.spindle_rpm defaults to None. Programs write M3 through spindle_rpm_word and, when a machine profile is set, check_machine_limits for spindle.max_rpm only. The three gcode requests require machine.spindle_rpm (an integer greater than 0) and refuse a JSON boolean. BodyGenerator's acoustic callers no longer pass the electric machine name. The docstring example passes spindle_rpm and cut_direction. Ledger rows 123 and 130 are closed. Rows 122, 124, and 126 stay open.",
+    "why_not_redundant": "On main a5e731df the class, from_project, and MachineSettings each defaulted the spindle to 18000, and the programs wrote that number. D26 and D27 were not applied on this path."
+  },
+  "verification": {
+    "commands_run": [
+      "cd services/api && python -m pytest tests/test_j45_cut_j3_spindle.py tests/test_j45_cut_j2b_tabs.py tests/test_j45_cut_j2b_tab_bounds.py tests/test_acoustic_body_generator_smoke.py tests/test_acoustic_cut_direction.py tests/test_acoustic_perimeter_offset.py tests/test_ltb_j45_emission_gate.py tests/test_ltb_j45_v5.py tests/test_generator_readiness_routes.py tests/test_pocket_open_items.py -q --no-cov: 278 passed. The two J2b files collect 35 tests.",
+      "cd services/api && python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json; python -m app.ci.check_file_sizes --baseline app/ci/file_sizes_baseline.json; python -m app.ci.check_bare_except; python -m app.ci.check_duplication --threshold 100; python -m app.ci.fence_checker_v2: all passed."
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/app/generators/acoustic_body_generator.py",
+      "intent": "Store no default spindle speed. Write the M3 word through the pocket spindle check.",
+      "risk": "low",
+      "behavior_change": "bugfix"
+    },
+    {
+      "path": "services/api/app/generators/acoustic_j45_adapter.py",
+      "intent": "Record that the starting-geometry read-back is an outline and takes no spindle speed.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/app/generators/body_generator.py",
+      "intent": "Build the acoustic delegate with from_style and no invented spindle speed.",
+      "risk": "low",
+      "behavior_change": "bugfix"
+    },
+    {
+      "path": "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "intent": "Require an integer spindle speed on the three gcode requests and return 422 for a planner refusal.",
+      "risk": "low",
+      "behavior_change": "bugfix"
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "Close the 18000 default and the stale docstring example. Leave the J4 rows open.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_j45_cut_j3_spindle.py",
+      "intent": "Refuse each illegal speed on the routes and in the generator, and match M3 S to the request.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_j45_cut_j2b_tabs.py",
+      "intent": "Pass an explicit spindle speed so the tab programs still emit.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_j45_cut_j2b_tab_bounds.py",
+      "intent": "Pass an explicit spindle speed on the programs and the request bodies that reach the layout check.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_acoustic_body_generator_smoke.py",
+      "intent": "Emit smoke programs with an explicit speed and record that an empty project stores none.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_acoustic_cut_direction.py",
+      "intent": "Keep the cut-direction programs and route checks on an explicit speed.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_ltb_j45_emission_gate.py",
+      "intent": "Keep the dreadnought control emit on an explicit speed.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_generator_readiness_routes.py",
+      "intent": "Give the readiness request a legal spindle so the assertion is still the gate.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}

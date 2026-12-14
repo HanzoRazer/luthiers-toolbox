@@ -124,9 +124,13 @@ class AcousticBodyGenerator:
     Factory for generating acoustic guitar body outlines and G-code.
 
     Usage:
-        generator = AcousticBodyGenerator.from_style("dreadnought")
+        generator = AcousticBodyGenerator.from_style("dreadnought", spindle_rpm=12000)
         result = generator.generate_outline()
-        gcode = generator.generate_perimeter_gcode(tool_diameter=6.35, stepdown=3.0)
+        gcode = generator.generate_perimeter_gcode(
+            tool_diameter_mm=6.35,
+            stepdown_mm=3.0,
+            cut_direction="climb",
+        )
     """
 
     style: AcousticBodyStyle
@@ -139,7 +143,8 @@ class AcousticBodyGenerator:
     rapid_z: float = 3.0
     feed_xy: float = 1500.0  # mm/min
     feed_z: float = 500.0    # mm/min plunge
-    spindle_rpm: int = 18000
+    spindle_rpm: Optional[int] = None
+    machine_profile_id: Optional[str] = None
     resolved_j45: Optional[object] = None
 
     @classmethod
@@ -182,9 +187,12 @@ class AcousticBodyGenerator:
                 "safe_z": 10.0,
                 "feed_xy": 1500.0,
                 "feed_z": 500.0,
-                "spindle_rpm": 18000
+                "spindle_rpm": 12000
             }
         }
+
+        ``spindle_rpm`` is stored when the project supplies it. A program
+        refuses until that value is a legal integer speed.
         """
         style = project.get("body_style", "dreadnought")
 
@@ -197,7 +205,8 @@ class AcousticBodyGenerator:
             safe_z=machine.get("safe_z", 10.0),
             feed_xy=machine.get("feed_xy", 1500.0),
             feed_z=machine.get("feed_z", 500.0),
-            spindle_rpm=machine.get("spindle_rpm", 18000),
+            spindle_rpm=machine.get("spindle_rpm"),
+            machine_profile_id=machine.get("machine_profile_id"),
         )
 
     def _get_reference_specs(self) -> Optional[GuitarBodySpecs]:
@@ -315,6 +324,38 @@ class AcousticBodyGenerator:
         from .acoustic_j45_adapter import emission_outline
         return emission_outline(self)
 
+    def _required_spindle_line(self) -> str:
+        """M3 line for one program.
+
+        ``spindle_rpm_word`` refuses a missing or non-positive speed.
+        A bool or a positive non-integer is refused before that word is written.
+        ``check_machine_limits`` compares the word to ``spindle.max_rpm`` when
+        ``machine_profile_id`` is set. Feed and travel stay out of this call
+        (max feed 0, extents 0) so a legal spindle is judged on its own.
+        """
+        from ..cam.machine_limits import check_machine_limits, spindle_line, spindle_rpm_word
+        from ..cam.planner_input_error import PlannerInputError
+        from ..routers.adaptive.helpers import load_machine_profile
+
+        rpm = self.spindle_rpm
+        if isinstance(rpm, bool) or (isinstance(rpm, float) and rpm > 0):
+            raise PlannerInputError(
+                "spindle_rpm must be an integer (there is no default spindle speed)"
+            )
+        word = spindle_rpm_word(rpm if isinstance(rpm, (int, float)) else None)
+        profile = load_machine_profile(self.machine_profile_id)
+        violations = check_machine_limits(
+            profile,
+            max_feed=0.0,
+            extents_mm=(0.0, 0.0, 0.0),
+            spindle_rpm=float(word),
+        )
+        if violations:
+            raise PlannerInputError(
+                f"machine profile {profile.get('id')!r} limits exceeded: " + "; ".join(violations)
+            )
+        return spindle_line(word)
+
     def generate_perimeter_gcode(
         self,
         tool_diameter_mm: float = 6.35,  # 1/4"
@@ -397,7 +438,7 @@ class AcousticBodyGenerator:
         lines.append("G21 (Units: mm)")
         lines.append("G90 (Absolute positioning)")
         lines.append(f"G0 Z{self.safe_z:.3f} (Safe height)")
-        lines.append(f"M3 S{self.spindle_rpm} (Spindle on)")
+        lines.append(f"{self._required_spindle_line()} (Spindle on)")
         lines.append("G4 P2 (Dwell for spindle)")
         lines.append("")
 
@@ -485,7 +526,7 @@ class AcousticBodyGenerator:
         lines.append("G21 (Units: mm)")
         lines.append("G90 (Absolute positioning)")
         lines.append(f"G0 Z{self.safe_z:.3f}")
-        lines.append(f"M3 S{self.spindle_rpm}")
+        lines.append(self._required_spindle_line())
         lines.append("G4 P2")
         lines.append("")
 
@@ -570,7 +611,7 @@ class AcousticBodyGenerator:
         lines.append("G21")
         lines.append("G90")
         lines.append(f"G0 Z{self.safe_z:.3f}")
-        lines.append(f"M3 S{self.spindle_rpm}")
+        lines.append(self._required_spindle_line())
         lines.append("G4 P2")
         lines.append("")
 
