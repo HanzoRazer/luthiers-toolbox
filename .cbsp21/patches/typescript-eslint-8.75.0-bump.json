@@ -1,0 +1,79 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "TYPESCRIPT_ESLINT_8_75_0_BUMP",
+  "title": "build(deps-dev): bump @typescript-eslint/parser (and eslint-plugin) from 8.74.0 to 8.75.0 in /packages/client",
+  "intent": "Dev-tooling currency, no advisory. Dependabot opened the parser alone; its head left eslint-plugin and its internals at 8.74.0, so npm nested eight 8.75.0 copies (six @typescript-eslint internals, eslint-visitor-keys, minimatch) under node_modules/@typescript-eslint/parser (407 -> 415 entries). Per the owner's ruling on #510 (the pair moves together, as typescript-eslint requires; eslint-plugin 8.75.0 declares peer @typescript-eslint/parser ^8.75.0), the plugin is folded in here and the whole family moves in lockstep with no nested copies. Manifest authored by hand: Dependabot cannot author one and CBSP21-NOBORROW-001 makes a borrowed one invalid.",
+  "change_type": "chore",
+  "behavior_change": "None at runtime (lint tooling only; no client src imports @typescript-eslint and neither vite.config nor vitest.config loads eslint) and none in lint results. A/B `eslint . --ext .ts,.vue --format json` with the ten packages at 8.74.0 (npm i --no-save) vs this tree at 8.75.0: 1494 vs 1494 files, 6993 vs 6993 findings, errors 34/34, warnings 6959/6959, fatal 0/0; the (file,rule,severity,line,column,message) multisets are identical -- 0 only-old, 0 only-new. check_client_lint_ratchet.py: PASS. Lockfile vs main: 406 entries before and after, 0 added, 0 removed, exactly ten @typescript-eslint entries 8.74.0 -> 8.75.0.",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/typescript-eslint-8.75.0-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/typescript-eslint-8.75.0-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "PR #563. package.json range bump and package-lock.json = origin/main bb39a18e (origin/main after #560 axios 1.22.0) lockfile + root range(s) + ten entries 8.74.0 -> 8.75.0: @typescript-eslint/eslint-plugin, parser, project-service, scope-manager, tsconfig-utils, type-utils, types, typescript-estree, utils, visitor-keys; root ranges for eslint-plugin and parser both ^8.75.0. No other entry differs from main.",
+    "why_not_redundant": "Dependabot PR #563 failed both CBSP21 gates (no manifest; Dependabot cannot author one).",
+    "what_did_not_change": "No source file, no build/lint/test configuration, no CI baseline, no other dependency. #560's axios ^1.22.0 and its lockfile entries are kept as on main. Lockfile peer flags stay as on main."
+  },
+  "verification": {
+    "commands_run": [
+      "Dependabot head was 0 commits behind a5e731df; origin/main bb39a18e (#560) merged into the branch, no force-push; package.json and package-lock.json rebuilt as bb39a18e's files + only this PR's delta (every changed lock entry asserted unchanged on main between a5e731df and bb39a18e; ranges applied only where this PR changed them vs a5e731df, so #560's axios ^1.22.0 is kept)",
+      "lockfile enumerated as data (both package-lock.json trees parsed, every `packages` entry compared), not read from the diff view (PR #296 precedent); Dependabot's npm flipped `peer` on 15-16 unchanged entries -- reverted per main's convention (#432, #510)",
+      "npm ls --all --package-lock-only: no invalid or missing entries; axios 1.22.0 retained, proxy-from-env absent (as on main)",
+      "npm view for every moved entry: dist.integrity == lockfile; published by GitHub Actions with SLSA provenance; no preinstall/install/postinstall",
+      "gh api graphql securityVulnerabilities: 0 advisories for the bumped packages",
+      "npm ci --ignore-scripts on the resolved tree: package-lock.json unchanged (sha256 before == after)",
+      "python scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD",
+      "python scripts/ci/check_cbsp21_gate.py --changed-files <PR files>",
+      "lockstep tree resolved with `npm install --package-lock-only --save-dev @typescript-eslint/eslint-plugin@8.75.0 @typescript-eslint/parser@8.75.0` on main's lockfile (one command, exact versions -- a range install resolved 8.76.0), then only the ten top-level @typescript-eslint entries copied onto main's lockfile; npm's unrelated drift in that resolution (minimatch 11.0.10 -> 11.0.13, @emnapi nested removals, libc flags) discarded -- typescript-estree 8.75.0 still declares minimatch ^11.0.1, satisfied by main's 11.0.10",
+      "eslint A/B (lint:report JSON, new vs the ten packages @8.74.0 via npm i --no-save): 6993 vs 6993, identical multisets",
+      "python scripts/ci/check_client_lint_ratchet.py --report <new report>: PASS (files_linted note 1492 -> 1494 is pre-existing on main; baseline untouched)"
+    ],
+    "manual_verifications": [
+      "Lockfile enumerated by parsing both JSON trees, not by reading the diff view (PR #296 precedent).",
+      "Post-merge-of-main assertion: the only package.json/lock root ranges differing from origin/main are this PR's own; axios stays ^1.22.0."
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/package.json",
+      "intent": "Declared devDependency range bump.",
+      "risk": "low",
+      "behavior_change": "None in the shipped bundle."
+    },
+    {
+      "path": "packages/client/package-lock.json",
+      "intent": "Resolved tree for the bump, rebuilt on current main with Dependabot's peer-flag churn reverted.",
+      "risk": "low",
+      "behavior_change": "ten entries 8.74.0 -> 8.75.0: @typescript-eslint/eslint-plugin, parser, project-service, scope-manager, tsconfig-utils, type-utils, types, typescript-estree, utils, visitor-keys; root ranges for eslint-plugin and parser both ^8.75.0"
+    },
+    {
+      "path": ".cbsp21/patches/typescript-eslint-8.75.0-bump.json",
+      "intent": "Per-PR CBSP21 patch manifest.",
+      "risk": "low",
+      "behavior_change": "None. Governance metadata only."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-14-TYPESCRIPT-ESLINT-8-75-0-BUMP",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Dependency bump; no architectural surface."
+  }
+}
