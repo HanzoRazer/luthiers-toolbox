@@ -21,7 +21,7 @@
     ]
   },
   "diff_articulation": {
-    "what_changed": "PR #564. package.json range bump and package-lock.json = origin/main bb39a18e (origin/main after #560 axios 1.22.0) lockfile + root range(s) + node_modules/@vue/test-utils 2.5.1 -> 2.6.0. No other entry differs from main.",
+    "what_changed": "PR #564. package.json range bump and package-lock.json = origin/main 4c59e7a3 (origin/main after #560 axios, #561 autoprefixer, #562 eslint-plugin-vue, #563 typescript-eslint) lockfile + root range(s) + node_modules/@vue/test-utils 2.5.1 -> 2.6.0. No other entry differs from main.",
     "why_not_redundant": "Dependabot PR #564 failed both CBSP21 gates (no manifest; Dependabot cannot author one).",
     "what_did_not_change": "No source file, no build/lint/test configuration, no CI baseline, no other dependency. #560's axios ^1.22.0 and its lockfile entries are kept as on main. Lockfile peer flags stay as on main."
   },
@@ -35,7 +35,8 @@
       "npm ci --ignore-scripts on the resolved tree: package-lock.json unchanged (sha256 before == after)",
       "python scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD",
       "python scripts/ci/check_cbsp21_gate.py --changed-files <PR files>",
-      "vitest A/B full suite (JSON reporter): 959 tests both sides; only status difference = one timeout under load, spec passes 11/11 when rerun alone at 2.6.0"
+      "vitest A/B full suite (JSON reporter): 959 tests both sides; only status difference = one timeout under load, spec passes 11/11 when rerun alone at 2.6.0",
+      "2026-12-14: after #561/#562/#563 merged, git merge origin/main 4c59e7a3 conflicted on the adjacent @vue/test-utils / autoprefixer lines in package.json and the lockfile root; resolved by rebuilding both files as 4c59e7a3's + only node_modules/@vue/test-utils 2.5.1 -> 2.6.0 and the root range (no side of the hunk taken). Parsed comparison vs 4c59e7a3: 406 -> 406 entries, exactly one moved; siblings asserted at HEAD: axios ^1.22.0, autoprefixer ^10.7.1, eslint-plugin-vue ^10.13.0, @typescript-eslint/eslint-plugin and parser ^8.75.0. A/B vitest results above were measured on the bb39a18e base; the intervening merges change only lint/CSS tooling, which vitest does not load."
     ],
     "manual_verifications": [
       "Lockfile enumerated by parsing both JSON trees, not by reading the diff view (PR #296 precedent).",
