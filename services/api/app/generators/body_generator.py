@@ -115,8 +115,10 @@ class BodyGenerator:
 
         elif normalized in ACOUSTIC_MODELS:
             from .acoustic_body_generator import AcousticBodyGenerator
-            # Outline until a caller sets spindle_rpm. The machine name is unused here.
-            delegate = AcousticBodyGenerator.from_style(normalized)
+            # The project's scale, soundhole, and spindle carry through.
+            # A missing speed is refused when a program is written.
+            # The electric machine name is unused on this branch.
+            delegate = AcousticBodyGenerator.from_project(project)
             return cls(delegate, normalized)
 
         else:

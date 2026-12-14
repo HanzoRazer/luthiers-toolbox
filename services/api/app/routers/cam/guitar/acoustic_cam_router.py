@@ -59,7 +59,8 @@ class MachineSettings(BaseModel):
     spindle_rpm: int = Field(
         ...,
         gt=0,
-        description="Spindle speed in rpm. Required. There is no default.",
+        strict=True,
+        description="Spindle speed in rpm. Required. A strict integer. There is no default.",
     )
     machine_profile_id: Optional[str] = Field(
         None,

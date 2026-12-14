@@ -118,6 +118,22 @@ class AcousticBodyResult:
         )
 
 
+def _project_value(project: Any, key: str, default: Any) -> Any:
+    """A dict field, or the same attribute on a project object."""
+    if isinstance(project, dict):
+        return project.get(key, default)
+    value = getattr(project, key, None)
+    return default if value is None else value
+
+
+def _machine_value(machine: Any, key: str, default: Any) -> Any:
+    """A machine dict field, or the same attribute on a machine object."""
+    if isinstance(machine, dict):
+        return machine.get(key, default)
+    value = getattr(machine, key, None)
+    return default if value is None else value
+
+
 @dataclass
 class AcousticBodyGenerator:
     """
@@ -194,19 +210,21 @@ class AcousticBodyGenerator:
         ``spindle_rpm`` is stored when the project supplies it. A program
         refuses until that value is a legal integer speed.
         """
-        style = project.get("body_style", "dreadnought")
-
-        machine = project.get("machine", {})
+        style = _project_value(project, "body_style", None)
+        if not style and not isinstance(project, dict):
+            spec = getattr(project, "spec", None)
+            style = getattr(spec, "model_id", None) or getattr(spec, "model", None)
+        machine = _project_value(project, "machine", {}) or {}
 
         return cls.from_style(
-            style,
-            scale=project.get("scale", 1.0),
-            soundhole_diameter_mm=project.get("soundhole_diameter_mm", 101.6),
-            safe_z=machine.get("safe_z", 10.0),
-            feed_xy=machine.get("feed_xy", 1500.0),
-            feed_z=machine.get("feed_z", 500.0),
-            spindle_rpm=machine.get("spindle_rpm"),
-            machine_profile_id=machine.get("machine_profile_id"),
+            style or "dreadnought",
+            scale=_project_value(project, "scale", 1.0),
+            soundhole_diameter_mm=_project_value(project, "soundhole_diameter_mm", 101.6),
+            safe_z=_machine_value(machine, "safe_z", 10.0),
+            feed_xy=_machine_value(machine, "feed_xy", 1500.0),
+            feed_z=_machine_value(machine, "feed_z", 500.0),
+            spindle_rpm=_machine_value(machine, "spindle_rpm", None),
+            machine_profile_id=_machine_value(machine, "machine_profile_id", None),
         )
 
     def _get_reference_specs(self) -> Optional[GuitarBodySpecs]:
@@ -327,6 +345,7 @@ class AcousticBodyGenerator:
     def _required_spindle_line(self) -> str:
         """M3 line for one program.
 
+        A non-finite speed is refused before any conversion.
         ``spindle_rpm_word`` refuses a missing or non-positive speed.
         A bool or a positive non-integer is refused before that word is written.
         ``check_machine_limits`` compares the word to ``spindle.max_rpm`` when
@@ -338,6 +357,10 @@ class AcousticBodyGenerator:
         from ..routers.adaptive.helpers import load_machine_profile
 
         rpm = self.spindle_rpm
+        if isinstance(rpm, float) and not math.isfinite(rpm):
+            raise PlannerInputError(
+                "spindle_rpm must be a finite integer (there is no default spindle speed)"
+            )
         if isinstance(rpm, bool) or (isinstance(rpm, float) and rpm > 0):
             raise PlannerInputError(
                 "spindle_rpm must be an integer (there is no default spindle speed)"

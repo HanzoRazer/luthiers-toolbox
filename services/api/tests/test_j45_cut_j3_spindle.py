@@ -108,6 +108,31 @@ def test_body_generator_acoustic_callers_set_no_spindle():
     assert direct.delegate.machine_profile_id is None
 
 
+def test_from_project_carries_scale_soundhole_and_spindle():
+    """from_project reads the project. for_model has no project and stays from_style."""
+    from app.generators.body_generator import BodyGenerator
+
+    project = SimpleNamespace(
+        spec=SimpleNamespace(model_id="dreadnought"),
+        scale=0.5,
+        soundhole_diameter_mm=90.0,
+        machine={"spindle_rpm": 14000},
+    )
+    wrapped = BodyGenerator.from_project(project, machine="txrx_router")
+    delegate = wrapped.delegate
+    assert delegate.scale == 0.5
+    assert delegate.soundhole_diameter_mm == 90.0
+    assert delegate.spindle_rpm == 14000
+    program = delegate.generate_perimeter_gcode(cut_direction="climb")
+    assert _spindle_lines(program) == ["M3 S14000"]
+
+    bare = SimpleNamespace(spec=SimpleNamespace(model_id="dreadnought"))
+    refused = BodyGenerator.from_project(bare, machine="txrx_router")
+    assert refused.delegate.spindle_rpm is None
+    with pytest.raises(ValueError, match="must be > 0"):
+        refused.delegate.generate_perimeter_gcode(cut_direction="climb")
+
+
 @pytest.mark.parametrize(("method", "kwargs"), PROGRAMS)
 @pytest.mark.parametrize(
     ("rpm", "message"),
@@ -125,6 +150,14 @@ def test_body_generator_acoustic_callers_set_no_spindle():
 def test_generator_refuses_an_illegal_speed(method, kwargs, rpm, message):
     generator = AcousticBodyGenerator.from_style("dreadnought", spindle_rpm=rpm)
     with pytest.raises(ValueError, match=message):
+        getattr(generator, method)(**kwargs)
+
+
+@pytest.mark.parametrize(("method", "kwargs"), PROGRAMS)
+@pytest.mark.parametrize("rpm", [float("nan"), float("inf"), float("-inf")])
+def test_generator_refuses_a_non_finite_speed(method, kwargs, rpm):
+    generator = AcousticBodyGenerator.from_style("dreadnought", spindle_rpm=rpm)
+    with pytest.raises(ValueError, match="finite"):
         getattr(generator, method)(**kwargs)
 
 
@@ -198,6 +231,8 @@ def test_route_refuses_a_missing_spindle(client, route):
         (0, "greater than 0"),
         (-5, "greater than 0"),
         (12000.4, "valid integer"),
+        (12000.0, "valid integer"),
+        ("12000", "valid integer"),
         (True, "must be an integer"),
     ],
 )
@@ -227,6 +262,17 @@ def test_route_refuses_a_speed_above_the_machine_limit(client, readiness_lifted,
     assert detail["reason"] == "PLANNER_INPUT_OUT_OF_RANGE"
     assert "spindle.max_rpm 12000" in detail["message"]
     assert "M3" not in response.text
+
+
+@pytest.mark.parametrize("route", ROUTES)
+def test_an_integer_spindle_still_emits(client, readiness_lifted, route):
+    response = client.post(
+        route,
+        params={"download": "false"},
+        json={"cut_direction": "climb", "machine": {"spindle_rpm": 12000}},
+    )
+    assert response.status_code == 200, response.text
+    assert _spindle_lines(response.json()["gcode"]) == ["M3 S12000"]
 
 
 @pytest.mark.parametrize("route", ROUTES)
@@ -261,6 +307,9 @@ def test_ledger_closes_the_spindle_rows_and_leaves_j4_open():
     assert items[123]["closed"]["test"].endswith("test_j45_cut_j3_spindle.py")
     assert items[130]["status"] == "CLOSED"
     assert "cut_direction" in items[130]["item"]
-    for open_id in (122, 124, 126):
+    assert items[131]["closed"] is None
+    assert items[131]["closes_in"] == "J4"
+    assert "J4" in items[131]["item"]
+    for open_id in (122, 124, 126, 131):
         assert items[open_id]["closed"] is None
         assert items[open_id]["status"] != "CLOSED"
