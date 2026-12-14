@@ -118,19 +118,10 @@ class AcousticBodyResult:
         )
 
 
-def _project_value(project: Any, key: str, default: Any) -> Any:
-    """A dict field, or the same attribute on a project object."""
-    if isinstance(project, dict):
-        return project.get(key, default)
-    value = getattr(project, key, None)
-    return default if value is None else value
-
-
-def _machine_value(machine: Any, key: str, default: Any) -> Any:
-    """A machine dict field, or the same attribute on a machine object."""
-    if isinstance(machine, dict):
-        return machine.get(key, default)
-    value = getattr(machine, key, None)
+def _field(source: Any, key: str, default: Any) -> Any:
+    if isinstance(source, dict):
+        return source.get(key, default)
+    value = getattr(source, key, None)
     return default if value is None else value
 
 
@@ -210,21 +201,21 @@ class AcousticBodyGenerator:
         ``spindle_rpm`` is stored when the project supplies it. A program
         refuses until that value is a legal integer speed.
         """
-        style = _project_value(project, "body_style", None)
+        style = _field(project, "body_style", None)
         if not style and not isinstance(project, dict):
             spec = getattr(project, "spec", None)
             style = getattr(spec, "model_id", None) or getattr(spec, "model", None)
-        machine = _project_value(project, "machine", {}) or {}
+        machine = _field(project, "machine", {}) or {}
 
         return cls.from_style(
             style or "dreadnought",
-            scale=_project_value(project, "scale", 1.0),
-            soundhole_diameter_mm=_project_value(project, "soundhole_diameter_mm", 101.6),
-            safe_z=_machine_value(machine, "safe_z", 10.0),
-            feed_xy=_machine_value(machine, "feed_xy", 1500.0),
-            feed_z=_machine_value(machine, "feed_z", 500.0),
-            spindle_rpm=_machine_value(machine, "spindle_rpm", None),
-            machine_profile_id=_machine_value(machine, "machine_profile_id", None),
+            scale=_field(project, "scale", 1.0),
+            soundhole_diameter_mm=_field(project, "soundhole_diameter_mm", 101.6),
+            safe_z=_field(machine, "safe_z", 10.0),
+            feed_xy=_field(machine, "feed_xy", 1500.0),
+            feed_z=_field(machine, "feed_z", 500.0),
+            spindle_rpm=_field(machine, "spindle_rpm", None),
+            machine_profile_id=_field(machine, "machine_profile_id", None),
         )
 
     def _get_reference_specs(self) -> Optional[GuitarBodySpecs]:
