@@ -28,6 +28,7 @@ from ....generators.acoustic_body_generator import (
     AcousticBodyStyle,
     list_acoustic_styles,
 )
+from ....generators.acoustic_holding_tabs import HoldingTabLayoutError
 from ....generators.acoustic_j45_adapter import starting_geometry_for_project
 
 from ....instrument_geometry.datum import DatumContractError
@@ -72,8 +73,12 @@ class PerimeterRequest(BaseModel):
     tool_diameter_mm: float = Field(6.35, description="End mill diameter (1/4\" = 6.35mm)")
     total_depth_mm: float = Field(12.7, description="Total cut depth (1/2\" = 12.7mm)")
     stepdown_mm: float = Field(3.0, description="Depth per pass")
-    tab_count: int = Field(8, description="Number of holding tabs")
-    tab_width_mm: float = Field(15.0, description="Tab width")
+    tab_count: int = Field(
+        8,
+        ge=1,
+        description="Holding tabs. An integer >= 1. Zero is not a no-tabs mode.",
+    )
+    tab_width_mm: float = Field(15.0, gt=0, description="Tab width in millimetres")
     tab_height_mm: float = Field(3.0, description="Tab height")
     scale: float = Field(1.0, description="Scale factor (1.0 = full size)")
     machine: MachineSettings = Field(default_factory=MachineSettings)
@@ -305,15 +310,21 @@ def generate_body_perimeter(
     generator = _create_generator(style_enum, request.scale, request.machine)
 
     with _datum_refusal():
-        gcode = generator.generate_perimeter_gcode(
-            tool_diameter_mm=request.tool_diameter_mm,
-            total_depth_mm=request.total_depth_mm,
-            stepdown_mm=request.stepdown_mm,
-            tab_count=request.tab_count,
-            tab_width_mm=request.tab_width_mm,
-            tab_height_mm=request.tab_height_mm,
-            cut_direction=request.cut_direction,
-        )
+        try:
+            gcode = generator.generate_perimeter_gcode(
+                tool_diameter_mm=request.tool_diameter_mm,
+                total_depth_mm=request.total_depth_mm,
+                stepdown_mm=request.stepdown_mm,
+                tab_count=request.tab_count,
+                tab_width_mm=request.tab_width_mm,
+                tab_height_mm=request.tab_height_mm,
+                cut_direction=request.cut_direction,
+            )
+        except HoldingTabLayoutError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "HOLDING_TAB_LAYOUT", "reason": str(exc)},
+            ) from exc
 
     if download:
         filename = f"{style_enum.value}_body_perimeter.nc"

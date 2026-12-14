@@ -1,0 +1,89 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1.0,
+  "patch_id": "j45-cut-j2b-holding-tabs",
+  "title": "Fix acoustic holding tabs so one request is one full raised span",
+  "intent": "The shared acoustic perimeter writer places holding tabs by distance along the tool-centre path. A tab that crosses a vertex stays one continuous raise of the requested width, and the header reports the number of raises the program emits. A count or width that cannot be one distinct span per tab is refused before a program is written. A tab plane at or below a pass cut is not commanded. The Brunel v5 J-45 fixture is the regression. No route is reopened and no plunge point is chosen.",
+  "change_type": "bugfix",
+  "behavior_change": "bugfix",
+  "risk_level": "low",
+  "risk_notes": "Direct AcousticBodyGenerator.generate_perimeter_gcode for an emittable outline changes tab geometry. The acoustic routes stay BLOCKED, so a blocked request still returns no program. Depth-pass policy is unchanged: the last two passes carry tabs. Row 126 still owns the plunge point.",
+  "base_sha": "3b52fbce5153c644390719075e4e5e87a405f1ae",
+  "scope": {
+    "paths_in_scope": [
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/app/generators/acoustic_holding_tabs.py",
+      "services/api/tests/test_j45_cut_j2b_tabs.py",
+      "services/api/tests/cam/fixtures/acoustic/j45_body_tab_section_a.json",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "services/api/tests/test_j45_cut_j2b_tab_bounds.py"
+    ],
+    "files_expected_to_change": [
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/app/generators/acoustic_holding_tabs.py",
+      "services/api/tests/test_j45_cut_j2b_tabs.py",
+      "services/api/tests/cam/fixtures/acoustic/j45_body_tab_section_a.json",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "services/api/tests/test_j45_cut_j2b_tab_bounds.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "acoustic_body_generator.generate_perimeter_gcode plans tabs with acoustic_holding_tabs and writes one raised span per planned interval, including across vertices. The header count is the span count. A tab_count below 1, a non-positive width, or a width that meets the spacing is refused in the planner, the generator, and the perimeter request. A tab Z that is not above the pass cut is not commanded. Section A of the J-45 fixture is checked in. tests/test_j45_cut_j2b_tabs.py and tests/test_j45_cut_j2b_tab_bounds.py read the emitted motion. The pocket ledger records the baseline, the fix, and that row 126 is still open. Readiness records are not edited.",
+    "why_not_redundant": "On main 3b52fbce the writer clipped every J-45 8-tab span to 5.769-7.903 mm and, where two centres shared a segment, dropped the later tabs (dreadnought 8 tabs emitted 3). The header still named the request. None of that was corrected on this base."
+  },
+  "verification": {
+    "commands_run": [
+      "cd services/api && python -m pytest tests/test_j45_cut_j2b_tabs.py tests/test_j45_cut_j2b_tab_bounds.py tests/test_pocket_open_items.py -q --no-cov: 67 passed.",
+      "cd services/api && python -m pytest tests/test_acoustic_body_generator_smoke.py tests/test_acoustic_cut_direction.py tests/test_acoustic_perimeter_offset.py tests/test_ltb_j45_emission_gate.py tests/test_ltb_j45_v5.py tests/test_generator_readiness_routes.py -q --no-cov: 140 passed.",
+      "python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json; python -m app.ci.check_file_sizes --baseline app/ci/file_sizes_baseline.json; python -m app.ci.check_bare_except; python -m app.ci.check_duplication --threshold 100; python -m app.ci.fence_checker_v2: all passed.",
+      "python3 scripts/check_protected_paths.py: passed."
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/app/generators/acoustic_holding_tabs.py",
+      "intent": "Plan and write holding tabs by path distance.",
+      "risk": "low",
+      "behavior_change": "bugfix"
+    },
+    {
+      "path": "services/api/app/generators/acoustic_body_generator.py",
+      "intent": "Use the shared tab writer. Leave offset, cut direction, and depth-pass policy as they are.",
+      "risk": "low",
+      "behavior_change": "bugfix"
+    },
+    {
+      "path": "services/api/tests/test_j45_cut_j2b_tabs.py",
+      "intent": "Count raised spans in the emitted program for the J-45 fixture, a joint crossing, and a dreadnought.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/cam/fixtures/acoustic/j45_body_tab_section_a.json",
+      "intent": "Section A only, with the source commit, the original checksum prefix, and the row 126 caveat.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "Record the tab defect as fixed and leave row 126 open.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "intent": "Refuse a tab count below 1 or a non-positive width on the request, and return 422 when the generator refuses the layout.",
+      "risk": "low",
+      "behavior_change": "bugfix"
+    },
+    {
+      "path": "services/api/tests/test_j45_cut_j2b_tab_bounds.py",
+      "intent": "Refuse overlapping and invalid tab requests, and check that a tab pass never moves below its cut.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}
