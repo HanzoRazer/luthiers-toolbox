@@ -1,0 +1,95 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "AXIOS_1_22_0_BUMP",
+  "title": "build(deps): bump axios from 1.21.1 to 1.22.0 in /packages/client",
+  "intent": "Dependabot currency. axios 1.22.0 is a hardening minor: a null/undefined url without baseURL now throws ERR_INVALID_URL instead of requesting ./undefined or a query-only url, combineURLs no longer turns a slash-only baseURL plus a slash/backslash/tab-led path into a protocol-relative url, interceptor options ignore values inherited from Object.prototype, Content-Encoding joins the headers whose duplicates are ignored, and proxy-from-env is vendored as lib/helpers/proxyFromEnv.js (the dependency is dropped). Production dependency, minor version inside the existing ^1 range. Manifest authored by hand: Dependabot cannot author one and CBSP21-NOBORROW-001 makes a borrowed one invalid.",
+  "change_type": "chore",
+  "behavior_change": "None in the shipped client. vite build of this PR's tree (on main a5e731df) and of the same install with axios 1.21.1 + proxy-from-env 2.1.0 restored (npm i --no-save) produced 202 files each, byte-identical (diff -rq empty); dist contains no proxyFromEnv, assertValidRequestUrl, ERR_INVALID_URL or XSRF-TOKEN. Axios ships zero bytes (see AXIOS_1_21_0_BUMP, AXIOS_1_21_1_BUMP and CLIENT-AXIOS-REACHABILITY-020). In source, no client file calls axios.create or sets baseURL, so the slash-only-baseURL change cannot apply; the nullish-url throw would turn a silent wrong request into an error, which no shipped path can reach. Effect is limited to Node-side tooling (vitest).",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/axios-1.22.0-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json",
+      "scripts/ci/test_client_axios_reachability.py",
+      "scripts/ci/test_client_rosette_compare_lineage.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/axios-1.22.0-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json",
+      "scripts/ci/test_client_axios_reachability.py",
+      "scripts/ci/test_client_rosette_compare_lineage.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "packages/client/package.json declares axios ^1.22.0 (was ^1.21.1). package-lock.json = origin/main a5e731df's lockfile (406 entries after the change) + the root axios range + node_modules/axios 1.21.1 -> 1.22.0 (proxy-from-env dropped from its dependencies) + removal of node_modules/proxy-from-env, which no other entry depends on. Two CI tests that pin the live declaration now expect ^1.22.0: test_client_axios_reachability.py (two assertions) and test_client_rosette_compare_lineage.py (one).",
+    "why_not_redundant": "Dependabot PR #560 failed API Tests (both runs), Core CI Summary (both runs) and both CBSP21 gates: the reachability assertions expected ^1.21.1 and there was no manifest. The lineage test's identical pin sits after the failing step and had not surfaced yet.",
+    "what_did_not_change": "No source file, no build/lint/test configuration, no other dependency. Lockfile peer flags stay as on main: Dependabot's regeneration flipped `peer` on 16 unchanged-version entries (npm-version churn), reverted per main's convention (AXIOS_1_21_1_BUMP precedent). The preservation tool's live gate already accepts any ^1.x.y (#495) and its test lists ^1.22.0 as accepted, so no preservation-owned path is edited. Historical records (preservation axios_declared ^1.21.0, reachability evidence ^1.20.0, rosette reconciliation ^1.21.0) are unchanged."
+  },
+  "verification": {
+    "commands_run": [
+      "lockfile JSON enumeration: Dependabot head 5ad6f753 vs origin/main a5e731df (its parent, 0 commits behind) -> version moves exactly node_modules/axios 1.21.1->1.22.0; removed node_modules/proxy-from-env; 16 entries differed only in the `peer` flag (reverted)",
+      "lockfile rebuilt from origin/main + root range + node_modules/axios + proxy-from-env removal; serializer round-trips main byte-for-byte; no remaining entry lists proxy-from-env as a dependency",
+      "npm view axios@1.22.0: dist.integrity == lockfile (sha512-lVasoE0Y...); published by GitHub Actions trusted publisher (OIDC), approver jasonsaayman, same path as 1.21.1; no preinstall/install/postinstall",
+      "npm pack axios@1.21.1 and axios@1.22.0 + diff -rq: lib changes in adapters (adapters, fetch, http), core (Axios, AxiosHeaders, InterceptorManager, dispatchRequest, new assertValidRequestUrl), helpers (combineURLs, shouldBypassProxy, trackStream, new proxyFromEnv), env/data (VERSION); package.json drops proxy-from-env",
+      "GitHub advisories: axios@1.21.1 -> 0, axios@1.22.0 -> 0; git merge-tree onto origin/main clean, no sibling reversions",
+      "npm ci --ignore-scripts on the rebuilt lockfile -> axios 1.22.0; package-lock.json SHA-256 identical before and after (e8cfdd8f...)",
+      "vite build A/B: this tree vs npm i --no-save axios@1.21.1 proxy-from-env@2.1.0 -> 202 files each, diff -rq empty",
+      "grep packages/client/src for axios.create / baseURL -> none",
+      "python -m pytest scripts/ci/test_client_axios_reachability.py scripts/ci/test_client_rosette_compare_lineage.py scripts/ci/test_client_axios_preservation.py",
+      "python scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD",
+      "python scripts/ci/check_cbsp21_gate.py --changed-files <the five files>"
+    ],
+    "manual_verifications": [
+      "Lockfile enumerated by parsing both JSON trees, not by reading the diff view (PR #296 precedent).",
+      "The CI failure named two assertions; grep for ^1.21.1 across scripts/ found one more live pin (lineage test, updated here) and one accepted-range list in the preservation test (already includes ^1.22.0, unchanged)."
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/package.json",
+      "intent": "Declared production dependency minor bump inside the existing ^1 range.",
+      "risk": "low",
+      "behavior_change": "None in the shipped bundle (axios is tree-shaken out entirely)."
+    },
+    {
+      "path": "packages/client/package-lock.json",
+      "intent": "Resolved tree for the bump, rebuilt on current main with Dependabot's peer-flag churn reverted.",
+      "risk": "low",
+      "behavior_change": "axios 1.21.1->1.22.0; proxy-from-env removed (vendored inside axios). No other entry differs from origin/main."
+    },
+    {
+      "path": "scripts/ci/test_client_axios_reachability.py",
+      "intent": "Two inventory assertions expect the live declaration ^1.22.0.",
+      "risk": "low",
+      "behavior_change": "CI only"
+    },
+    {
+      "path": "scripts/ci/test_client_rosette_compare_lineage.py",
+      "intent": "Unrouted-and-declared assertion expects the live declaration ^1.22.0.",
+      "risk": "low",
+      "behavior_change": "CI only"
+    },
+    {
+      "path": ".cbsp21/patches/axios-1.22.0-bump.json",
+      "intent": "Per-PR CBSP21 patch manifest.",
+      "risk": "low",
+      "behavior_change": "None. Governance metadata only."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-14-AXIOS-1-22-0",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Dependency bump; no architectural surface. Recorded, not acted on: the three hand-maintained ^1.x.y pins in CI tests make every axios bump fail API Tests until edited; that is by design (the inventory must name the live declaration) but it is a recurring per-bump cost."
+  }
+}
