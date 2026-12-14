@@ -1,0 +1,78 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "ESLINT_PLUGIN_VUE_10_13_0_BUMP",
+  "title": "build(deps-dev): bump eslint-plugin-vue from 10.12.1 to 10.13.0 in /packages/client",
+  "intent": "Dev-tooling currency, no advisory. Lint-only devDependency; npm moves its parser vue-eslint-parser 10.4.1 -> 10.5.1 with it. Not loaded by vite.config or vitest.config, so the production bundle cannot change. Manifest authored by hand: Dependabot cannot author one and CBSP21-NOBORROW-001 makes a borrowed one invalid.",
+  "change_type": "chore",
+  "behavior_change": "None in lint results beyond message wording. A/B `eslint . --ext .ts,.vue --format json` (the lint:report command CI uses) with eslint-plugin-vue 10.12.1 + vue-eslint-parser 10.4.1 vs this tree: 1494 vs 1494 files, 6993 vs 6993 findings, errors 34/34, warnings 6959/6959, fatal 0/0. The (file,rule,severity,line,column,message) multisets differ in 11 entries, all vue/require-default-prop at identical locations whose message text changed from 'requires default value to be set' to 'requires a default value to be set' -- zero findings added or removed. check_client_lint_ratchet.py: PASS.",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/eslint-plugin-vue-10.13.0-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/eslint-plugin-vue-10.13.0-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "PR #562. package.json range bump and package-lock.json = origin/main bb39a18e (origin/main after #560 axios 1.22.0) lockfile + root range(s) + node_modules/eslint-plugin-vue 10.12.1 -> 10.13.0, node_modules/vue-eslint-parser 10.4.1 -> 10.5.1. No other entry differs from main.",
+    "why_not_redundant": "Dependabot PR #562 failed both CBSP21 gates (no manifest; Dependabot cannot author one).",
+    "what_did_not_change": "No source file, no build/lint/test configuration, no CI baseline, no other dependency. #560's axios ^1.22.0 and its lockfile entries are kept as on main. Lockfile peer flags stay as on main."
+  },
+  "verification": {
+    "commands_run": [
+      "Dependabot head was 0 commits behind a5e731df; origin/main bb39a18e (#560) merged into the branch, no force-push; package.json and package-lock.json rebuilt as bb39a18e's files + only this PR's delta (every changed lock entry asserted unchanged on main between a5e731df and bb39a18e; ranges applied only where this PR changed them vs a5e731df, so #560's axios ^1.22.0 is kept)",
+      "lockfile enumerated as data (both package-lock.json trees parsed, every `packages` entry compared), not read from the diff view (PR #296 precedent); Dependabot's npm flipped `peer` on 15-16 unchanged entries -- reverted per main's convention (#432, #510)",
+      "npm ls --all --package-lock-only: no invalid or missing entries; axios 1.22.0 retained, proxy-from-env absent (as on main)",
+      "npm view for every moved entry: dist.integrity == lockfile; published by GitHub Actions with SLSA provenance; no preinstall/install/postinstall",
+      "gh api graphql securityVulnerabilities: 0 advisories for the bumped packages",
+      "npm ci --ignore-scripts on the resolved tree: package-lock.json unchanged (sha256 before == after)",
+      "python scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD",
+      "python scripts/ci/check_cbsp21_gate.py --changed-files <PR files>",
+      "eslint A/B (lint:report JSON, new vs npm i --no-save eslint-plugin-vue@10.12.1 vue-eslint-parser@10.4.1): 6993 vs 6993; 11 wording-only message changes, same rule/location",
+      "python scripts/ci/check_client_lint_ratchet.py --report <new report>: PASS (it also notes files_linted rose 1492 -> 1494 on main; baseline not touched in a dependency PR per owner ruling 2026-10-27)"
+    ],
+    "manual_verifications": [
+      "Lockfile enumerated by parsing both JSON trees, not by reading the diff view (PR #296 precedent).",
+      "Post-merge-of-main assertion: the only package.json/lock root ranges differing from origin/main are this PR's own; axios stays ^1.22.0."
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/package.json",
+      "intent": "Declared devDependency range bump.",
+      "risk": "low",
+      "behavior_change": "None in the shipped bundle."
+    },
+    {
+      "path": "packages/client/package-lock.json",
+      "intent": "Resolved tree for the bump, rebuilt on current main with Dependabot's peer-flag churn reverted.",
+      "risk": "low",
+      "behavior_change": "node_modules/eslint-plugin-vue 10.12.1 -> 10.13.0, node_modules/vue-eslint-parser 10.4.1 -> 10.5.1"
+    },
+    {
+      "path": ".cbsp21/patches/eslint-plugin-vue-10.13.0-bump.json",
+      "intent": "Per-PR CBSP21 patch manifest.",
+      "risk": "low",
+      "behavior_change": "None. Governance metadata only."
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-14-ESLINT-PLUGIN-VUE-10-13-0-BUMP",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Dependency bump; no architectural surface."
+  }
+}
