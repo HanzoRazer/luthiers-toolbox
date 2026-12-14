@@ -301,10 +301,15 @@ def readiness_lifted(monkeypatch):
 
 
 def _with_cut_direction(route: str) -> dict:
-    """Perimeter and binding require a direction. The soundhole does not."""
-    if route.endswith("/soundhole/gcode"):
-        return {}
-    return {"cut_direction": "climb"}
+    """Perimeter and binding require a direction. The soundhole does not.
+
+    Every gcode route also requires an integer spindle speed. 12000 is a
+    legal speed for these checks, which name no machine profile.
+    """
+    body: dict = {"machine": {"spindle_rpm": 12000}}
+    if not route.endswith("/soundhole/gcode"):
+        body["cut_direction"] = "climb"
+    return body
 
 
 @pytest.mark.parametrize("route", J45_GCODE_ROUTES)
@@ -321,4 +326,6 @@ def test_dreadnought_still_emits_when_readiness_is_lifted(client, readiness_lift
     """Control: the 422 comes from the J-45 datum refusal, not from the lifted gate."""
     response = client.post(route, params={"download": "false"}, json=_with_cut_direction(route))
     assert response.status_code == 200, response.text
-    assert response.json()["line_count"] > 0
+    body = response.json()
+    assert body["line_count"] > 0
+    assert "M3 S12000" in body["gcode"]

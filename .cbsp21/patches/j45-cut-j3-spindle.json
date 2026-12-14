@@ -23,7 +23,8 @@
       "services/api/tests/test_j45_cut_j2b_tab_bounds.py",
       "services/api/tests/test_j45_cut_j2b_tabs.py",
       "services/api/tests/test_ltb_j45_emission_gate.py",
-      "services/api/tests/test_j45_cut_j3_spindle.py"
+      "services/api/tests/test_j45_cut_j3_spindle.py",
+      "services/api/tests/test_ltb_j45_shape_checks.py"
     ],
     "files_expected_to_change": [
       "services/api/app/generators/acoustic_body_generator.py",
@@ -37,7 +38,8 @@
       "services/api/tests/test_j45_cut_j2b_tab_bounds.py",
       "services/api/tests/test_j45_cut_j2b_tabs.py",
       "services/api/tests/test_ltb_j45_emission_gate.py",
-      "services/api/tests/test_j45_cut_j3_spindle.py"
+      "services/api/tests/test_j45_cut_j3_spindle.py",
+      "services/api/tests/test_ltb_j45_shape_checks.py"
     ]
   },
   "diff_articulation": {
@@ -46,7 +48,7 @@
   },
   "verification": {
     "commands_run": [
-      "cd services/api && python -m pytest tests/test_j45_cut_j3_spindle.py tests/test_j45_cut_j2b_tabs.py tests/test_j45_cut_j2b_tab_bounds.py tests/test_acoustic_body_generator_smoke.py tests/test_acoustic_cut_direction.py tests/test_acoustic_perimeter_offset.py tests/test_ltb_j45_emission_gate.py tests/test_ltb_j45_v5.py tests/test_generator_readiness_routes.py tests/test_pocket_open_items.py -q --no-cov: 278 passed. The two J2b files collect 35 tests.",
+      "cd services/api && python -m pytest tests/test_ltb_j45_shape_checks.py tests/test_j45_cut_j3_spindle.py::test_the_readiness_gate_still_blocks_a_legal_spindle -q --no-cov: 39 passed. CI on c51523f7 failed the six shape-check route cases because machine was missing; they now send spindle_rpm 12000.",
       "cd services/api && python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json; python -m app.ci.check_file_sizes --baseline app/ci/file_sizes_baseline.json; python -m app.ci.check_bare_except; python -m app.ci.check_duplication --threshold 100; python -m app.ci.fence_checker_v2: all passed."
     ]
   },
@@ -120,6 +122,12 @@
     {
       "path": "services/api/tests/test_generator_readiness_routes.py",
       "intent": "Give the readiness request a legal spindle so the assertion is still the gate.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_ltb_j45_shape_checks.py",
+      "intent": "Give the lifted-gate route checks a legal spindle so J-45 still refuses on evidence and dreadnought still emits.",
       "risk": "low",
       "behavior_change": "none"
     }
