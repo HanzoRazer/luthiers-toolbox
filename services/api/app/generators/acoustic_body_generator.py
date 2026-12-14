@@ -333,8 +333,8 @@ class AcousticBodyGenerator:
             tool_diameter_mm: End mill diameter
             total_depth_mm: Total cut depth (stock thickness)
             stepdown_mm: Depth per pass
-            tab_count: Number of holding tabs
-            tab_width_mm: Tab width
+            tab_count: Holding tabs. An integer >= 1. Zero is not a no-tabs mode.
+            tab_width_mm: Tab width. Positive, and shorter than the path spacing.
             tab_height_mm: Tab height
             offset_direction: "outside" for perimeter, "inside" for pocket
             cut_direction: climb or conventional. Omitted, manual, and mixed are refused.
@@ -373,11 +373,11 @@ class AcousticBodyGenerator:
         from .acoustic_holding_tabs import (
             append_holding_pass,
             plan_holding_spans,
-            span_covers_start,
+            plunge_z_for_tab,
             tab_header,
         )
 
-        # Tabs are intervals of path distance. The header names the spans emitted.
+        # Refuses a count or width that is not one distinct span per tab.
         tabs = plan_holding_spans(path, tab_count, tab_width_mm)[1]
 
         lines = []
@@ -420,7 +420,7 @@ class AcousticBodyGenerator:
             lines.append(f"G0 Z{self.rapid_z:.3f}")
 
             if is_tab_pass:
-                plunge_z = tab_z if span_covers_start(tabs) else current_depth
+                plunge_z = plunge_z_for_tab(current_depth, tab_z, tabs)
                 lines.append(f"G1 Z{plunge_z:.3f} F{self.feed_z:.0f}")
                 append_holding_pass(
                     lines,
