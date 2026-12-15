@@ -31,7 +31,9 @@ from ....generators.acoustic_body_generator import (
 from ....generators.acoustic_holding_tabs import HoldingTabLayoutError
 from ....generators.acoustic_j45_adapter import starting_geometry_for_project
 
+from ....cam.planner_input_error import PlannerInputError
 from ....instrument_geometry.datum import DatumContractError
+from ...adaptive.planner_input_422 import PLANNER_INPUT_OUT_OF_RANGE
 from ....auth.deps import get_optional_principal
 from ....auth.principal import Principal
 from ....db.session import get_db
@@ -54,7 +56,24 @@ class MachineSettings(BaseModel):
     rapid_z_mm: float = Field(3.0, description="Rapid Z above workpiece")
     feed_xy_mm_min: float = Field(1500.0, description="XY feed rate mm/min")
     feed_z_mm_min: float = Field(500.0, description="Z plunge feed rate mm/min")
-    spindle_rpm: int = Field(18000, description="Spindle speed RPM")
+    spindle_rpm: int = Field(
+        ...,
+        gt=0,
+        strict=True,
+        description="Spindle speed in rpm. Required. A strict integer. There is no default.",
+    )
+    machine_profile_id: Optional[str] = Field(
+        None,
+        description="D27 machine profile. When set, the spindle speed is checked against spindle.max_rpm.",
+    )
+
+    @field_validator("spindle_rpm", mode="before")
+    @classmethod
+    def _spindle_rpm_is_an_integer(cls, value: object) -> object:
+        """A JSON boolean is an int to Pydantic. It is not a spindle speed."""
+        if isinstance(value, bool):
+            raise ValueError("spindle_rpm must be an integer (there is no default spindle speed)")
+        return value
 
 
 def _defined_cut_direction(value: str) -> str:
@@ -81,7 +100,7 @@ class PerimeterRequest(BaseModel):
     tab_width_mm: float = Field(15.0, gt=0, description="Tab width in millimetres")
     tab_height_mm: float = Field(3.0, description="Tab height")
     scale: float = Field(1.0, description="Scale factor (1.0 = full size)")
-    machine: MachineSettings = Field(default_factory=MachineSettings)
+    machine: MachineSettings
 
     @field_validator("cut_direction")
     @classmethod
@@ -96,7 +115,7 @@ class SoundholeRequest(BaseModel):
     depth_mm: float = Field(3.5, description="Top thickness")
     stepdown_mm: float = Field(1.0, description="Depth per pass")
     scale: float = Field(1.0, description="Scale factor")
-    machine: MachineSettings = Field(default_factory=MachineSettings)
+    machine: MachineSettings
 
 
 class BindingRequest(BaseModel):
@@ -110,7 +129,7 @@ class BindingRequest(BaseModel):
     tool_diameter_mm: float = Field(2.0, description="Slot cutter or end mill diameter")
     stepdown_mm: float = Field(0.5, description="Depth per pass")
     scale: float = Field(1.0, description="Scale factor")
-    machine: MachineSettings = Field(default_factory=MachineSettings)
+    machine: MachineSettings
 
     @field_validator("cut_direction")
     @classmethod
@@ -174,6 +193,7 @@ def _create_generator(style: AcousticBodyStyle, scale: float, machine: MachineSe
         feed_xy=machine.feed_xy_mm_min,
         feed_z=machine.feed_z_mm_min,
         spindle_rpm=machine.spindle_rpm,
+        machine_profile_id=machine.machine_profile_id,
     )
 
 
@@ -191,6 +211,11 @@ def _datum_refusal() -> Iterator[None]:
         raise HTTPException(
             status_code=422,
             detail={"code": "DATUM_CONTRACT_REFUSED", "datum_code": exc.code, "reason": str(exc)},
+        ) from exc
+    except PlannerInputError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"reason": PLANNER_INPUT_OUT_OF_RANGE, "message": str(exc)},
         ) from exc
 
 

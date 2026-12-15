@@ -187,6 +187,7 @@ def starting_geometry_for_project(project: object | None) -> J45StartingGeometry
     resolved = resolve_stored_perimeter(_stored_vertices(record), center, diameter)
     from .acoustic_body_generator import AcousticBodyGenerator
 
+    # Outline only. This read-back writes no program, so it takes no spindle speed.
     outline = AcousticBodyGenerator.from_style("j45", resolved_j45=resolved).generate_outline()
     outline.depth_neck_mm = neck
     outline.depth_endblock_mm = tail

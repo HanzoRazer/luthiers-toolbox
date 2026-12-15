@@ -74,7 +74,7 @@ def test_a_width_covering_the_path_is_refused() -> None:
 
 
 def test_generator_refuses_before_writing_a_program() -> None:
-    generator = AcousticBodyGenerator.from_style("dreadnought")
+    generator = AcousticBodyGenerator.from_style("dreadnought", spindle_rpm=12000)
     refused = (
         {"tab_count": 0},
         {"tab_count": -2},
@@ -88,7 +88,7 @@ def test_generator_refuses_before_writing_a_program() -> None:
 
 
 def test_generator_emits_just_under_spacing_and_refuses_the_boundary() -> None:
-    generator = AcousticBodyGenerator.from_style("dreadnought")
+    generator = AcousticBodyGenerator.from_style("dreadnought", spindle_rpm=12000)
     outline = generator._emission_outline()
     path = orient_cut_travel(
         generator._offset_path(outline.points, 3.175), "climb", inside=False,
@@ -131,7 +131,7 @@ def test_emitter_does_not_command_a_tab_below_the_pass() -> None:
 def test_penultimate_pass_never_moves_down_onto_the_tab_plane(height: float, plane: float) -> None:
     # 12 mm at 3 mm stepdown cuts at -3, -6, -9, -12. The tab plane is
     # final depth plus the height: -10 for 2 mm, -9 for 3 mm.
-    generator = AcousticBodyGenerator.from_style("dreadnought")
+    generator = AcousticBodyGenerator.from_style("dreadnought", spindle_rpm=12000)
     program = generator.generate_perimeter_gcode(
         tool_diameter_mm=6.35,
         total_depth_mm=12.0,
@@ -170,7 +170,9 @@ def readiness_lifted(monkeypatch):
 )
 def test_request_boundary_rejects_invalid_count_and_width(client, field, value, message):
     response = client.post(
-        BODY, params={"download": "false"}, json={"cut_direction": "climb", field: value},
+        BODY,
+        params={"download": "false"},
+        json={"cut_direction": "climb", "machine": {"spindle_rpm": 12000}, field: value},
     )
     assert response.status_code == 422, response.text
     assert message in response.text
@@ -181,7 +183,12 @@ def test_request_boundary_rejects_an_overlapping_layout(client, readiness_lifted
     response = client.post(
         BODY,
         params={"download": "false"},
-        json={"cut_direction": "climb", "tab_count": 4, "tab_width_mm": 10000},
+        json={
+            "cut_direction": "climb",
+            "machine": {"spindle_rpm": 12000},
+            "tab_count": 4,
+            "tab_width_mm": 10000,
+        },
     )
     assert response.status_code == 422, response.text
     assert response.json()["detail"]["code"] == "HOLDING_TAB_LAYOUT"

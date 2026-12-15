@@ -197,7 +197,7 @@ def _assert_full_widths(spans: list[list[tuple[float, float]]]) -> None:
 
 
 def _dreadnought_program(tab_count: int) -> str:
-    generator = AcousticBodyGenerator.from_style("dreadnought")
+    generator = AcousticBodyGenerator.from_style("dreadnought", spindle_rpm=12000)
     return generator.generate_perimeter_gcode(
         tool_diameter_mm=6.35,
         total_depth_mm=TOTAL_DEPTH_MM,
@@ -305,7 +305,7 @@ def test_dreadnought_program_count_matches_its_header(tab_count: int) -> None:
 
 
 def test_dreadnought_tabs_keep_spacing_from_its_own_start() -> None:
-    generator = AcousticBodyGenerator.from_style("dreadnought")
+    generator = AcousticBodyGenerator.from_style("dreadnought", spindle_rpm=12000)
     outline = generator._emission_outline()
     path = orient_cut_travel(
         generator._offset_path(outline.points, 3.175), "climb", inside=False,
@@ -323,7 +323,7 @@ def test_dreadnought_tabs_keep_spacing_from_its_own_start() -> None:
 
 
 def test_a_pass_without_tabs_still_follows_the_path() -> None:
-    generator = AcousticBodyGenerator.from_style("dreadnought")
+    generator = AcousticBodyGenerator.from_style("dreadnought", spindle_rpm=12000)
     outline = generator._emission_outline()
     path = orient_cut_travel(
         generator._offset_path(outline.points, 3.175), "climb", inside=False,
@@ -345,7 +345,9 @@ def test_a_pass_without_tabs_still_follows_the_path() -> None:
 
 
 def test_blocked_j45_emits_no_program() -> None:
-    generator = AcousticBodyGenerator.from_style("j45", resolved_j45=resolve_brunel_v5())
+    generator = AcousticBodyGenerator.from_style(
+        "j45", resolved_j45=resolve_brunel_v5(), spindle_rpm=12000,
+    )
     with pytest.raises(DatumContractError) as refused:
         generator.generate_perimeter_gcode(
             cut_direction="climb",

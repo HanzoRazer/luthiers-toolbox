@@ -57,6 +57,7 @@ def test_from_project_defaults():
     gen = AcousticBodyGenerator.from_project({})
     assert gen.style.value == "dreadnought"
     assert gen.scale == 1.0
+    assert gen.spindle_rpm is None
 
 
 def test_from_project_with_machine():
@@ -178,7 +179,7 @@ def test_to_svg_with_centerline():
 
 def test_perimeter_gcode_returns_string():
     from app.generators.acoustic_body_generator import AcousticBodyGenerator
-    gen = AcousticBodyGenerator.from_style("dreadnought")
+    gen = AcousticBodyGenerator.from_style("dreadnought", spindle_rpm=12000)
     gcode = gen.generate_perimeter_gcode(cut_direction="climb")
     assert isinstance(gcode, str)
     assert "G21" in gcode  # mm units
@@ -189,7 +190,7 @@ def test_perimeter_gcode_returns_string():
 
 def test_perimeter_gcode_contains_passes():
     from app.generators.acoustic_body_generator import AcousticBodyGenerator
-    gen = AcousticBodyGenerator.from_style("dreadnought")
+    gen = AcousticBodyGenerator.from_style("dreadnought", spindle_rpm=12000)
     gcode = gen.generate_perimeter_gcode(total_depth_mm=9.0, stepdown_mm=3.0, cut_direction="climb")
     assert "Pass 1/" in gcode
     assert "Pass 3/" in gcode
@@ -197,7 +198,7 @@ def test_perimeter_gcode_contains_passes():
 
 def test_soundhole_gcode_returns_string():
     from app.generators.acoustic_body_generator import AcousticBodyGenerator
-    gen = AcousticBodyGenerator.from_style("dreadnought")
+    gen = AcousticBodyGenerator.from_style("dreadnought", spindle_rpm=12000)
     gcode = gen.generate_soundhole_gcode()
     assert isinstance(gcode, str)
     assert "SOUNDHOLE" in gcode
@@ -206,7 +207,7 @@ def test_soundhole_gcode_returns_string():
 
 def test_binding_channel_gcode_returns_string():
     from app.generators.acoustic_body_generator import AcousticBodyGenerator
-    gen = AcousticBodyGenerator.from_style("dreadnought")
+    gen = AcousticBodyGenerator.from_style("dreadnought", spindle_rpm=12000)
     gcode = gen.generate_binding_channel_gcode(cut_direction="climb")
     assert isinstance(gcode, str)
     assert "BINDING CHANNEL" in gcode

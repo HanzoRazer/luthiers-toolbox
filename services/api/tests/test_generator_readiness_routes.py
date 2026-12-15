@@ -33,7 +33,7 @@ J45_BINDING_ROUTE = "/api/cam/guitar/acoustic/j45/binding/gcode"
 _ACOUSTIC_BODY_REQUEST = {
     "cut_direction": "climb",
     "scale": 1.0,
-    "machine": {},
+    "machine": {"spindle_rpm": 12000},
     "tool_diameter_mm": 6.0,
     "total_depth_mm": 12.0,
     "stepdown_mm": 3.0,
