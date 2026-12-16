@@ -57,8 +57,9 @@ def orient_cut_travel(
     direction = require_defined_cut_direction(cut_direction)
     contour = [(float(x), float(y)) for x, y in points]
     is_ccw = signed_area(contour) > 0
-    if is_ccw != travel_is_ccw(direction, inside=inside):
-        contour.reverse()
+    if is_ccw != travel_is_ccw(direction, inside=inside) and contour:
+        # Keep the neck-end start. Reversing the whole list would move it.
+        contour = [contour[0], *reversed(contour[1:])]
     return contour
 
 

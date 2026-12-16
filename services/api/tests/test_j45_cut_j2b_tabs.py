@@ -20,9 +20,9 @@ What that commit actually did:
   lines. The header still named the request. ``Z-9`` is both the tab plane
   and a pass depth, so that word count is not a lift count.
 
-Station 0 on the fixture is provisional (ledger row 126). These tests place
-the J-45 path on the fixture start and direction. A dreadnought program keeps
-the library start and is checked by spacing along its own travel.
+Station 0 is the neck-end tool centre (0, -3.175). These tests place the
+J-45 path on that start. A dreadnought program uses the same start in the
+v5 frame and is checked by spacing along its own travel.
 """
 
 from __future__ import annotations
@@ -214,7 +214,7 @@ def test_section_a_records_its_source_and_leaves_the_mould_out() -> None:
     record = json.loads(body)
     assert record["source_commit"] == "3b52fbce5153c644390719075e4e5e87a405f1ae"
     assert record["original_json_sha256_16"] == "01af83069dc1048c"
-    assert "row 126" in record["station_zero"]
+    assert "Row 126 closed" in record["station_zero"]
     assert "B_mould" not in body
     section = record["A_body_outside_cut"]
     assert section["tabs_requested"] == {
@@ -308,7 +308,7 @@ def test_dreadnought_tabs_keep_spacing_from_its_own_start() -> None:
     generator = AcousticBodyGenerator.from_style("dreadnought", spindle_rpm=12000)
     outline = generator._emission_outline()
     path = orient_cut_travel(
-        generator._offset_path(outline.points, 3.175), "climb", inside=False,
+        generator._offset_path(outline.points, 3.175, framed=True), "climb", inside=False,
     )
     perimeter, spans = plan_holding_spans(path, 8, WIDTH_MM)
     program = _dreadnought_program(8)
@@ -326,7 +326,7 @@ def test_a_pass_without_tabs_still_follows_the_path() -> None:
     generator = AcousticBodyGenerator.from_style("dreadnought", spindle_rpm=12000)
     outline = generator._emission_outline()
     path = orient_cut_travel(
-        generator._offset_path(outline.points, 3.175), "climb", inside=False,
+        generator._offset_path(outline.points, 3.175, framed=True), "climb", inside=False,
     )
     program = _dreadnought_program(8)
     first = _passes(program)[0]

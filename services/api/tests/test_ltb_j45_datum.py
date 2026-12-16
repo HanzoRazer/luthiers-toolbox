@@ -243,6 +243,7 @@ def test_stored_outline_is_a_candidate_and_not_scoped_output() -> None:
         assert (row[0], row[1]) == J45_BODY_OUTLINE[index]
         assert len(row) == 5
     candidate = stored_j45_perimeter_candidate()
+    assert candidate.role is FeatureRole.INSET
     assert candidate.evidence_class is EvidenceClass.SOURCE_CANDIDATE
     design = _frame("design")
     with pytest.raises(DatumContractError) as caught:
@@ -251,7 +252,7 @@ def test_stored_outline_is_a_candidate_and_not_scoped_output() -> None:
             replace(_soundhole(), frame=candidate.frame, revision=candidate.revision),
             (translation(candidate.frame, design, 0.0, 0.0, "to-datum"),),
         )
-    assert caught.value.code == "provisional_evidence"
+    assert caught.value.code == "inset_substitution"
 
 
 def test_scoped_soundhole_bypasses_the_bounding_box_estimate() -> None:

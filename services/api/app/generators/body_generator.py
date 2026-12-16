@@ -53,9 +53,22 @@ ACOUSTIC_MODELS = frozenset({
     "jumbo",
     "parlor", "parlour",
     "classical",
+    "j45",
     "00", "oo",
     "000", "ooo",
 })
+
+
+def _j45_outline(delegate: Any) -> Any:
+    """A J-45 body program uses the v5 perimeter. Other styles are unchanged."""
+    if getattr(getattr(delegate, "style", None), "value", None) != "j45":
+        return delegate
+    if delegate.resolved_j45 is not None:
+        return delegate
+    from ..instrument_geometry.body.j45_v5 import resolve_brunel_v5
+
+    delegate.resolved_j45 = resolve_brunel_v5()
+    return delegate
 
 
 class BodyGenerator:
@@ -118,7 +131,7 @@ class BodyGenerator:
             # The project's scale, soundhole, and spindle carry through.
             # A missing speed is refused when a program is written.
             # The electric machine name is unused on this branch.
-            delegate = AcousticBodyGenerator.from_project(project)
+            delegate = _j45_outline(AcousticBodyGenerator.from_project(project))
             return cls(delegate, normalized)
 
         else:
@@ -183,7 +196,7 @@ class BodyGenerator:
         elif normalized in ACOUSTIC_MODELS:
             from .acoustic_body_generator import AcousticBodyGenerator
             # Outline until a caller sets spindle_rpm. The machine name is unused here.
-            delegate = AcousticBodyGenerator.from_style(normalized)
+            delegate = _j45_outline(AcousticBodyGenerator.from_style(normalized))
             return cls(delegate, normalized)
 
         else:

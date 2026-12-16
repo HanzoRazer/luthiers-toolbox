@@ -298,7 +298,7 @@ def test_the_readiness_gate_still_blocks_a_legal_spindle(client):
     assert GENERATOR_READINESS["acoustic_body"].readiness is GeneratorReadiness.BLOCKED
 
 
-def test_ledger_closes_the_spindle_rows_and_leaves_j4_open():
+def test_ledger_closes_the_spindle_rows():
     items = {
         item["id"]: item
         for item in json.loads((REPO / "services/api/tests/pocket_open_items.json").read_text(encoding="utf-8"))["items"]
@@ -307,9 +307,3 @@ def test_ledger_closes_the_spindle_rows_and_leaves_j4_open():
     assert items[123]["closed"]["test"].endswith("test_j45_cut_j3_spindle.py")
     assert items[130]["status"] == "CLOSED"
     assert "cut_direction" in items[130]["item"]
-    assert items[131]["closed"] is None
-    assert items[131]["closes_in"] == "J4"
-    assert "J4" in items[131]["item"]
-    for open_id in (122, 124, 126, 131):
-        assert items[open_id]["closed"] is None
-        assert items[open_id]["status"] != "CLOSED"

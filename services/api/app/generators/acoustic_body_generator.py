@@ -334,15 +334,7 @@ class AcousticBodyGenerator:
         return emission_outline(self)
 
     def _required_spindle_line(self) -> str:
-        """M3 line for one program.
-
-        A non-finite speed is refused before any conversion.
-        ``spindle_rpm_word`` refuses a missing or non-positive speed.
-        A bool or a positive non-integer is refused before that word is written.
-        ``check_machine_limits`` compares the word to ``spindle.max_rpm`` when
-        ``machine_profile_id`` is set. Feed and travel stay out of this call
-        (max feed 0, extents 0) so a legal spindle is judged on its own.
-        """
+        """M3 line. Non-finite, non-integer, and over-limit speeds are refused first."""
         from ..cam.machine_limits import check_machine_limits, spindle_line, spindle_rpm_word
         from ..cam.planner_input_error import PlannerInputError
         from ..routers.adaptive.helpers import load_machine_profile
@@ -403,9 +395,10 @@ class AcousticBodyGenerator:
             require_defined_cut_direction,
         )
 
+        direction = require_defined_cut_direction(cut_direction)
+        spindle = self._required_spindle_line()
         outline = self._emission_outline()
         inside = offset_direction == "inside"
-        direction = require_defined_cut_direction(cut_direction)
 
         if not outline.points:
             return "; ERROR: No outline points available for this style"
@@ -415,9 +408,9 @@ class AcousticBodyGenerator:
         if inside:
             offset = -offset
 
-        # Offset the path, then wind it for this operation. Spindle is M3.
+        # Offset in the v5 frame, then wind it. The neck-end start stays put.
         path = orient_cut_travel(
-            self._offset_path(outline.points, offset),
+            self._offset_path(outline.points, offset, framed=True),
             direction,
             inside=inside,
         )
@@ -452,7 +445,7 @@ class AcousticBodyGenerator:
         lines.append("G21 (Units: mm)")
         lines.append("G90 (Absolute positioning)")
         lines.append(f"G0 Z{self.safe_z:.3f} (Safe height)")
-        lines.append(f"{self._required_spindle_line()} (Spindle on)")
+        lines.append(f"{spindle} (Spindle on)")
         lines.append("G4 P2 (Dwell for spindle)")
         lines.append("")
 
@@ -517,6 +510,7 @@ class AcousticBodyGenerator:
         Returns:
             G-code string for soundhole operation
         """
+        spindle = self._required_spindle_line()
         outline = self._emission_outline()
 
         if not outline.soundhole_center:
@@ -540,7 +534,7 @@ class AcousticBodyGenerator:
         lines.append("G21 (Units: mm)")
         lines.append("G90 (Absolute positioning)")
         lines.append(f"G0 Z{self.safe_z:.3f}")
-        lines.append(self._required_spindle_line())
+        lines.append(spindle)
         lines.append("G4 P2")
         lines.append("")
 
@@ -595,8 +589,9 @@ class AcousticBodyGenerator:
         """
         from .acoustic_cut_direction import cut_direction_header, orient_cut_travel, require_defined_cut_direction
 
-        outline = self._emission_outline()
         direction = require_defined_cut_direction(cut_direction)
+        spindle = self._required_spindle_line()
+        outline = self._emission_outline()
 
         if not outline.points:
             return "; ERROR: No outline points available"
@@ -604,7 +599,7 @@ class AcousticBodyGenerator:
         # Offset path inward by half tool diameter, then wind it. Spindle is M3.
         offset = -tool_diameter_mm / 2
         path = orient_cut_travel(
-            self._offset_path(outline.points, offset),
+            self._offset_path(outline.points, offset, framed=True),
             direction,
             inside=True,
         )
@@ -625,7 +620,7 @@ class AcousticBodyGenerator:
         lines.append("G21")
         lines.append("G90")
         lines.append(f"G0 Z{self.safe_z:.3f}")
-        lines.append(self._required_spindle_line())
+        lines.append(spindle)
         lines.append("G4 P2")
         lines.append("")
 
@@ -655,10 +650,14 @@ class AcousticBodyGenerator:
 
         return "\n".join(lines)
 
-    def _offset_path(self, points: List[Tuple[float, float]], offset: float) -> List[Tuple[float, float]]:
+    def _offset_path(
+        self, points: List[Tuple[float, float]], offset: float, *, framed: bool = False,
+    ) -> List[Tuple[float, float]]:
         """Cutter compensation only. Positive is outside; winding does not flip it."""
-        from .acoustic_contour_offset import offset_closed_contour
+        from .acoustic_contour_offset import cutter_centre_path, offset_closed_contour
 
+        if framed:
+            return cutter_centre_path(points, offset)
         return offset_closed_contour(points, offset)
 
 # =============================================================================

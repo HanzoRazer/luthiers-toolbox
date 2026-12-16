@@ -119,7 +119,11 @@ class StationCrossing:
 
 
 def stored_j45_perimeter_candidate() -> J45PerimeterSource:
-    """The extracted outline. Authority and calibration are intentionally absent."""
+    """The extracted outline. It is the 1/8 inch inset, not the finished edge.
+
+    Authority and calibration are absent. ``resolve_j45`` refuses this role
+    before it builds a segment, so no scoped cut can reach the candidate.
+    """
     rows, association = get_j45_arc_source()
     if association != "vertex_to_next_including_close":
         raise DatumContractError("bad_frame", "bulge association is not the closing rule")
@@ -132,7 +136,7 @@ def stored_j45_perimeter_candidate() -> J45PerimeterSource:
             "j45_dxf_extraction", LinearUnits.MILLIMETRE,
             "dxf_extraction_origin", "+X", "+Y",
         ),
-        role=FeatureRole.FINISHED_OUTSIDE,
+        role=FeatureRole.INSET,
         evidence_class=EvidenceClass.SOURCE_CANDIDATE,
         vertices=vertices,
         authority_id=None,

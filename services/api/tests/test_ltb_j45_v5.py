@@ -180,9 +180,11 @@ def test_a_project_edit_stays_on_the_project() -> None:
 
 
 def test_drawing_v5_still_refuses_gcode() -> None:
-    generator = AcousticBodyGenerator.from_style("j45", resolved_j45=resolve_brunel_v5())
+    generator = AcousticBodyGenerator.from_style(
+        "j45", resolved_j45=resolve_brunel_v5(), spindle_rpm=12000,
+    )
     with pytest.raises(DatumContractError) as caught:
-        generator.generate_perimeter_gcode()
+        generator.generate_perimeter_gcode(cut_direction="climb")
     assert caught.value.code == "provisional_evidence"
 
 
