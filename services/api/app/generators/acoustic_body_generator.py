@@ -408,11 +408,11 @@ class AcousticBodyGenerator:
         if inside:
             offset = -offset
 
-        # Offset in the v5 frame, then wind it. The neck-end start stays put.
         path = orient_cut_travel(
-            self._offset_path(outline.points, offset, framed=True),
+            self._offset_path(outline.points, offset),
             direction,
             inside=inside,
+            keep_start=self.resolved_j45 is not None,
         )
 
         # Calculate passes
@@ -599,9 +599,10 @@ class AcousticBodyGenerator:
         # Offset path inward by half tool diameter, then wind it. Spindle is M3.
         offset = -tool_diameter_mm / 2
         path = orient_cut_travel(
-            self._offset_path(outline.points, offset, framed=True),
+            self._offset_path(outline.points, offset),
             direction,
             inside=True,
+            keep_start=self.resolved_j45 is not None,
         )
 
         num_passes = max(1, math.ceil(channel_depth_mm / stepdown_mm))
@@ -651,14 +652,14 @@ class AcousticBodyGenerator:
         return "\n".join(lines)
 
     def _offset_path(
-        self, points: List[Tuple[float, float]], offset: float, *, framed: bool = False,
+        self, points: List[Tuple[float, float]], offset: float,
     ) -> List[Tuple[float, float]]:
-        """Cutter compensation only. Positive is outside; winding does not flip it."""
-        from .acoustic_contour_offset import cutter_centre_path, offset_closed_contour
+        from .acoustic_contour_offset import offset_closed_contour, require_v5_neck_start
 
-        if framed:
-            return cutter_centre_path(points, offset)
-        return offset_closed_contour(points, offset)
+        ring = offset_closed_contour(points, offset)
+        if self.resolved_j45 is None:
+            return ring
+        return require_v5_neck_start(ring, offset)
 
 # =============================================================================
 # CONVENIENCE FUNCTIONS

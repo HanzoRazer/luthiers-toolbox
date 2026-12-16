@@ -8,7 +8,7 @@
   "change_type": "bugfix",
   "behavior_change": "bugfix",
   "risk_level": "medium",
-  "risk_notes": "Every acoustic style's cutter-centre ring now starts at (0, -tool_radius) after the outline is placed in the v5 frame. J-45 gcode requests still return provisional_evidence. A bad speed on those requests is reported as the speed error. Preview and from_style('j45') without resolved_j45 stay on the legacy chord outline.",
+  "risk_notes": "A resolved J-45 ring starts at the neck-end tool centre and is refused if that point is not on the ring. Every other acoustic style keeps the coordinates and library start it had on 749ca55c. J-45 gcode requests still return provisional_evidence. A bad speed on those requests is reported as the speed error. Preview and from_style('j45') without resolved_j45 stay on the legacy chord outline.",
   "base_sha": "749ca55c4830a716f9deb24e761f11e6b347f89a",
   "scope": {
     "paths_in_scope": [
@@ -25,7 +25,8 @@
       "services/api/tests/test_j45_cut_j4_outline.py",
       "services/api/tests/test_ltb_j45_datum.py",
       "services/api/tests/test_ltb_j45_emission_gate.py",
-      "services/api/tests/test_ltb_j45_v5.py"
+      "services/api/tests/test_ltb_j45_v5.py",
+      "services/api/tests/cam/fixtures/acoustic/non_j45_xy_749ca55c.json"
     ],
     "files_expected_to_change": [
       "services/api/app/generators/acoustic_body_generator.py",
@@ -41,11 +42,12 @@
       "services/api/tests/test_j45_cut_j4_outline.py",
       "services/api/tests/test_ltb_j45_datum.py",
       "services/api/tests/test_ltb_j45_emission_gate.py",
-      "services/api/tests/test_ltb_j45_v5.py"
+      "services/api/tests/test_ltb_j45_v5.py",
+      "services/api/tests/cam/fixtures/acoustic/non_j45_xy_749ca55c.json"
     ]
   },
   "diff_articulation": {
-    "what_changed": "Style j45 on the three gcode routes and on BodyGenerator passes resolve_brunel_v5(). The stored candidate role is INSET. Cutter-centre paths used by perimeter and binding are framed on the neck-end centerline and rotated so travel starts at (0, -distance) when that point lies on the ring. Reversing a winding keeps that first point. The spindle line is taken before _emission_outline. Ledger rows 122, 124, 126, and 131 are closed. Row 126 closes_in is J4. Row 132 records the three inside binding rings that do not contain that point.",
+    "what_changed": "Style j45 on the three gcode routes and on BodyGenerator passes resolve_brunel_v5(). The stored candidate role is INSET. A resolved J-45 cutter-centre ring starts at the neck-end tool centre and is refused when that point is not on the ring. Other styles are not translated and keep the library start. The spindle line is taken before _emission_outline. Ledger rows 122, 124, 126, and 131 are closed. Row 126 covers the declared v5 frame only. Row 132 stays open: the older outlines have no declared frame.",
     "why_not_redundant": "On main 749ca55c the router built a J-45 generator with no resolved outline, so emission used the legacy chord inset. The stored candidate was labelled FINISHED_OUTSIDE. The offset ring started at the library vertex. The evidence refusal ran before the spindle check."
   },
   "verification": {
@@ -59,19 +61,19 @@
   "files": [
     {
       "path": "services/api/app/generators/acoustic_body_generator.py",
-      "intent": "Frame perimeter and binding offsets, and check the spindle before the J-45 evidence gate.",
+      "intent": "Start only a resolved v5 outline at the neck, and check the spindle before the evidence gate.",
       "risk": "medium",
       "behavior_change": "bugfix"
     },
     {
       "path": "services/api/app/generators/acoustic_contour_offset.py",
-      "intent": "Place an outline in the v5 frame and start the cutter-centre ring at the neck-end tool centre.",
+      "intent": "Leave the library ring as the offset returns it. A declared v5 ring must start at the neck-end tool centre or be refused.",
       "risk": "medium",
       "behavior_change": "bugfix"
     },
     {
       "path": "services/api/app/generators/acoustic_cut_direction.py",
-      "intent": "Reverse a winding without moving its first point.",
+      "intent": "A declared v5 ring keeps its first point when the winding flips. Every other outline reverses the whole list.",
       "risk": "low",
       "behavior_change": "bugfix"
     },
@@ -138,6 +140,12 @@
     {
       "path": "services/api/tests/test_ltb_j45_v5.py",
       "intent": "The drawing v5 outline still refuses gcode once the request is otherwise legal.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/cam/fixtures/acoustic/non_j45_xy_749ca55c.json",
+      "intent": "XY motion captured at 749ca55c for the seven outlines that have no declared v5 frame.",
       "risk": "low",
       "behavior_change": "none"
     }

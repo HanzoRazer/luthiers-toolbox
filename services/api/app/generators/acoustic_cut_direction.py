@@ -52,14 +52,22 @@ def orient_cut_travel(
     cut_direction: str | None,
     *,
     inside: bool,
+    keep_start: bool = False,
 ) -> list[Point]:
-    """Return the cutter path wound for this operation."""
+    """Return the cutter path wound for this operation.
+
+    ``keep_start`` holds the first point, for a declared v5 ring whose plunge
+    is the neck-end tool centre. Other outlines reverse the whole list, which
+    is the library start.
+    """
     direction = require_defined_cut_direction(cut_direction)
     contour = [(float(x), float(y)) for x, y in points]
     is_ccw = signed_area(contour) > 0
-    if is_ccw != travel_is_ccw(direction, inside=inside) and contour:
-        # Keep the neck-end start. Reversing the whole list would move it.
-        contour = [contour[0], *reversed(contour[1:])]
+    if is_ccw != travel_is_ccw(direction, inside=inside):
+        if keep_start and contour:
+            contour = [contour[0], *reversed(contour[1:])]
+        else:
+            contour.reverse()
     return contour
 
 

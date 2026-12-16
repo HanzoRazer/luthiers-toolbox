@@ -1,0 +1,195 @@
+{
+  "base": "749ca55c4830a716f9deb24e761f11e6b347f89a",
+  "xy_line": "A motion line is G0, G1, G2, or G3 containing X or Y.",
+  "styles": {
+    "dreadnought": {
+      "perimeter_climb": {
+        "count": 202,
+        "sha256": "3a63196141e32347c0eb7e4aa468cfdc8c69f504082d4ded27482ecbe177d0f2",
+        "first": "G0 X259.028 Y-3.175"
+      },
+      "perimeter_conventional": {
+        "count": 202,
+        "sha256": "863435786cb18ffa9a0500f0457383cbda32991c18d742e5d18073c5782a83da",
+        "first": "G0 X397.118 Y-1.975"
+      },
+      "binding_climb": {
+        "count": 52,
+        "sha256": "d12e721c031b4e3f0ab2f70baf232ac7f1274647b91b730a3ebb018be778b160",
+        "first": "G0 X396.152 Y2.192"
+      },
+      "binding_conventional": {
+        "count": 52,
+        "sha256": "d94c7a18ba348496efa0fb7ddc1b9341ba01ce4e2712ff55be296873555ee262",
+        "first": "G0 X259.027 Y1.000"
+      },
+      "soundhole": {
+        "count": 8,
+        "sha256": "c3631d88e72a6eb66c06dc1801a7f72ffc0046c5524a8f9fd8b4fb0998577c26",
+        "first": "G0 X197.073 Y153.066"
+      }
+    },
+    "jumbo": {
+      "perimeter_climb": {
+        "count": 602,
+        "sha256": "a47a1c7e269e5daf5cd23b50eec434cd1d9e44e94360071fe06a5db2b8702af6",
+        "first": "G0 X171.354 Y-3.174"
+      },
+      "perimeter_conventional": {
+        "count": 602,
+        "sha256": "bc76e235d1f4aec5fe646b1d651f4b521b99db314f69389768bacd1d665cc0f3",
+        "first": "G0 X171.641 Y-3.168"
+      },
+      "binding_climb": {
+        "count": 264,
+        "sha256": "968ee35f7508f12896d9b7c4eb5035bd745be70fad01e2aec608a491d621059b",
+        "first": "G0 X182.875 Y1.765"
+      },
+      "binding_conventional": {
+        "count": 264,
+        "sha256": "1fbd599ae5822e166b15d5911289e14c8f8decb5029bac029211d9fdc32fdb3f",
+        "first": "G0 X171.409 Y1.001"
+      },
+      "soundhole": {
+        "count": 8,
+        "sha256": "5a859d9a328ccfae7e195dbc9981b1c35824596cefa08952ae90527dd08e90fd",
+        "first": "G0 X367.153 Y115.533"
+      }
+    },
+    "om_000": {
+      "perimeter_climb": {
+        "count": 192,
+        "sha256": "cd7b89f8f0702e19b26ce3f1ed93402fd54fad0231e788c7de81e960aaa84526",
+        "first": "G0 X85.920 Y-3.175"
+      },
+      "perimeter_conventional": {
+        "count": 192,
+        "sha256": "beba44d66f7641ddacfd1b82e11938b2b35ec4bfbab693681b8e117f51ee283c",
+        "first": "G0 X379.860 Y-2.205"
+      },
+      "binding_climb": {
+        "count": 44,
+        "sha256": "62242d8365445600ba9a39fab94b2c4d19c14ce1236e86aa1519394611610f61",
+        "first": "G0 X379.018 Y1.967"
+      },
+      "binding_conventional": {
+        "count": 44,
+        "sha256": "4bb1e0e53f36037be9f4259c34025741e0e7790e08cc4420cd94714cbd37633e",
+        "first": "G0 X85.947 Y1.000"
+      },
+      "soundhole": {
+        "count": 8,
+        "sha256": "b07f07e5c26976c315df14182fd51e5dfefc996dabc7f7b0c3ac0b20456dadd5",
+        "first": "G0 X185.522 Y149.880"
+      }
+    },
+    "oo": {
+      "perimeter_climb": {
+        "count": 192,
+        "sha256": "3a6f95471f2c5d7a8def3611c6036799ab9539f5277da2bb6f2e72397f037187",
+        "first": "G0 X81.023 Y-3.175"
+      },
+      "perimeter_conventional": {
+        "count": 192,
+        "sha256": "2b87fccac23fdcee065f967ab42b71c9c2f543037a5ec0aaa17140d4f48771e6",
+        "first": "G0 X358.208 Y-2.261"
+      },
+      "binding_climb": {
+        "count": 44,
+        "sha256": "f3e441e1443816b0974f810d44f3d845f728e3096e125d3748bacd7fa32c08be",
+        "first": "G0 X357.366 Y1.911"
+      },
+      "binding_conventional": {
+        "count": 44,
+        "sha256": "c06a852673545c73c7c124440eabf5f84c87e469070215ced9d5fad36e7bd9b3",
+        "first": "G0 X81.050 Y1.000"
+      },
+      "soundhole": {
+        "count": 8,
+        "sha256": "78d02f99d7d4c34d85da62cf879865610d7ef5cb51751c693b9385be7ac5a02c",
+        "first": "G0 X177.662 Y141.337"
+      }
+    },
+    "parlor": {
+      "perimeter_climb": {
+        "count": 202,
+        "sha256": "8af7eaa235081735bc235fc3255d99344d2714f20f580a4bcb1fa457a1fbb569",
+        "first": "G0 X53.897 Y-3.175"
+      },
+      "perimeter_conventional": {
+        "count": 202,
+        "sha256": "09a81b3e536f3506fdb89430e7a46e4d68b05671c153a9a224cdef58f032baa6",
+        "first": "G0 X55.004 Y-2.990"
+      },
+      "binding_climb": {
+        "count": 56,
+        "sha256": "92c47a96388558169f3b3adda20237d17a79e07722a220575d54e1f9916d8742",
+        "first": "G0 X132.008 Y88.370"
+      },
+      "binding_conventional": {
+        "count": 56,
+        "sha256": "f2ae7489ffa3a881a7dc6a19f8aa9ebb2f6f8dfd9b0c9bbfd22f75419a0a08b2",
+        "first": "G0 X53.497 Y1.006"
+      },
+      "soundhole": {
+        "count": 8,
+        "sha256": "83565b68d0325e2f19cc9c57a4d02ccb2ac19907e8a7fca7c41a7df769700056",
+        "first": "G0 X158.610 Y135.000"
+      }
+    },
+    "classical": {
+      "perimeter_climb": {
+        "count": 722,
+        "sha256": "759ade3e894ff68b6b4f132dda675f99f4f5237b430b57aab134da6728a6d6de",
+        "first": "G0 X190.000 Y-3.175"
+      },
+      "perimeter_conventional": {
+        "count": 722,
+        "sha256": "10fcd0fc2bc0f7a54d8f16cb44817f5e867933e80d5fc2995ed5aca38aa5d15e",
+        "first": "G0 X190.425 Y-3.146"
+      },
+      "binding_climb": {
+        "count": 264,
+        "sha256": "63c4013372acd6d1b01429596aacfd2bd45702269758e64f4dbd07bb4c99a9ba",
+        "first": "G0 X245.518 Y8.500"
+      },
+      "binding_conventional": {
+        "count": 264,
+        "sha256": "722080a97d9f4fccc39a451a16272635feec9da235af36997fc7c90a38c453fb",
+        "first": "G0 X189.933 Y1.000"
+      },
+      "soundhole": {
+        "count": 8,
+        "sha256": "84158214f413512dc050a4c009b1e93949d60a771b47530f9c1a368fbf5bea86",
+        "first": "G0 X362.842 Y147.000"
+      }
+    },
+    "gibson_l_00": {
+      "perimeter_climb": {
+        "count": 202,
+        "sha256": "64027936df868106afa6e5c76441c99c50237229e446345067050982fe74f257",
+        "first": "G0 X59.890 Y-3.175"
+      },
+      "perimeter_conventional": {
+        "count": 202,
+        "sha256": "54370b6530ab19bb7893126e9ccd33d9e311efc8026c58b02831b94805847cf6",
+        "first": "G0 X60.997 Y-2.990"
+      },
+      "binding_climb": {
+        "count": 56,
+        "sha256": "f2ee3d8cd014326d06bf4bf9730d5278d4c9539c4af28fde9b413143a7e19ed0",
+        "first": "G0 X146.763 Y98.120"
+      },
+      "binding_conventional": {
+        "count": 56,
+        "sha256": "c70ac6118085da7da7834ca94a4b4bb4607a245a85f120ab8ca18395b7d8d649",
+        "first": "G0 X59.490 Y1.006"
+      },
+      "soundhole": {
+        "count": 8,
+        "sha256": "5eeaa2e0989d3c0177e5300c6774dc3c639839bdf870804a13e0b50db74ecd34",
+        "first": "G0 X170.942 Y150.000"
+      }
+    }
+  }
+}

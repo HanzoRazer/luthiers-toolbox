@@ -20,9 +20,9 @@ What that commit actually did:
   lines. The header still named the request. ``Z-9`` is both the tab plane
   and a pass depth, so that word count is not a lift count.
 
-Station 0 is the neck-end tool centre (0, -3.175). These tests place the
-J-45 path on that start. A dreadnought program uses the same start in the
-v5 frame and is checked by spacing along its own travel.
+Station 0 is the neck-end tool centre (0, -3.175) on the declared v5 frame.
+These tests place the J-45 path on that start. A dreadnought program keeps
+the library start and is checked by spacing along its own travel.
 """
 
 from __future__ import annotations
@@ -308,7 +308,7 @@ def test_dreadnought_tabs_keep_spacing_from_its_own_start() -> None:
     generator = AcousticBodyGenerator.from_style("dreadnought", spindle_rpm=12000)
     outline = generator._emission_outline()
     path = orient_cut_travel(
-        generator._offset_path(outline.points, 3.175, framed=True), "climb", inside=False,
+        generator._offset_path(outline.points, 3.175), "climb", inside=False,
     )
     perimeter, spans = plan_holding_spans(path, 8, WIDTH_MM)
     program = _dreadnought_program(8)
@@ -326,7 +326,7 @@ def test_a_pass_without_tabs_still_follows_the_path() -> None:
     generator = AcousticBodyGenerator.from_style("dreadnought", spindle_rpm=12000)
     outline = generator._emission_outline()
     path = orient_cut_travel(
-        generator._offset_path(outline.points, 3.175, framed=True), "climb", inside=False,
+        generator._offset_path(outline.points, 3.175), "climb", inside=False,
     )
     program = _dreadnought_program(8)
     first = _passes(program)[0]

@@ -52,37 +52,29 @@ def offset_closed_contour(points: Sequence[Point], distance_mm: float) -> list[P
     )
     if not offset or len(offset) != 1 or len(offset[0]) < 3:
         raise DatumContractError("open_profile", "offset did not return one closed contour")
-    ring = [(float(x), float(y)) for x, y in offset[0]]
-    # The library's first vertex is not the neck. Start at the tool centre on
-    # the neck-end centerline when that point lies on this ring.
-    return _start_at(ring, (0.0, -float(distance_mm)))
+    return [(float(x), float(y)) for x, y in offset[0]]
 
 
-def to_v5_frame(points: Sequence[Point]) -> list[Point]:
-    """Neck-end centerline at the origin and the body in +Y.
+def require_v5_neck_start(path: Sequence[Point], distance_mm: float) -> list[Point]:
+    """Start a declared v5-frame ring at the neck-end tool centre.
 
-    An outline that already passes through the origin is left alone. Any other
-    outline is translated so its minimum-Y point, the neck end these outlines
-    use, sits on the origin.
+    Outside distance is positive, so the centre is ``(0, -tool_radius)``.
+    Inside distance is negative, so it is ``(0, +tool_radius)``. A ring that
+    does not pass within the arc tolerance of that point is refused. Outlines
+    with no declared v5 frame do not call this.
     """
-    contour = [(float(x), float(y)) for x, y in points]
-    if any(math.hypot(x, y) <= OFFSET_ARC_TOLERANCE_MM for x, y in contour):
-        return contour
-    neck = min(contour, key=lambda point: (point[1], abs(point[0])))
-    return [(point[0] - neck[0], point[1] - neck[1]) for point in contour]
+    target = (0.0, -float(distance_mm))
+    started = _rotate_onto(list(path), target)
+    if started is None:
+        raise DatumContractError(
+            "neck_start",
+            f"v5 ring does not pass through ({target[0]:.3f}, {target[1]:.3f})",
+        )
+    return started
 
 
-def cutter_centre_path(points: Sequence[Point], distance_mm: float) -> list[Point]:
-    """Offset a body that has been placed in the v5 frame.
-
-    The ring starts at the neck-end tool centre, ``(0, -distance)``. Outside
-    distance is positive, so that point is ``(0, -tool_radius)``.
-    """
-    return offset_closed_contour(to_v5_frame(points), distance_mm)
-
-
-def _start_at(path: list[Point], target: Point) -> list[Point]:
-    """Rotate a closed ring so travel begins at ``target`` when it lies on the ring."""
+def _rotate_onto(path: list[Point], target: Point) -> list[Point] | None:
+    """Rotate a closed ring onto ``target``, or None when it is not on the ring."""
     count = len(path)
     best: tuple[float, int, float] | None = None
     for index in range(count):
@@ -98,13 +90,11 @@ def _start_at(path: list[Point], target: Point) -> list[Point]:
         if best is None or error < best[0]:
             best = (error, index, ratio)
     if best is None or best[0] > OFFSET_ARC_TOLERANCE_MM:
-        return path
+        return None
     _error, index, ratio = best
     if ratio <= 1e-6:
         return path[index:] + path[:index]
     nxt = (index + 1) % count
     if ratio >= 1.0 - 1e-6:
         return path[nxt:] + path[:nxt]
-    # The round join can miss the centre by less than the arc tolerance.
-    # The plunge is the centre.
     return [target, *path[nxt:], *path[:nxt]]

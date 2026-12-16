@@ -11,6 +11,7 @@ and emission of that provisional outline is refused. The routes and
 
 from __future__ import annotations
 
+import hashlib
 import importlib
 import json
 import re
@@ -21,6 +22,7 @@ import pytest
 from app.cam.generator_readiness import GENERATOR_READINESS, GeneratorReadiness
 from app.cam.planner_input_error import PlannerInputError
 from app.generators.acoustic_body_generator import AcousticBodyGenerator
+from app.generators.acoustic_contour_offset import require_v5_neck_start
 from app.generators.body_generator import BodyGenerator
 from app.instrument_geometry.body.j45_datum import resolve_j45, stored_j45_perimeter_candidate
 from app.instrument_geometry.body.j45_output import EMITTABLE_J45_EVIDENCE
@@ -41,9 +43,11 @@ from app.routers.cam.guitar.acoustic_cam_router import (
 
 REPO = Path(__file__).resolve().parents[3]
 J45_BODY = "/api/cam/guitar/acoustic/j45/body/gcode"
-DREAD_BODY = "/api/cam/guitar/acoustic/dreadnought/body/gcode"
 PROFILE = "GRBL_3018_Default"
 WORD = re.compile(r"([XY])(-?\d+(?:\.\d+)?)")
+XY_LINE = re.compile(r"^G[0-3]\b.*[XY]")
+BASE_XY = REPO / "services/api/tests/cam/fixtures/acoustic/non_j45_xy_749ca55c.json"
+UNFRAMED = ("dreadnought", "jumbo", "om_000", "oo", "parlor", "classical", "gibson_l_00")
 
 
 def _items() -> dict:
@@ -143,20 +147,65 @@ def test_stored_candidate_is_the_inset_and_no_cut_can_resolve_it():
     assert caught.value.code == "inset_substitution"
 
 
-@pytest.mark.parametrize("style", ["j45", "dreadnought"])
 @pytest.mark.parametrize("direction", ["climb", "conventional"])
 @pytest.mark.parametrize("tool_diameter_mm", [6.35, 2.0])
-def test_programs_start_at_the_neck_end_tool_centre(
-    style, direction, tool_diameter_mm, emission_allowed,
+def test_j45_programs_start_at_the_neck_end_tool_centre(
+    direction, tool_diameter_mm, emission_allowed,
 ):
-    kwargs = {"spindle_rpm": 12000}
-    if style == "j45":
-        kwargs["resolved_j45"] = resolve_brunel_v5()
-    generator = AcousticBodyGenerator.from_style(style, **kwargs)
-    program = generator.generate_perimeter_gcode(
+    generator = AcousticBodyGenerator.from_style(
+        "j45", resolved_j45=resolve_brunel_v5(), spindle_rpm=12000,
+    )
+    outside = generator.generate_perimeter_gcode(
         tool_diameter_mm=tool_diameter_mm, cut_direction=direction,
     )
-    assert _first_xy(program) == pytest.approx((0.0, -tool_diameter_mm / 2), abs=1e-6)
+    inside = generator.generate_binding_channel_gcode(
+        tool_diameter_mm=tool_diameter_mm, cut_direction=direction,
+    )
+    radius = tool_diameter_mm / 2
+    assert _first_xy(outside) == pytest.approx((0.0, -radius), abs=1e-6)
+    assert _first_xy(inside) == pytest.approx((0.0, radius), abs=1e-6)
+
+
+def test_a_v5_ring_that_misses_the_neck_centre_is_refused(emission_allowed, monkeypatch):
+    ring = [(10.0, 10.0), (30.0, 10.0), (20.0, 30.0)]
+    with pytest.raises(DatumContractError) as direct:
+        require_v5_neck_start(ring, 3.175)
+    assert direct.value.code == "neck_start"
+    monkeypatch.setattr(
+        "app.generators.acoustic_contour_offset.offset_closed_contour",
+        lambda points, distance: list(ring),
+    )
+    generator = AcousticBodyGenerator.from_style(
+        "j45", resolved_j45=resolve_brunel_v5(), spindle_rpm=12000,
+    )
+    with pytest.raises(DatumContractError) as caught:
+        generator.generate_perimeter_gcode(cut_direction="climb")
+    assert caught.value.code == "neck_start"
+
+
+def _xy_record(program: str) -> dict:
+    moves = [line for line in program.splitlines() if XY_LINE.search(line)]
+    return {
+        "count": len(moves),
+        "sha256": hashlib.sha256("\n".join(moves).encode()).hexdigest(),
+        "first": moves[0],
+    }
+
+
+@pytest.mark.parametrize("style", UNFRAMED)
+def test_unframed_styles_match_the_base_xy_moves(style):
+    """Motion lines captured from 749ca55c, before this PR translated those outlines."""
+    fixture = json.loads(BASE_XY.read_text(encoding="utf-8"))
+    assert fixture["base"].startswith("749ca55c")
+    generator = AcousticBodyGenerator.from_style(style, spindle_rpm=12000)
+    produced = {
+        "perimeter_climb": _xy_record(generator.generate_perimeter_gcode(cut_direction="climb")),
+        "perimeter_conventional": _xy_record(generator.generate_perimeter_gcode(cut_direction="conventional")),
+        "binding_climb": _xy_record(generator.generate_binding_channel_gcode(cut_direction="climb")),
+        "binding_conventional": _xy_record(generator.generate_binding_channel_gcode(cut_direction="conventional")),
+        "soundhole": _xy_record(generator.generate_soundhole_gcode()),
+    }
+    assert produced == fixture["styles"][style]
 
 
 def test_a_bad_speed_is_reported_before_unresolved_evidence():
@@ -194,16 +243,6 @@ def test_route_reports_the_speed_before_the_datum(client, readiness_lifted):
     assert "provisional_evidence" not in response.text
 
 
-def test_dreadnought_route_still_emits_from_its_own_outline(client, readiness_lifted):
-    response = client.post(
-        DREAD_BODY,
-        params={"download": "false"},
-        json={"cut_direction": "conventional", "machine": {"spindle_rpm": 12000}},
-    )
-    assert response.status_code == 200, response.text
-    assert _first_xy(response.json()["gcode"]) == pytest.approx((0.0, -3.175), abs=1e-6)
-
-
 def test_ledger_closes_the_j4_rows():
     items = _items()
     for row_id in (122, 124, 126, 131):
@@ -211,5 +250,7 @@ def test_ledger_closes_the_j4_rows():
         assert items[row_id]["closed"]["test"].endswith("test_j45_cut_j4_outline.py")
         assert items[row_id]["closes_in"] == "J4"
     assert "J2" not in items[126]["closes_in"]
+    assert "declared v5 frame only" in items[126]["closed"]["note"]
     assert items[132]["closed"] is None
-    assert items[132]["added_in"] == "J45-CUT-J4"
+    assert items[132]["due_by"] == "sprint close"
+    assert "no declared frame" in items[132]["item"]
