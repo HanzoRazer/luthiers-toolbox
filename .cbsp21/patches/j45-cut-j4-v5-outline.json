@@ -45,7 +45,7 @@
     ]
   },
   "diff_articulation": {
-    "what_changed": "Style j45 on the three gcode routes and on BodyGenerator passes resolve_brunel_v5(). The stored candidate role is INSET. Cutter-centre paths used by perimeter and binding are framed on the neck-end centerline and rotated so travel starts at (0, -distance). Reversing a winding keeps that first point. The spindle line is taken before _emission_outline. Ledger rows 122, 124, 126, and 131 are closed. Row 126 closes_in is J4.",
+    "what_changed": "Style j45 on the three gcode routes and on BodyGenerator passes resolve_brunel_v5(). The stored candidate role is INSET. Cutter-centre paths used by perimeter and binding are framed on the neck-end centerline and rotated so travel starts at (0, -distance) when that point lies on the ring. Reversing a winding keeps that first point. The spindle line is taken before _emission_outline. Ledger rows 122, 124, 126, and 131 are closed. Row 126 closes_in is J4. Row 132 records the three inside binding rings that do not contain that point.",
     "why_not_redundant": "On main 749ca55c the router built a J-45 generator with no resolved outline, so emission used the legacy chord inset. The stored candidate was labelled FINISHED_OUTSIDE. The offset ring started at the library vertex. The evidence refusal ran before the spindle check."
   },
   "verification": {

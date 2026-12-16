@@ -211,3 +211,5 @@ def test_ledger_closes_the_j4_rows():
         assert items[row_id]["closed"]["test"].endswith("test_j45_cut_j4_outline.py")
         assert items[row_id]["closes_in"] == "J4"
     assert "J2" not in items[126]["closes_in"]
+    assert items[132]["closed"] is None
+    assert items[132]["added_in"] == "J45-CUT-J4"
