@@ -2,10 +2,11 @@
 
 The record's coordinates already include the drawing's Y reflection, so the
 only hop is inches to millimetres. The legacy chord outline is left in place.
-The 1/8 inch inset line is not loaded. No mold consumer reads the cavity
-reference this module returns. J-D6 (Ross, 2026-12-12) fixes that reference:
-the mould inside is this outline, with no clearance, kerf, or trim. Tolerance
-and construction are still unset, so the reference does not admit evidence.
+The 1/8 inch inset line is not loaded. The mould-half program is the first
+reader of the cavity reference this module returns. J-D6 (Ross, 2026-12-12)
+fixes that reference: the mould inside is this outline, with no clearance,
+kerf, or trim. Tolerance and construction are still unset, so the reference
+does not admit evidence.
 """
 
 from __future__ import annotations
@@ -210,7 +211,8 @@ def mold_cavity_reference(resolved: ResolvedJ45) -> dict:
             "cut_direction is required when a program is made. The outer edge stays stock. "
             "A measured cavity of 405.314 x 511.175 mm, each axis within a tolerance "
             "that is not named, would admit the outline as COUPON evidence. "
-            "Construction is not set. No mould program is emitted."
+            "Construction is not set. The mould-half program reads this reference "
+            "and does not admit evidence."
         ),
     }
 

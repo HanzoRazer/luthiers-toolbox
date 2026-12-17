@@ -1,0 +1,87 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1.0,
+  "patch_id": "j45-cut-j5-mould",
+  "title": "Cut one J-45 mould half from the v5 cavity",
+  "intent": "WO-J45-CUT-J5. One half per program, bass or treble, from resolve_brunel_v5 and mold_cavity_reference. The cavity edge is the v5 arcs. A 60 mm band and the ears make the half. Fourteen 6.35 mm holes are peck-drilled, then one closed outside contour. Tabs stay off the cavity edge. Job inputs have no defaults. admits_evidence stays null and EMITTABLE_J45_EVIDENCE stays empty.",
+  "change_type": "feature",
+  "behavior_change": "mould-half-program",
+  "risk_level": "medium",
+  "risk_notes": "New program only. The body, soundhole, and binding routes are unchanged and J-45 emission stays refused. acoustic_body stays BLOCKED. The cavity reference still has admits_evidence null. Peck, feeds, and stepdown are the recorded fixture values, including placeholders, and row 139 says they are not a shop decision.",
+  "base_sha": "a0cb82888e5db7b01a338258c1181067bc7e89c8",
+  "scope": {
+    "paths_in_scope": [
+      "services/api/app/instrument_geometry/body/j45_mould.py",
+      "services/api/app/generators/acoustic_j45_mould.py",
+      "services/api/app/instrument_geometry/body/j45_v5.py",
+      "docs/investigations/ltb-datum-001/J45_COUPON_RECORD.md",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_j45_cut_j5_mould.py",
+      "services/api/tests/cam/fixtures/acoustic/j45_mould_half_section_b.json"
+    ],
+    "files_expected_to_change": [
+      "services/api/app/instrument_geometry/body/j45_mould.py",
+      "services/api/app/generators/acoustic_j45_mould.py",
+      "services/api/app/instrument_geometry/body/j45_v5.py",
+      "docs/investigations/ltb-datum-001/J45_COUPON_RECORD.md",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_j45_cut_j5_mould.py",
+      "services/api/tests/cam/fixtures/acoustic/j45_mould_half_section_b.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "generate_mould_half_gcode builds one half from mold_cavity_reference. The part is the cavity arcs from (0, 0) to (0, 511.175), a 60 mm outward band, and ears 50 mm out from the joint and 110 mm past the body. Bass measures 262.651 x 731.175 mm and the conventional tool-centre path is 2069.541 mm against the fixture 2069.568. Twelve registration holes sit on the band centreline and two joint pins sit 30 mm into the ears. Tabs are the two joint-face midpoints and four half-spacing centres on the outer edge. A tab plan that meets the cavity edge is refused. Stock thickness, tool diameter, spindle, cut direction, and acceptance tolerance are required. The reference note now says the program reads it and does not admit evidence. Row 138 is closed. Row 139 records the undecided peck, feeds, stepdown, Z0, and the missing route.",
+    "why_not_redundant": "On main a0cb8288 mold_cavity_reference had no reader, and its note said no mould program was emitted. Even spacing on the half puts two of six tabs on the plan line. There was no half outline, no hole pattern, and no keep-out."
+  },
+  "verification": {
+    "commands_run": [
+      "cd services/api && python -m pytest tests/test_j45_cut_j5_mould.py tests/test_ltb_j45_v5.py tests/test_pocket_open_items.py -q --no-cov",
+      "cd services/api && python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json && python -m app.ci.check_file_sizes --baseline app/ci/file_sizes_baseline.json && python -m app.ci.check_bare_except && python -m app.ci.check_duplication --threshold 100 && python -m app.ci.fence_checker_v2"
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/app/instrument_geometry/body/j45_mould.py",
+      "intent": "Build one half from the cavity reference: 60 mm band, ears, 14 holes, and the outer-edge tab points.",
+      "risk": "medium",
+      "behavior_change": "new-mould-half-geometry"
+    },
+    {
+      "path": "services/api/app/generators/acoustic_j45_mould.py",
+      "intent": "Emit one half program. Refuse a missing job input and any tab on the cavity edge. Do not admit evidence.",
+      "risk": "medium",
+      "behavior_change": "new-mould-half-program"
+    },
+    {
+      "path": "services/api/app/instrument_geometry/body/j45_v5.py",
+      "intent": "Name the mould program as the reader. Leave admits_evidence and the tolerance null.",
+      "risk": "low",
+      "behavior_change": "reference-note-names-the-reader"
+    },
+    {
+      "path": "docs/investigations/ltb-datum-001/J45_COUPON_RECORD.md",
+      "intent": "Record that J5 emits a program and still does not admit a measured half.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "Close row 138. Row 139 holds the undecided setup and the missing route.",
+      "risk": "low",
+      "behavior_change": "ledger"
+    },
+    {
+      "path": "services/api/tests/test_j45_cut_j5_mould.py",
+      "intent": "Match section B, refuse a cavity tab and a missing input, and keep the evidence gate empty.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/cam/fixtures/acoustic/j45_mould_half_section_b.json",
+      "intent": "Section B of the mould fixture, sha256_16 01af83069dc1048c.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}

@@ -1,0 +1,322 @@
+{
+  "source_commit": "3b52fbce5153c644390719075e4e5e87a405f1ae",
+  "original_json_sha256_16": "01af83069dc1048c",
+  "spec_sha256_16": "702828f1f26d9331",
+  "frame": "v5: origin neck-end centerline, +X bass, +Y neck->tail, mm",
+  "B_mould_half": {
+    "geometry": "J-45 mould half (bass), one layer; part outline closed; outside profile, tool-centre path = part offset +3.175 mm",
+    "part_mm": {
+      "bbox": [
+        262.653,
+        731.175
+      ],
+      "bbox_min_xy": [
+        0.0,
+        -110.0
+      ],
+      "perimeter": 2051.888,
+      "area_mm2": 56917.8,
+      "band_wall": 60.0,
+      "ear": {
+        "out_from_joint": 50.0,
+        "past_body_end": 110.0
+      },
+      "cavity_edge_length": 1281.645,
+      "bolt_axes_y": [
+        -85.0,
+        596.175
+      ],
+      "bolt_note": "3/8 in bolt, hand-drilled across both ears; not machined"
+    },
+    "holes": [
+      {
+        "layer": "REG_HOLES_6_35MM",
+        "xy": [
+          51.873,
+          540.362
+        ],
+        "dia_mm": 6.35
+      },
+      {
+        "layer": "REG_HOLES_6_35MM",
+        "xy": [
+          119.982,
+          529.854
+        ],
+        "dia_mm": 6.35
+      },
+      {
+        "layer": "REG_HOLES_6_35MM",
+        "xy": [
+          180.449,
+          497.125
+        ],
+        "dia_mm": 6.35
+      },
+      {
+        "layer": "REG_HOLES_6_35MM",
+        "xy": [
+          219.881,
+          441.139
+        ],
+        "dia_mm": 6.35
+      },
+      {
+        "layer": "REG_HOLES_6_35MM",
+        "xy": [
+          232.654,
+          373.575
+        ],
+        "dia_mm": 6.35
+      },
+      {
+        "layer": "REG_HOLES_6_35MM",
+        "xy": [
+          219.273,
+          306.161
+        ],
+        "dia_mm": 6.35
+      },
+      {
+        "layer": "REG_HOLES_6_35MM",
+        "xy": [
+          190.833,
+          243.149
+        ],
+        "dia_mm": 6.35
+      },
+      {
+        "layer": "REG_HOLES_6_35MM",
+        "xy": [
+          165.056,
+          179.556
+        ],
+        "dia_mm": 6.35
+      },
+      {
+        "layer": "REG_HOLES_6_35MM",
+        "xy": [
+          174.673,
+          111.423
+        ],
+        "dia_mm": 6.35
+      },
+      {
+        "layer": "REG_HOLES_6_35MM",
+        "xy": [
+          163.021,
+          44.135
+        ],
+        "dia_mm": 6.35
+      },
+      {
+        "layer": "REG_HOLES_6_35MM",
+        "xy": [
+          116.957,
+          -6.151
+        ],
+        "dia_mm": 6.35
+      },
+      {
+        "layer": "REG_HOLES_6_35MM",
+        "xy": [
+          51.799,
+          -27.767
+        ],
+        "dia_mm": 6.35
+      },
+      {
+        "layer": "JOINT_PIN_HOLES_6_35MM",
+        "xy": [
+          0.0,
+          -30.0
+        ],
+        "dia_mm": 6.35
+      },
+      {
+        "layer": "JOINT_PIN_HOLES_6_35MM",
+        "xy": [
+          0.0,
+          541.175
+        ],
+        "dia_mm": 6.35
+      }
+    ],
+    "tool_centre_path": {
+      "offset_mm": 3.175,
+      "length_mm": 2069.569,
+      "start_xy": [
+        -3.175,
+        -55.0
+      ],
+      "start_note": "beside the neck joint face; station 0 here",
+      "direction": "CCW"
+    },
+    "tabs_requested": {
+      "tab_count": 6,
+      "tab_width_mm": 8.0,
+      "tab_height_mm": 3.0,
+      "keep_out": "no tab on the cavity edge (it is the plan line)"
+    },
+    "expected_tabs_fixed_plan": [
+      {
+        "label": "joint_face_neck",
+        "part_edge_xy": [
+          0.0,
+          -55.0
+        ],
+        "tool_centre_xy": [
+          -3.175,
+          -55.0
+        ],
+        "station_mm": 0.0,
+        "clear_of_cavity_edge_mm": 55.0
+      },
+      {
+        "label": "outer_1",
+        "part_edge_xy": [
+          115.774,
+          -40.75
+        ],
+        "tool_centre_xy": [
+          117.122,
+          -43.624
+        ],
+        "station_mm": 230.532,
+        "clear_of_cavity_edge_mm": 59.995
+      },
+      {
+        "label": "outer_2",
+        "part_edge_xy": [
+          194.993,
+          162.643
+        ],
+        "tool_centre_xy": [
+          198.156,
+          162.918
+        ],
+        "station_mm": 474.756,
+        "clear_of_cavity_edge_mm": 60.014
+      },
+      {
+        "label": "outer_3",
+        "part_edge_xy": [
+          262.041,
+          389.456
+        ],
+        "tool_centre_xy": [
+          265.206,
+          389.712
+        ],
+        "station_mm": 715.091,
+        "clear_of_cavity_edge_mm": 60.0
+      },
+      {
+        "label": "outer_4",
+        "part_edge_xy": [
+          118.696,
+          561.556
+        ],
+        "tool_centre_xy": [
+          119.559,
+          564.611
+        ],
+        "station_mm": 959.302,
+        "clear_of_cavity_edge_mm": 59.994
+      },
+      {
+        "label": "joint_face_tail",
+        "part_edge_xy": [
+          0.0,
+          566.175
+        ],
+        "tool_centre_xy": [
+          -3.175,
+          566.175
+        ],
+        "station_mm": 1189.098,
+        "clear_of_cavity_edge_mm": 55.0
+      }
+    ],
+    "even_spacing_would_give": [
+      {
+        "i": 0,
+        "station_mm": 172.464,
+        "centre_xy": [
+          61.597,
+          -59.875
+        ],
+        "span_mm": [
+          168.464,
+          176.464
+        ],
+        "on_cavity_edge": false
+      },
+      {
+        "i": 1,
+        "station_mm": 517.392,
+        "centre_xy": [
+          208.067,
+          203.435
+        ],
+        "span_mm": [
+          513.392,
+          521.392
+        ],
+        "on_cavity_edge": false
+      },
+      {
+        "i": 2,
+        "station_mm": 862.32,
+        "centre_xy": [
+          204.719,
+          519.95
+        ],
+        "span_mm": [
+          858.32,
+          866.32
+        ],
+        "on_cavity_edge": false
+      },
+      {
+        "i": 3,
+        "station_mm": 1207.248,
+        "centre_xy": [
+          -3.175,
+          548.024
+        ],
+        "span_mm": [
+          1203.248,
+          1211.248
+        ],
+        "on_cavity_edge": false
+      },
+      {
+        "i": 4,
+        "station_mm": 1552.177,
+        "centre_xy": [
+          197.075,
+          347.117
+        ],
+        "span_mm": [
+          1548.177,
+          1556.177
+        ],
+        "on_cavity_edge": true
+      },
+      {
+        "i": 5,
+        "station_mm": 1897.105,
+        "centre_xy": [
+          107.701,
+          27.419
+        ],
+        "span_mm": [
+          1893.105,
+          1901.105
+        ],
+        "on_cavity_edge": true
+      }
+    ]
+  }
+}
