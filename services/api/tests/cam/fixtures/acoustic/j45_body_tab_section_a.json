@@ -1,7 +1,7 @@
 {
   "source_commit": "3b52fbce5153c644390719075e4e5e87a405f1ae",
   "original_json_sha256_16": "01af83069dc1048c",
-  "station_zero": "Provisional under ledger row 126. Station 0 is (0, -3.175), the neck-end centerline on the tool-centre path, and the stations run counter-clockwise. For clockwise travel, station s becomes the path length minus s. The library plunge is not this point. If row 126 moves the start, recompute the stations from the new start. The spacing does not change.",
+  "station_zero": "Row 126 closed in J4. Station 0 is (0, -3.175), the neck-end centerline on the tool-centre path, and the offset ring starts there. Stations run counter-clockwise. For clockwise travel, station s becomes the path length minus s. The spacing does not change.",
   "A_body_outside_cut": {
     "geometry": "J-45 v5 body outline, outside profile, tool-centre path = outline offset +3.175 mm (1/4 in cutter)",
     "outline_mm": {
@@ -17,7 +17,7 @@
         0.0,
         -3.175
       ],
-      "start_note": "neck-end centerline; station 0 here (row 126 plunge point not yet decided)",
+      "start_note": "neck-end centerline; the offset ring and both windings start at station 0",
       "direction": "CCW (v5 frame: +X bass, +Y neck->tail). For CW travel, station s becomes length - s."
     },
     "tabs_requested": {

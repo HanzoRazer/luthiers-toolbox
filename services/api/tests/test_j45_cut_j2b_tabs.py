@@ -20,8 +20,8 @@ What that commit actually did:
   lines. The header still named the request. ``Z-9`` is both the tab plane
   and a pass depth, so that word count is not a lift count.
 
-Station 0 on the fixture is provisional (ledger row 126). These tests place
-the J-45 path on the fixture start and direction. A dreadnought program keeps
+Station 0 is the neck-end tool centre (0, -3.175) on the declared v5 frame.
+These tests place the J-45 path on that start. A dreadnought program keeps
 the library start and is checked by spacing along its own travel.
 """
 
@@ -214,7 +214,7 @@ def test_section_a_records_its_source_and_leaves_the_mould_out() -> None:
     record = json.loads(body)
     assert record["source_commit"] == "3b52fbce5153c644390719075e4e5e87a405f1ae"
     assert record["original_json_sha256_16"] == "01af83069dc1048c"
-    assert "row 126" in record["station_zero"]
+    assert "Row 126 closed" in record["station_zero"]
     assert "B_mould" not in body
     section = record["A_body_outside_cut"]
     assert section["tabs_requested"] == {

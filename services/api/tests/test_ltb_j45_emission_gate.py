@@ -97,19 +97,27 @@ def _resolved():
 # --- 1. G-code emission boundary -------------------------------------------
 
 
+def _legal_call(generator, method: str):
+    """A complete request. The remaining refusal is the evidence gate."""
+    kwargs = {} if method == "generate_soundhole_gcode" else {"cut_direction": "climb"}
+    return getattr(generator, method)(**kwargs)
+
+
 @pytest.mark.parametrize("method", GCODE_METHODS)
 def test_synthetic_scoped_j45_refuses_direct_gcode(method: str) -> None:
-    generator = AcousticBodyGenerator.from_style("j45", resolved_j45=_resolved())
+    generator = AcousticBodyGenerator.from_style(
+        "j45", resolved_j45=_resolved(), spindle_rpm=12000,
+    )
     with pytest.raises(DatumContractError) as refused:
-        getattr(generator, method)()
+        _legal_call(generator, method)
     assert refused.value.code == "provisional_evidence"
 
 
 @pytest.mark.parametrize("method", GCODE_METHODS)
 def test_legacy_provisional_j45_refuses_direct_gcode(method: str) -> None:
-    generator = AcousticBodyGenerator.from_style("j45")
+    generator = AcousticBodyGenerator.from_style("j45", spindle_rpm=12000)
     with pytest.raises(DatumContractError) as refused:
-        getattr(generator, method)()
+        _legal_call(generator, method)
     assert refused.value.code == "provisional_evidence"
 
 

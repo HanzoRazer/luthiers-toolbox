@@ -1,0 +1,153 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1.0,
+  "patch_id": "j45-cut-j4-v5-outline",
+  "title": "Route the v5 outline into the J-45 body program without emitting it",
+  "intent": "A J-45 body, soundhole, or binding request builds the generator from resolve_brunel_v5(). The stored candidate is labelled INSET and resolve_j45 refuses it before a segment exists. The offset ring starts at the neck-end tool centre. The spindle is checked before the evidence gate. acoustic_body stays BLOCKED and EMITTABLE_J45_EVIDENCE stays empty.",
+  "change_type": "bugfix",
+  "behavior_change": "bugfix",
+  "risk_level": "medium",
+  "risk_notes": "A resolved J-45 ring starts at the neck-end tool centre and is refused if that point is not on the ring. Every other acoustic style keeps the coordinates and library start it had on 749ca55c. J-45 gcode requests still return provisional_evidence. A bad speed on those requests is reported as the speed error. Preview and from_style('j45') without resolved_j45 stay on the legacy chord outline.",
+  "base_sha": "749ca55c4830a716f9deb24e761f11e6b347f89a",
+  "scope": {
+    "paths_in_scope": [
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/app/generators/acoustic_contour_offset.py",
+      "services/api/app/generators/acoustic_cut_direction.py",
+      "services/api/app/generators/body_generator.py",
+      "services/api/app/instrument_geometry/body/j45_datum.py",
+      "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "services/api/tests/cam/fixtures/acoustic/j45_body_tab_section_a.json",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_j45_cut_j2b_tabs.py",
+      "services/api/tests/test_j45_cut_j3_spindle.py",
+      "services/api/tests/test_j45_cut_j4_outline.py",
+      "services/api/tests/test_ltb_j45_datum.py",
+      "services/api/tests/test_ltb_j45_emission_gate.py",
+      "services/api/tests/test_ltb_j45_v5.py",
+      "services/api/tests/cam/fixtures/acoustic/non_j45_xy_749ca55c.json"
+    ],
+    "files_expected_to_change": [
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/app/generators/acoustic_contour_offset.py",
+      "services/api/app/generators/acoustic_cut_direction.py",
+      "services/api/app/generators/body_generator.py",
+      "services/api/app/instrument_geometry/body/j45_datum.py",
+      "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "services/api/tests/cam/fixtures/acoustic/j45_body_tab_section_a.json",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_j45_cut_j2b_tabs.py",
+      "services/api/tests/test_j45_cut_j3_spindle.py",
+      "services/api/tests/test_j45_cut_j4_outline.py",
+      "services/api/tests/test_ltb_j45_datum.py",
+      "services/api/tests/test_ltb_j45_emission_gate.py",
+      "services/api/tests/test_ltb_j45_v5.py",
+      "services/api/tests/cam/fixtures/acoustic/non_j45_xy_749ca55c.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "Style j45 on the three gcode routes and on BodyGenerator passes resolve_brunel_v5(). The stored candidate role is INSET. A resolved J-45 cutter-centre ring starts at the neck-end tool centre and is refused when that point is not on the ring. Other styles are not translated and keep the library start. The spindle line is taken before _emission_outline. Ledger rows 122, 124, 126, and 131 are closed. Row 126 covers the declared v5 frame only. Row 132 stays open: the older outlines have no declared frame.",
+    "why_not_redundant": "On main 749ca55c the router built a J-45 generator with no resolved outline, so emission used the legacy chord inset. The stored candidate was labelled FINISHED_OUTSIDE. The offset ring started at the library vertex. The evidence refusal ran before the spindle check."
+  },
+  "verification": {
+    "commands_run": [
+      "cd services/api && python -m pytest tests/test_j45_cut_j4_outline.py tests/test_j45_cut_j3_spindle.py tests/test_j45_cut_j2b_tabs.py tests/test_j45_cut_j2b_tab_bounds.py tests/test_acoustic_perimeter_offset.py tests/test_acoustic_cut_direction.py tests/test_ltb_j45_datum.py tests/test_ltb_j45_emission_gate.py tests/test_ltb_j45_v5.py tests/test_ltb_j45_shape_checks.py tests/test_pocket_open_items.py tests/test_acoustic_body_generator_smoke.py -q --no-cov",
+      "python ci/file_size_gate.py",
+      "cd services/api && python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json && python -m app.ci.check_file_sizes --baseline app/ci/file_sizes_baseline.json && python -m app.ci.check_bare_except && python -m app.ci.check_duplication --threshold 100 && python -m app.ci.fence_checker_v2",
+      "python scripts/ci/check_cbsp21_gate.py --changed-files <diff> && python scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD"
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/app/generators/acoustic_body_generator.py",
+      "intent": "Start only a resolved v5 outline at the neck, and check the spindle before the evidence gate.",
+      "risk": "medium",
+      "behavior_change": "bugfix"
+    },
+    {
+      "path": "services/api/app/generators/acoustic_contour_offset.py",
+      "intent": "Leave the library ring as the offset returns it. A declared v5 ring must start at the neck-end tool centre or be refused.",
+      "risk": "medium",
+      "behavior_change": "bugfix"
+    },
+    {
+      "path": "services/api/app/generators/acoustic_cut_direction.py",
+      "intent": "A declared v5 ring keeps its first point when the winding flips. Every other outline reverses the whole list.",
+      "risk": "low",
+      "behavior_change": "bugfix"
+    },
+    {
+      "path": "services/api/app/generators/body_generator.py",
+      "intent": "A J-45 body program through BodyGenerator uses the v5 perimeter. Other styles do not.",
+      "risk": "low",
+      "behavior_change": "bugfix"
+    },
+    {
+      "path": "services/api/app/instrument_geometry/body/j45_datum.py",
+      "intent": "Label the stored candidate INSET. resolve_j45 already refuses that role before it builds a segment.",
+      "risk": "low",
+      "behavior_change": "bugfix"
+    },
+    {
+      "path": "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "intent": "Pass resolve_brunel_v5() into the generator for style j45 only.",
+      "risk": "medium",
+      "behavior_change": "bugfix"
+    },
+    {
+      "path": "services/api/tests/cam/fixtures/acoustic/j45_body_tab_section_a.json",
+      "intent": "Record that row 126 is closed and station 0 is the offset start.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "Close rows 122, 124, 126, and 131. Row 126 closes_in is J4.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_j45_cut_j2b_tabs.py",
+      "intent": "Compare dreadnought tab travel with the framed path, and record that station 0 is closed.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_j45_cut_j3_spindle.py",
+      "intent": "Leave the J3 spindle closures as they are. The J4 rows are closed by the J4 test.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_j45_cut_j4_outline.py",
+      "intent": "The j45 request reaches the v5 perimeter and is still refused. Programs start at the neck-end tool centre. A bad speed is the speed error. The four ledger rows are closed.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_ltb_j45_datum.py",
+      "intent": "The stored candidate resolves as inset_substitution.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_ltb_j45_emission_gate.py",
+      "intent": "A complete J-45 request, with a legal speed and a defined direction, is still provisional_evidence.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_ltb_j45_v5.py",
+      "intent": "The drawing v5 outline still refuses gcode once the request is otherwise legal.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/cam/fixtures/acoustic/non_j45_xy_749ca55c.json",
+      "intent": "XY motion captured at 749ca55c for the seven outlines that have no declared v5 frame.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}

@@ -184,7 +184,12 @@ def _validate_style(style: str) -> AcousticBodyStyle:
 
 
 def _create_generator(style: AcousticBodyStyle, scale: float, machine: MachineSettings) -> AcousticBodyGenerator:
-    """Create generator with machine settings."""
+    """Create generator with machine settings. J-45 cuts from the v5 perimeter."""
+    resolved = None
+    if style is AcousticBodyStyle.J45:
+        from ....instrument_geometry.body.j45_v5 import resolve_brunel_v5
+
+        resolved = resolve_brunel_v5()
     return AcousticBodyGenerator(
         style=style,
         scale=scale,
@@ -194,6 +199,7 @@ def _create_generator(style: AcousticBodyStyle, scale: float, machine: MachineSe
         feed_z=machine.feed_z_mm_min,
         spindle_rpm=machine.spindle_rpm,
         machine_profile_id=machine.machine_profile_id,
+        resolved_j45=resolved,
     )
 
 
