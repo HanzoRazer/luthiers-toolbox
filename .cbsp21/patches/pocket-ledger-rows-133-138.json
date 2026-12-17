@@ -1,0 +1,38 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1.0,
+  "patch_id": "pocket-ledger-rows-133-138",
+  "title": "Record pocket ledger rows 133-138",
+  "intent": "Ledger only. Six open rows: the archtop contour force-close, the archtop scale recorded three ways, parked SPRINTS entries, the unchecked J-45 side length, the v5 tangent breaks, and the J5 mould-half tab keep-out.",
+  "change_type": "docs",
+  "behavior_change": "none",
+  "risk_level": "low",
+  "risk_notes": "No route, generator, or program changes. None of the new rows is due by reopen, so the pocket readiness gate is unchanged.",
+  "base_sha": "cadd0a11e9c31058565799c808aa2d4fe9239210",
+  "scope": {
+    "paths_in_scope": [
+      "services/api/tests/pocket_open_items.json"
+    ],
+    "files_expected_to_change": [
+      "services/api/tests/pocket_open_items.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "services/api/tests/pocket_open_items.json only. Rows 133-138 added, all open. Row 138 closes_in is J5. due_by J5 is not in the ledger vocabulary, so that row is due_by sprint close.",
+    "why_not_redundant": "On main cadd0a11 the ledger ends at row 132. These six findings were not recorded."
+  },
+  "verification": {
+    "commands_run": [
+      "cd services/api && python -m pytest tests/test_pocket_open_items.py -q --no-cov"
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "Add open rows 133-138. No existing row changes.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}
