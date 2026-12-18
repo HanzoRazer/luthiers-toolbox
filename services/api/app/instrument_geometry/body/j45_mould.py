@@ -31,7 +31,6 @@ HOLE_MARGIN_FACTOR = 0.75
 HOLE_DIVISOR = 12.5
 JOINT_PIN_INSET_MM = 30.0
 OUTER_TABS = 4
-TAB_WIDTH_MM = 8.0
 TAB_HEIGHT_MM = 3.0
 CHORD_ERROR_MM = 0.002
 # A tool centre closer than this to the plan line is on the cavity edge.

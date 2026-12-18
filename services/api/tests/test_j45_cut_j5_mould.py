@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from dataclasses import replace
 from pathlib import Path
 
@@ -39,6 +40,20 @@ PATH_TOLERANCE_MM = 0.05
 STATION_TOLERANCE_MM = 0.05
 HOLE_TOLERANCE_MM = 0.1
 PROFILE = "GRBL_3018_Default"
+PROCESSORS = (
+    Path(__file__).resolve().parents[1]
+    / "app" / "data_registry" / "edition" / "pro" / "posts" / "processors.json"
+)
+# Shop setup the program states and does not choose. Test values only.
+SETUP = {
+    "peck_mm": 5.0,
+    "feed_xy_mm_min": 2500.0,
+    "plunge_mm_min": 300.0,
+    "stepdown_mm": 4.9,
+    "tab_width_mm": 8.0,
+}
+SETUP_FIELDS = tuple(SETUP)
+_G8X = re.compile(r"\bG8\d\b")
 
 
 def _section() -> dict:
@@ -53,6 +68,7 @@ def _program(**overrides) -> str:
         "spindle_rpm": 12000,
         "cut_direction": "conventional",
         "acceptance_tolerance_mm": 0.25,
+        **SETUP,
     }
     job.update(overrides)
     return generate_mould_half_gcode(**job)
@@ -239,9 +255,16 @@ def test_the_program_states_the_job_and_cuts_holes_before_the_contour() -> None:
     assert "( Acceptance tolerance: +/- 0.250 mm; evidence not admitted )" in program
     assert "( Breakthrough: 0.500 mm; Z0 top of stock; final Z -19.550 )" in program
     assert program.index("( Operation 1: peck drill 14 holes )") < program.index("( Operation 2: outside contour )")
-    assert program.count("G83 ") == 14
     assert "M3 S12000" in program
     assert "G0 X-3.175 Y-55.000" in program
+
+
+def test_the_header_states_the_setup() -> None:
+    program = _program()
+    assert "( Holes: 14 x 6.35 mm, peck 5.000 mm as G0/G1, no canned cycle; " in program
+    assert "( Contour: outside, closed, 4 passes, stepdown 4.900 mm )" in program
+    assert "( Tabs: 6 x 8.000 mm bridge + 6.350 mm tool, 3.0 mm tall; none on the cavity edge )" in program
+    assert "( Feeds: XY 2500 mm/min, plunge 300 mm/min )" in program
 
 
 @pytest.mark.parametrize(
@@ -253,6 +276,7 @@ def test_the_program_states_the_job_and_cuts_holes_before_the_contour() -> None:
         ("spindle_rpm", None),
         ("cut_direction", None),
         ("acceptance_tolerance_mm", None),
+        *((field, None) for field in SETUP_FIELDS),
     ],
 )
 def test_a_missing_job_input_is_refused(field, value) -> None:
@@ -298,3 +322,85 @@ def test_the_program_does_not_admit_evidence() -> None:
     with pytest.raises(DatumContractError) as caught:
         generator.generate_perimeter_gcode(cut_direction="climb")
     assert caught.value.code == "provisional_evidence"
+
+
+def _code(program: str) -> str:
+    """The program without its ( ... ) comments."""
+    return re.sub(r"\([^)]*\)", "", program)
+
+
+def test_grbl_and_ddcsv_list_no_canned_cycles() -> None:
+    processors = json.loads(PROCESSORS.read_text(encoding="utf-8"))["processors"]
+    assert processors["grbl"]["capabilities"]["canned_cycles"] is False
+    assert processors["ddcsv"]["capabilities"]["canned_cycles"] is False
+
+
+@pytest.mark.parametrize("half", ["bass", "treble"])
+def test_the_program_has_no_canned_cycle_word(half) -> None:
+    program = _program(half=half)
+    assert _G8X.search(_code(program)) is None
+    assert _G8X.search(program) is None
+
+
+def test_each_hole_is_pecked_with_explicit_moves() -> None:
+    program = _program()
+    drilling = program[program.index("( Operation 1"):program.index("( Operation 2")]
+    holes = drilling.split("G0 Z10.000\n")[1:]
+    assert len(holes) == 14
+    for hole in holes:
+        moves = [line for line in hole.splitlines() if line.startswith(("G0", "G1"))]
+        assert moves[0].startswith("G0 X")
+        assert moves[1:] == [
+            "G0 Z3.000", "G1 Z-5.000 F300",
+            "G0 Z3.000", "G1 Z-10.000 F300",
+            "G0 Z3.000", "G1 Z-15.000 F300",
+            "G0 Z3.000", "G1 Z-19.550 F300",
+            "G0 Z3.000",
+        ]
+
+
+@pytest.mark.parametrize("diameter", [3.175, 12.7])
+def test_a_tool_other_than_the_hole_diameter_is_refused_before_a_move(monkeypatch, diameter) -> None:
+    def _geometry(*_args, **_kwargs):
+        raise AssertionError("geometry ran")
+
+    monkeypatch.setattr("app.generators.acoustic_j45_mould.build_half", _geometry)
+    with pytest.raises(PlannerInputError, match=r"tool_diameter_mm must be 6\.35 mm"):
+        _program(tool_diameter_mm=diameter)
+    assert HOLE_DIAMETER_MM == TOOL_MM
+
+
+@pytest.mark.parametrize("field", SETUP_FIELDS)
+@pytest.mark.parametrize("value", [None, 0, -1.0, float("nan"), float("inf"), True, "5"])
+def test_shop_setup_is_required_finite_and_positive(monkeypatch, field, value) -> None:
+    def _geometry(*_args, **_kwargs):
+        raise AssertionError("geometry ran")
+
+    monkeypatch.setattr("app.generators.acoustic_j45_mould.build_half", _geometry)
+    with pytest.raises(PlannerInputError, match=f"{field} is required"):
+        _program(**{field: value})
+
+
+def test_the_header_repeats_the_supplied_setup() -> None:
+    program = _program(
+        peck_mm=3.0, feed_xy_mm_min=1800.0, plunge_mm_min=250.0,
+        stepdown_mm=3.5, tab_width_mm=10.0,
+    )
+    assert "peck 3.000 mm as G0/G1" in program
+    assert "( Contour: outside, closed, 6 passes, stepdown 3.500 mm )" in program
+    assert "( Tabs: 6 x 10.000 mm bridge + 6.350 mm tool," in program
+    assert "( Feeds: XY 1800 mm/min, plunge 250 mm/min )" in program
+    assert "G1 Z-3.000 F250" in program
+    assert "F2500" not in program and "F300" not in program
+
+
+def test_every_pass_below_the_tab_top_keeps_the_tabs() -> None:
+    # Final Z -19.550, tab top -16.550. A 1 mm stepdown puts four passes below it.
+    program = _program(stepdown_mm=1.0)
+    contour = program[program.index("( Operation 2"):]
+    passes = contour.split("( Pass ")[1:]
+    assert len(passes) == 20
+    below = [block for block in passes if float(block.split("Z = ")[1].split(" ")[0]) < -16.55]
+    assert len(below) == 4
+    for block in below:
+        assert "G1 Z-16.550 F300" in block

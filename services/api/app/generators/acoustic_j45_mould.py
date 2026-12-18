@@ -1,12 +1,16 @@
 """G-code for one J-45 mould half.
 
 Job inputs have no defaults: measured stock thickness, tool diameter, spindle
-speed, cut direction, and the tolerance the cut half will be measured against.
-The program drills the 14 holes, then cuts one closed outside contour to the
-stock thickness plus a stated breakthrough. A tab centre is finite, within
-1 mm of the tool path, and its bridge-plus-tool span neither meets another
-span nor the cavity edge. ``admits_evidence`` is not set. A program is not a
-measured half.
+speed, cut direction, the tolerance the cut half will be measured against,
+peck, XY feed, plunge feed, stepdown, and tab bridge width. The one cutter
+drills the 6.35 mm holes and cuts the contour, so any other diameter is
+refused. The program drills the 14 holes with explicit G0/G1 pecks (GRBL and
+DDCSV list ``canned_cycles: false``, so no G8x word is written), then cuts one
+closed outside contour to the stock thickness plus a stated breakthrough. Any
+pass below the tab top keeps the tabs. A tab centre is finite, within 1 mm of
+the tool path, and its bridge-plus-tool span neither meets another span nor
+the cavity edge. ``admits_evidence`` is not set. A program is not a measured
+half.
 """
 
 from __future__ import annotations
@@ -22,7 +26,6 @@ from ..instrument_geometry.body.j45_mould import (
     EAR_PAST_MM,
     HOLE_DIAMETER_MM,
     TAB_HEIGHT_MM,
-    TAB_WIDTH_MM,
     MouldHalf,
     Point,
     build_half,
@@ -43,20 +46,17 @@ from .acoustic_holding_tabs import (
     polyline_between,
 )
 
-# Recorded with the mould fixture. Peck, feeds, and the ramp are marked there
-# as placeholders, not decisions. The header repeats every one that this
-# program uses. The ramp is not applied.
+# Recorded with the mould fixture (final_depth_z -0.5). Peck, feeds, stepdown,
+# and tab bridge width are job inputs; the header repeats each one.
 BREAKTHROUGH_MM = 0.5
-STEPDOWN_MM = 4.9
-PECK_MM = 5.0
-FEED_XY_MM_MIN = 2500.0
-PLUNGE_MM_MIN = 300.0
 SAFE_Z_MM = 10.0
 RAPID_Z_MM = 3.0
 # A supplied centre farther than this is not a point on the tool path.
 TAB_ON_PATH_MM = 1.0
 # G-code is written to 0.001 mm. A gap this small is the same span twice.
 _SPAN_GAP_MM = 1e-6
+# A depth that is a whole number of steps is not one more step.
+_STEP_SLACK = 1e-9
 
 
 def generate_mould_half_gcode(
@@ -68,21 +68,28 @@ def generate_mould_half_gcode(
     acceptance_tolerance_mm: float | None = None,
     machine_profile_id: str | None = None,
     tab_centres: Sequence[Point] | None = None,
+    *,
+    peck_mm: float | None = None,
+    feed_xy_mm_min: float | None = None,
+    plunge_mm_min: float | None = None,
+    stepdown_mm: float | None = None,
+    tab_width_mm: float | None = None,
 ) -> str:
     """One half, bass or treble. Missing job inputs are refused before a move."""
     job = _job(
         half, stock_thickness_mm, tool_diameter_mm, spindle_rpm,
         cut_direction, acceptance_tolerance_mm, machine_profile_id,
     )
+    job.update(_setup(peck_mm, feed_xy_mm_min, plunge_mm_min, stepdown_mm, tab_width_mm))
     supplied = _finite_centres(tab_centres)
     mould = build_half(resolve_brunel_v5(), job["half"])
     path = _oriented_path(mould, job)
     centres = _centres(mould, path, supplied)
-    width = _span_width(job["tool_mm"])
+    width = _span_width(job["tab_mm"], job["tool_mm"])
     _refuse_meeting_spans(path, centres, width)
     _refuse_cavity_tabs(path, centres, mould.cavity, width)
     spans = _spans(path, centres, width)
-    passes = max(1, math.ceil(job["depth_mm"] / STEPDOWN_MM))
+    passes = _steps(job["depth_mm"], job["stepdown_mm"])
     lines = _header(job, mould, passes, len(centres))
     _drills(lines, mould.holes, job)
     _contour(lines, path, spans, job, passes)
@@ -95,7 +102,7 @@ def generate_mould_half_gcode(
 def _job(half, thickness, diameter, rpm, direction, tolerance, profile_id) -> dict:
     side = _half(half)
     stock = _positive("stock_thickness_mm", thickness)
-    tool = _positive("tool_diameter_mm", diameter)
+    tool = _hole_tool(diameter)
     tol = _positive("acceptance_tolerance_mm", tolerance)
     cut = require_defined_cut_direction(direction)
     spindle = _spindle_line(rpm, profile_id)
@@ -110,6 +117,33 @@ def _job(half, thickness, diameter, rpm, direction, tolerance, profile_id) -> di
         "rpm": _rpm_word(spindle),
         "depth_mm": stock + BREAKTHROUGH_MM,
     }
+
+
+def _setup(peck, feed_xy, plunge, stepdown, tab_width) -> dict:
+    """Shop setup the program states and does not choose."""
+    return {
+        "peck_mm": _positive("peck_mm", peck),
+        "feed_xy": _positive("feed_xy_mm_min", feed_xy),
+        "plunge": _positive("plunge_mm_min", plunge),
+        "stepdown_mm": _positive("stepdown_mm", stepdown),
+        "tab_mm": _positive("tab_width_mm", tab_width),
+    }
+
+
+def _hole_tool(diameter) -> float:
+    """The contour cutter also drills the holes, so it is the hole diameter."""
+    tool = _positive("tool_diameter_mm", diameter)
+    if abs(tool - HOLE_DIAMETER_MM) > 1e-9:
+        raise PlannerInputError(
+            f"tool_diameter_mm must be {HOLE_DIAMETER_MM} mm: the same cutter "
+            f"drills the {HOLE_DIAMETER_MM} mm holes (got {tool})"
+        )
+    return tool
+
+
+def _steps(depth_mm: float, step_mm: float) -> int:
+    """Whole steps to ``depth_mm``; the last one may be short."""
+    return max(1, math.ceil(depth_mm / step_mm - _STEP_SLACK))
 
 
 def _oriented_path(mould: MouldHalf, job: dict) -> list[Point]:
@@ -157,9 +191,9 @@ def _centres(mould: MouldHalf, path: list[Point], supplied: tuple[Point, ...] | 
     return tuple(placed)
 
 
-def _span_width(tool_mm: float) -> float:
+def _span_width(tab_mm: float, tool_mm: float) -> float:
     """Raised length along the tool path: the bridge plus the cutter."""
-    return TAB_WIDTH_MM + tool_mm
+    return tab_mm + tool_mm
 
 
 def _refuse_meeting_spans(path: list[Point], centres: Sequence[Point], width: float) -> None:
@@ -231,13 +265,14 @@ def _header(job: dict, mould: MouldHalf, passes: int, tabs: int) -> list[str]:
         f"( Cut direction: {job['direction']} )",
         f"( Acceptance tolerance: +/- {job['tolerance_mm']:.3f} mm; evidence not admitted )",
         f"( Breakthrough: {BREAKTHROUGH_MM:.3f} mm; Z0 top of stock; final Z {-depth:.3f} )",
-        f"( Holes: 14 x {HOLE_DIAMETER_MM:.2f} mm, peck {PECK_MM:.3f} mm; 12 registration, 2 joint pins )",
-        f"( Contour: outside, closed, {passes} passes, stepdown {STEPDOWN_MM:.3f} mm )",
-        f"( Tabs: {tabs} x {TAB_WIDTH_MM:.1f} mm bridge + {job['tool_mm']:.3f} mm tool, "
+        f"( Holes: 14 x {HOLE_DIAMETER_MM:.2f} mm, peck {job['peck_mm']:.3f} mm as G0/G1, "
+        "no canned cycle; 12 registration, 2 joint pins )",
+        f"( Contour: outside, closed, {passes} passes, stepdown {job['stepdown_mm']:.3f} mm )",
+        f"( Tabs: {tabs} x {job['tab_mm']:.3f} mm bridge + {job['tool_mm']:.3f} mm tool, "
         f"{TAB_HEIGHT_MM:.1f} mm tall; none on the cavity edge )",
         f"( Band {BAND_MM:.0f} mm; ears {EAR_OUT_MM:.0f} mm out, {EAR_PAST_MM:.0f} mm past the body )",
         f"( Part: {mould.width_mm:.3f} mm x {mould.length_mm:.3f} mm )",
-        f"( Feeds: XY {FEED_XY_MM_MIN:.0f} mm/min, plunge {PLUNGE_MM_MIN:.0f} mm/min )",
+        f"( Feeds: XY {job['feed_xy']:.0f} mm/min, plunge {job['plunge']:.0f} mm/min )",
         "( Bolt axes are not machined. One layer of one half. )",
         f"( Cavity keep-out: {CAVITY_KEEP_OUT_MM:.1f} mm from the plan line )",
         "",
@@ -251,17 +286,23 @@ def _header(job: dict, mould: MouldHalf, passes: int, tabs: int) -> list[str]:
 
 
 def _drills(lines: list[str], holes: tuple[Point, ...], job: dict) -> None:
-    final_z = -job["depth_mm"]
+    """Each peck: rapid to R, feed one peck deeper, rapid back to R. No G8x word."""
+    depths = _peck_depths(job["depth_mm"], job["peck_mm"])
     lines.append("( Operation 1: peck drill 14 holes )")
     for x_mm, y_mm in holes:
         lines.append(f"G0 Z{SAFE_Z_MM:.3f}")
         lines.append(f"G0 X{x_mm:.3f} Y{y_mm:.3f}")
-        lines.append(
-            f"G83 X{x_mm:.3f} Y{y_mm:.3f} Z{final_z:.3f} "
-            f"R{RAPID_Z_MM:.3f} Q{PECK_MM:.3f} F{PLUNGE_MM_MIN:.0f}"
-        )
-    lines.append("G80")
+        for z_mm in depths:
+            lines.append(f"G0 Z{RAPID_Z_MM:.3f}")
+            lines.append(f"G1 Z{z_mm:.3f} F{job['plunge']:.0f}")
+        lines.append(f"G0 Z{RAPID_Z_MM:.3f}")
     lines.append("")
+
+
+def _peck_depths(depth_mm: float, peck_mm: float) -> list[float]:
+    """Peck bottoms below Z0, the last one at the final depth."""
+    count = _steps(depth_mm, peck_mm)
+    return [-min(peck_mm * (index + 1), depth_mm) for index in range(count)]
 
 
 def _contour(lines, path, spans, job, passes: int) -> None:
@@ -270,28 +311,29 @@ def _contour(lines, path, spans, job, passes: int) -> None:
     start = path[0]
     lines.append("( Operation 2: outside contour )")
     for index in range(passes):
-        depth = -min(STEPDOWN_MM * (index + 1), job["depth_mm"])
+        depth = -min(job["stepdown_mm"] * (index + 1), job["depth_mm"])
         lines.append(f"( Pass {index + 1}/{passes}: Z = {depth:.3f} )")
         lines.append(f"G0 Z{SAFE_Z_MM:.3f}")
         lines.append(f"G0 X{start[0]:.3f} Y{start[1]:.3f}")
         lines.append(f"G0 Z{RAPID_Z_MM:.3f}")
-        if index >= passes - 2:
+        # A pass below the tab top cuts the tabs away unless it rises over them.
+        if index >= passes - 2 or depth < tab_z - _STEP_SLACK:
             plunge = plunge_z_for_tab(depth, tab_z, spans)
-            lines.append(f"G1 Z{plunge:.3f} F{PLUNGE_MM_MIN:.0f}")
+            lines.append(f"G1 Z{plunge:.3f} F{job['plunge']:.0f}")
             append_holding_pass(
                 lines, path, spans, cut_z=depth, tab_z=tab_z,
-                feed_xy=FEED_XY_MM_MIN, feed_z=PLUNGE_MM_MIN,
+                feed_xy=job["feed_xy"], feed_z=job["plunge"],
             )
         else:
-            lines.append(f"G1 Z{depth:.3f} F{PLUNGE_MM_MIN:.0f}")
-            _trace(lines, path)
+            lines.append(f"G1 Z{depth:.3f} F{job['plunge']:.0f}")
+            _trace(lines, path, job["feed_xy"])
         lines.append("")
 
 
-def _trace(lines: list[str], path: list[Point]) -> None:
+def _trace(lines: list[str], path: list[Point], feed_xy: float) -> None:
     for x_mm, y_mm in path[1:]:
-        lines.append(f"G1 X{x_mm:.3f} Y{y_mm:.3f} F{FEED_XY_MM_MIN:.0f}")
-    lines.append(f"G1 X{path[0][0]:.3f} Y{path[0][1]:.3f} F{FEED_XY_MM_MIN:.0f}")
+        lines.append(f"G1 X{x_mm:.3f} Y{y_mm:.3f} F{feed_xy:.0f}")
+    lines.append(f"G1 X{path[0][0]:.3f} Y{path[0][1]:.3f} F{feed_xy:.0f}")
 
 
 def _half(value) -> str:
