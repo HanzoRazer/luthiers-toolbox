@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Sequence
 
 from shapely.geometry import LineString, Point as ShapelyPoint, Polygon
 
@@ -79,6 +79,27 @@ def fixed_tab_points(half: MouldHalf) -> tuple[Point, ...]:
 def lies_on_cavity(point: Point, cavity: tuple[Point, ...]) -> bool:
     """True when ``point`` is on the plan line, within the band's half-width."""
     return LineString(cavity).distance(ShapelyPoint(point)) < CAVITY_KEEP_OUT_MM
+
+
+def span_meets_cavity(span: Sequence[Point], cavity: Sequence[Point]) -> bool:
+    """True when any point of the span polyline is inside the keep-out.
+
+    A distance of exactly ``CAVITY_KEEP_OUT_MM`` stays clear. The ends and the
+    mid-length point are not a substitute for the polyline.
+    """
+    points = _dedupe([(float(point[0]), float(point[1])) for point in span])
+    if len(points) < 2:
+        return lies_on_cavity(points[0], tuple(cavity))
+    return LineString(points).distance(LineString(tuple(cavity))) < CAVITY_KEEP_OUT_MM
+
+
+def require_span_off_cavity(span: Sequence[Point], cavity: Sequence[Point]) -> None:
+    """Refuse a span whose polyline comes inside the cavity keep-out."""
+    if span_meets_cavity(span, cavity):
+        raise DatumContractError(
+            "cavity_tab",
+            "a tab is on the cavity edge; the plan line stays clear",
+        )
 
 
 def tool_centre_ring(part: tuple[Point, ...], radius_mm: float) -> list[Point]:

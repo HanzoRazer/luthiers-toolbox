@@ -3,8 +3,10 @@
 Job inputs have no defaults: measured stock thickness, tool diameter, spindle
 speed, cut direction, and the tolerance the cut half will be measured against.
 The program drills the 14 holes, then cuts one closed outside contour to the
-stock thickness plus a stated breakthrough. Tabs stay off the cavity edge.
-``admits_evidence`` is not set. A program is not a measured half.
+stock thickness plus a stated breakthrough. A tab centre is finite, within
+1 mm of the tool path, and its bridge-plus-tool span neither meets another
+span nor the cavity edge. ``admits_evidence`` is not set. A program is not a
+measured half.
 """
 
 from __future__ import annotations
@@ -25,21 +27,20 @@ from ..instrument_geometry.body.j45_mould import (
     Point,
     build_half,
     fixed_tab_points,
-    lies_on_cavity,
     neck_joint_start,
     project_station,
+    require_span_off_cavity,
     start_at,
     tool_centre_ring,
 )
 from ..instrument_geometry.body.j45_v5 import resolve_brunel_v5
-from ..instrument_geometry.datum import DatumContractError
 from .acoustic_cut_direction import orient_cut_travel, require_defined_cut_direction
 from .acoustic_holding_tabs import (
     HoldingSpan,
     append_holding_pass,
     closed_segments,
     plunge_z_for_tab,
-    point_at,
+    polyline_between,
 )
 
 # Recorded with the mould fixture. Peck, feeds, and the ramp are marked there
@@ -52,6 +53,10 @@ FEED_XY_MM_MIN = 2500.0
 PLUNGE_MM_MIN = 300.0
 SAFE_Z_MM = 10.0
 RAPID_Z_MM = 3.0
+# A supplied centre farther than this is not a point on the tool path.
+TAB_ON_PATH_MM = 1.0
+# G-code is written to 0.001 mm. A gap this small is the same span twice.
+_SPAN_GAP_MM = 1e-6
 
 
 def generate_mould_half_gcode(
@@ -69,11 +74,14 @@ def generate_mould_half_gcode(
         half, stock_thickness_mm, tool_diameter_mm, spindle_rpm,
         cut_direction, acceptance_tolerance_mm, machine_profile_id,
     )
+    supplied = _finite_centres(tab_centres)
     mould = build_half(resolve_brunel_v5(), job["half"])
     path = _oriented_path(mould, job)
-    centres = _centres(mould, path, tab_centres)
-    _refuse_cavity_tabs(path, centres, mould.cavity)
-    spans = _spans(path, centres)
+    centres = _centres(mould, path, supplied)
+    width = _span_width(job["tool_mm"])
+    _refuse_meeting_spans(path, centres, width)
+    _refuse_cavity_tabs(path, centres, mould.cavity, width)
+    spans = _spans(path, centres, width)
     passes = max(1, math.ceil(job["depth_mm"] / STEPDOWN_MM))
     lines = _header(job, mould, passes, len(centres))
     _drills(lines, mould.holes, job)
@@ -110,46 +118,97 @@ def _oriented_path(mould: MouldHalf, job: dict) -> list[Point]:
     return orient_cut_travel(ring, job["direction"], inside=False, keep_start=True)
 
 
-def _centres(mould: MouldHalf, path: list[Point], supplied: Sequence[Point] | None) -> tuple[Point, ...]:
+def _finite_centres(supplied: Sequence[Point] | None) -> tuple[Point, ...] | None:
+    """Finite coordinates, before any mould geometry. ``None`` is the fixed plan."""
     if supplied is None:
-        return tuple(project_station(path, point)[1] for point in fixed_tab_points(mould))
+        return None
+    if isinstance(supplied, (str, bytes)) or not isinstance(supplied, Sequence):
+        raise PlannerInputError("a tab centre needs two finite coordinates")
     if len(supplied) < 1:
         raise PlannerInputError("a mould half needs its tab plan; zero tabs is not a mode")
-    return tuple((float(point[0]), float(point[1])) for point in supplied)
+    return tuple(_finite_point(point) for point in supplied)
 
 
-def _refuse_cavity_tabs(path: list[Point], centres: Sequence[Point], cavity: tuple[Point, ...]) -> None:
+def _finite_point(point) -> Point:
+    if isinstance(point, (str, bytes)) or not isinstance(point, Sequence) or len(point) != 2:
+        raise PlannerInputError("a tab centre needs two finite coordinates")
+    x_mm, y_mm = point[0], point[1]
+    if (
+        isinstance(x_mm, bool) or isinstance(y_mm, bool)
+        or not isinstance(x_mm, (int, float)) or not isinstance(y_mm, (int, float))
+        or not math.isfinite(x_mm) or not math.isfinite(y_mm)
+    ):
+        raise PlannerInputError("a tab centre needs two finite coordinates")
+    return (float(x_mm), float(y_mm))
+
+
+def _centres(mould: MouldHalf, path: list[Point], supplied: tuple[Point, ...] | None) -> tuple[Point, ...]:
+    if supplied is None:
+        return tuple(project_station(path, point)[1] for point in fixed_tab_points(mould))
+    placed: list[Point] = []
+    for centre in supplied:
+        _station, nearest = project_station(path, centre)
+        miss = math.hypot(centre[0] - nearest[0], centre[1] - nearest[1])
+        if miss > TAB_ON_PATH_MM:
+            raise PlannerInputError(
+                "a tab centre must lie within 1.0 mm of the tool-centre path"
+            )
+        placed.append(nearest)
+    return tuple(placed)
+
+
+def _span_width(tool_mm: float) -> float:
+    """Raised length along the tool path: the bridge plus the cutter."""
+    return TAB_WIDTH_MM + tool_mm
+
+
+def _refuse_meeting_spans(path: list[Point], centres: Sequence[Point], width: float) -> None:
+    """Refuse spans that overlap or touch. The emitter would otherwise merge them."""
     _segments, perimeter = closed_segments(path)
+    stations = [project_station(path, centre)[0] for centre in centres]
+    for index, left in enumerate(stations):
+        for right in stations[index + 1:]:
+            delta = abs(left - right)
+            apart = min(delta, perimeter - delta)
+            if apart <= width + _SPAN_GAP_MM:
+                raise PlannerInputError(
+                    "tab spans overlap or touch once the bridge and the tool width are applied"
+                )
+
+
+def _refuse_cavity_tabs(
+    path: list[Point], centres: Sequence[Point], cavity: tuple[Point, ...], width: float,
+) -> None:
+    segments, perimeter = closed_segments(path)
     for centre in centres:
         station, _point = project_station(path, centre)
-        if _span_hits_cavity(path, perimeter, station, cavity):
-            raise DatumContractError(
-                "cavity_tab",
-                "a tab is on the cavity edge; the plan line stays clear",
-            )
+        for piece in _span_pieces(segments, perimeter, station, width):
+            require_span_off_cavity(piece, cavity)
 
 
-def _span_hits_cavity(path: list[Point], perimeter: float, station: float, cavity: tuple[Point, ...]) -> bool:
-    segments, _length = closed_segments(path)
-    half = TAB_WIDTH_MM / 2.0
-    for delta in (-half, 0.0, half):
-        point = point_at(segments, perimeter, (station + delta) % perimeter)
-        if lies_on_cavity(point, cavity):
-            return True
-    return False
+def _span_pieces(segments, perimeter: float, station: float, width: float) -> tuple[list[Point], ...]:
+    half = width / 2.0
+    start = station - half
+    end = station + half
+    if start >= 0.0 and end <= perimeter:
+        return (polyline_between(segments, perimeter, start, end),)
+    return (
+        polyline_between(segments, perimeter, (start + perimeter) % perimeter, perimeter),
+        polyline_between(segments, perimeter, 0.0, end % perimeter),
+    )
 
 
-def _spans(path: list[Point], centres: Sequence[Point]) -> tuple[HoldingSpan, ...]:
+def _spans(path: list[Point], centres: Sequence[Point], width: float) -> tuple[HoldingSpan, ...]:
     _segments, perimeter = closed_segments(path)
     spans: list[HoldingSpan] = []
     for centre in centres:
         station, _point = project_station(path, centre)
-        spans.extend(_one_span(station, perimeter))
+        spans.extend(_one_span(station, perimeter, width))
     return tuple(spans)
 
 
-def _one_span(station: float, perimeter: float) -> tuple[HoldingSpan, ...]:
-    half = TAB_WIDTH_MM / 2.0
+def _one_span(station: float, perimeter: float, width: float) -> tuple[HoldingSpan, ...]:
+    half = width / 2.0
     start = station - half
     end = station + half
     if start >= 0.0 and end <= perimeter:
@@ -174,7 +233,8 @@ def _header(job: dict, mould: MouldHalf, passes: int, tabs: int) -> list[str]:
         f"( Breakthrough: {BREAKTHROUGH_MM:.3f} mm; Z0 top of stock; final Z {-depth:.3f} )",
         f"( Holes: 14 x {HOLE_DIAMETER_MM:.2f} mm, peck {PECK_MM:.3f} mm; 12 registration, 2 joint pins )",
         f"( Contour: outside, closed, {passes} passes, stepdown {STEPDOWN_MM:.3f} mm )",
-        f"( Tabs: {tabs} x {TAB_WIDTH_MM:.1f} mm x {TAB_HEIGHT_MM:.1f} mm; none on the cavity edge )",
+        f"( Tabs: {tabs} x {TAB_WIDTH_MM:.1f} mm bridge + {job['tool_mm']:.3f} mm tool, "
+        f"{TAB_HEIGHT_MM:.1f} mm tall; none on the cavity edge )",
         f"( Band {BAND_MM:.0f} mm; ears {EAR_OUT_MM:.0f} mm out, {EAR_PAST_MM:.0f} mm past the body )",
         f"( Part: {mould.width_mm:.3f} mm x {mould.length_mm:.3f} mm )",
         f"( Feeds: XY {FEED_XY_MM_MIN:.0f} mm/min, plunge {PLUNGE_MM_MIN:.0f} mm/min )",

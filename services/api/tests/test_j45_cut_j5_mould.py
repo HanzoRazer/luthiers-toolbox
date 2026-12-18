@@ -2,12 +2,14 @@
 
 Section B of J45_mould_and_tab_test_data.json (sha256_16 01af83069dc1048c).
 The part is 262.650 x 731.175 mm. The tool-centre path is 2069.568 mm.
-Job inputs have no defaults. Evidence stays unadmitted.
+Job inputs have no defaults. A tab centre is finite, on the tool path, and
+its span stays off the cavity and off the next span. Evidence stays unadmitted.
 """
 from __future__ import annotations
 
 import json
 import math
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -110,6 +112,81 @@ def test_even_spacing_puts_two_tabs_on_the_cavity_edge() -> None:
         recorded = _section()["even_spacing_would_give"][index]
         assert lies_on_cavity(tuple(recorded["centre_xy"]), half.cavity) is recorded["on_cavity_edge"]
     assert hits.count(True) == 2
+
+
+def test_a_non_finite_tab_centre_is_refused_before_geometry(monkeypatch) -> None:
+    def _geometry(*_args, **_kwargs):
+        raise AssertionError("geometry ran")
+
+    monkeypatch.setattr("app.generators.acoustic_j45_mould.build_half", _geometry)
+    with pytest.raises(PlannerInputError, match="finite"):
+        _program(tab_centres=[(float("nan"), 0.0)])
+
+
+def test_a_tab_centre_off_the_tool_path_is_refused() -> None:
+    with pytest.raises(PlannerInputError, match="tool-centre path"):
+        _program(tab_centres=[(5000.0, 5000.0)])
+
+
+def test_a_duplicate_tab_centre_is_refused() -> None:
+    _half, path = _bass_path()
+    segments, perimeter = closed_segments(path)
+    centre = point_at(segments, perimeter, 20.0)
+    with pytest.raises(PlannerInputError, match="overlap"):
+        _program(tab_centres=[centre, centre])
+
+
+def test_tab_centres_two_millimetres_apart_are_refused() -> None:
+    _half, path = _bass_path()
+    segments, perimeter = closed_segments(path)
+    first = point_at(segments, perimeter, 20.0)
+    second = point_at(segments, perimeter, 22.0)
+    with pytest.raises(PlannerInputError, match="overlap"):
+        _program(tab_centres=[first, second])
+
+
+# Ends and the mid-length point sit 35 mm or more off x = 0. The vertex
+# between the start and the centre sits 25 mm off, inside the 30 mm keep-out.
+_BOWED_SPAN = ((40.0, 0.0), (25.0, 25.0), (40.0, 50.0), (40.0, 100.0))
+_BOWED_CAVITY = ((0.0, 0.0), (0.0, 100.0))
+
+
+def _mid_length(span: tuple[tuple[float, float], ...]) -> tuple[float, float]:
+    lengths = [
+        math.hypot(end[0] - start[0], end[1] - start[1])
+        for start, end in zip(span, span[1:])
+    ]
+    target = sum(lengths) / 2.0
+    walked = 0.0
+    for (start, end), length in zip(zip(span, span[1:]), lengths):
+        if walked + length >= target:
+            ratio = (target - walked) / length
+            return (
+                start[0] + ratio * (end[0] - start[0]),
+                start[1] + ratio * (end[1] - start[1]),
+            )
+        walked += length
+    return span[-1]
+
+
+def test_a_span_that_bows_into_the_keep_out_is_refused(monkeypatch) -> None:
+    centre = _mid_length(_BOWED_SPAN)
+    assert lies_on_cavity(_BOWED_SPAN[0], _BOWED_CAVITY) is False
+    assert lies_on_cavity(_BOWED_SPAN[-1], _BOWED_CAVITY) is False
+    assert lies_on_cavity(centre, _BOWED_CAVITY) is False
+    assert lies_on_cavity(_BOWED_SPAN[1], _BOWED_CAVITY) is True
+
+    def _bowed(*_args, **_kwargs):
+        return list(_BOWED_SPAN)
+
+    def _cavity(resolved, side):
+        return replace(build_half(resolved, side), cavity=_BOWED_CAVITY)
+
+    monkeypatch.setattr("app.generators.acoustic_j45_mould.polyline_between", _bowed)
+    monkeypatch.setattr("app.generators.acoustic_j45_mould.build_half", _cavity)
+    with pytest.raises(DatumContractError) as caught:
+        _program(tab_centres=[(-TOOL_MM / 2.0, -55.0)])
+    assert caught.value.code == "cavity_tab"
 
 
 def test_a_tab_on_the_cavity_edge_is_refused_before_a_program() -> None:

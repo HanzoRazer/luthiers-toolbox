@@ -31,7 +31,7 @@
     ]
   },
   "diff_articulation": {
-    "what_changed": "generate_mould_half_gcode builds one half from mold_cavity_reference. The part is the cavity arcs from (0, 0) to (0, 511.175), a 60 mm outward band, and ears 50 mm out from the joint and 110 mm past the body. Bass measures 262.651 x 731.175 mm and the conventional tool-centre path is 2069.541 mm against the fixture 2069.568. Twelve registration holes sit on the band centreline and two joint pins sit 30 mm into the ears. Tabs are the two joint-face midpoints and four half-spacing centres on the outer edge. A tab plan that meets the cavity edge is refused. Stock thickness, tool diameter, spindle, cut direction, and acceptance tolerance are required. The reference note now says the program reads it and does not admit evidence. Row 138 is closed. Row 139 records the undecided peck, feeds, stepdown, Z0, and the missing route.",
+    "what_changed": "generate_mould_half_gcode builds one half from mold_cavity_reference. The part is the cavity arcs from (0, 0) to (0, 511.175), a 60 mm outward band, and ears 50 mm out from the joint and 110 mm past the body. Bass measures 262.651 x 731.175 mm and the conventional tool-centre path is 2069.541 mm against the fixture 2069.568. Twelve registration holes sit on the band centreline and two joint pins sit 30 mm into the ears. Tabs are the two joint-face midpoints and four half-spacing centres on the outer edge. A supplied centre is refused before geometry when a coordinate is not finite, when it lies more than 1 mm off the tool path, or when two bridge-plus-tool spans overlap or touch. The cavity keep-out is the distance from the whole span polyline, not three samples. Stock thickness, tool diameter, spindle, cut direction, and acceptance tolerance are required. The reference note now says the program reads it and does not admit evidence. Row 138 is closed. Row 139 records the undecided peck, feeds, stepdown, Z0, and the missing route.",
     "why_not_redundant": "On main a0cb8288 mold_cavity_reference had no reader, and its note said no mould program was emitted. Even spacing on the half puts two of six tabs on the plan line. There was no half outline, no hole pattern, and no keep-out."
   },
   "verification": {
@@ -49,7 +49,7 @@
     },
     {
       "path": "services/api/app/generators/acoustic_j45_mould.py",
-      "intent": "Emit one half program. Refuse a missing job input and any tab on the cavity edge. Do not admit evidence.",
+      "intent": "Emit one half program. Refuse a missing job input, a non-finite or off-path tab centre, overlapping bridge-plus-tool spans, and any span polyline on the cavity edge. Do not admit evidence.",
       "risk": "medium",
       "behavior_change": "new-mould-half-program"
     },
@@ -73,7 +73,7 @@
     },
     {
       "path": "services/api/tests/test_j45_cut_j5_mould.py",
-      "intent": "Match section B, refuse a cavity tab and a missing input, and keep the evidence gate empty.",
+      "intent": "Match section B. Refuse a non-finite centre, an off-path centre, a duplicate, centres 2 mm apart, a bowed span, a cavity tab, and a missing input. Keep the evidence gate empty.",
       "risk": "low",
       "behavior_change": "none"
     },
