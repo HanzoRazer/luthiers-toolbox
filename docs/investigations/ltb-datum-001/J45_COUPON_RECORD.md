@@ -10,6 +10,8 @@ A measured cavity of 405.314 x 511.175 mm, each axis within ±[TOL] mm, admits t
 
 No mould program is emitted from this record. The evidence gate stays empty until a measured pass exists and the tolerance is named.
 
+J5 emits a mould-half program from the same outline. The program names the tolerance it will be measured against. `admits_evidence` stays null, and `EMITTABLE_J45_EVIDENCE` stays empty, until a cut half is measured.
+
 The earlier candidate, still not cut, is the J-45 body perimeter. It was named so the first trial had one operation to aim at. It is not approved. The generator currently exports the chord outline, not the bulged profile, and no design-to-fixture mapping has been verified.
 
 ## Scope of a future measurement
