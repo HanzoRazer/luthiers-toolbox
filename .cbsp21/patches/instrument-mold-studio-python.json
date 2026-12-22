@@ -4,11 +4,11 @@
   "coverage_min": 1.0,
   "patch_id": "instrument-mold-studio-python",
   "title": "Integrate instrument mold review with existing generator workspace",
-  "intent": "Replace proposed standalone mold utility with an integrated, non-emitting J-45 review in the existing instrument project acoustic generator path; record staged identity/source/CAM integration.",
+  "intent": "Integrated, opt-in, read-only J-45 mold review using existing project preview and canonical fixture; no standalone generator. Close out the test-complexity and client-lint ratchets without expanding scope.",
   "change_type": "feature",
   "behavior_change": "Opt-in saved J-45 project preview includes native canonical fixture; no manufacturing emission.",
   "risk_level": "medium",
-  "risk_notes": "Preview only. Full checkout/API/frontend validation pending; no new readiness, machine output or production authorization.",
+  "risk_notes": "Read-only preview only; J-D6 nominal cavity clearance unchanged. No readiness change, CAM/toolpath/G-code emission or production authorization. Identity/dispatcher and further model/CAM integration remain deferred. Full repository CI pending.",
   "base_sha": "c0c55cecaa9e23988e3d78e423ce4c854dbdbc3b",
   "scope": {
     "paths_in_scope": [
@@ -30,17 +30,20 @@
     ]
   },
   "diff_articulation": {
-    "what_changed": "Replace proposed standalone mold utility with an integrated, non-emitting J-45 review in the existing instrument project acoustic generator path; record staged identity/source/CAM integration.",
+    "what_changed": "Integrated canonical fixture review on saved J-45 project previews; split the mold-review regression test into five focused tests preserving all assertions and both halves, and format only new Vue markup to eliminate its introduced warnings.",
     "why_not_redundant": "Reuse stored project geometry preview and existing j45_mould.build_half, not new geometry or G-code generator. Remove all standalone prototype files from proposed merge."
   },
   "verification": {
     "commands_run": [
-      "python -m compileall -q <changed Python files>",
-      "Isolated adapter dispatch and refusal harness (mock fixture builder; no real app boot)",
-      "CBSP21 gate and patch input gate against complete isolated PR diff"
+      "python -m compileall -q <changed Python files> (pass)",
+      "Earlier isolated adapter/refusal harness (mock fixture builder; no real app boot)",
+      "Pinned complexity checker with Radon 6.0.1 and existing baseline on isolated API files: prior failing test 17; revised tests and fixture max 8, threshold 15 unchanged; no isolated violations",
+      "npm ci --ignore-scripts with exact unchanged package-lock.json; ESLint JSON comparison on the three changed client files at main and PR head using the pinned config: base 0 warnings/0 errors, old head 11 warnings/0 errors, fixed head 0 warnings/0 errors. All 11 warnings were on introduced Vue markup; aggregate CI count had exceeded baseline by 3. No baseline or rules changed.",
+      "vitest run --config vitest.config.ts src/instrument-workspace/hub/ProjectBodyPreview.spec.ts against isolated pinned client sources and lockfile: 9 passed",
+      "CBSP21 gates against complete isolated eight-file PR diff (manifest excluded by repository coverage convention)"
     ],
     "pending": [
-      "Full TestClient, Vue tests/TS typecheck, full CI and GUI"
+      "Full repository API TestClient tests, debt gates, lint/build/typecheck and other required CI on final PR head; no merge authorization."
     ]
   },
   "files": [
@@ -58,9 +61,9 @@
     },
     {
       "path": "services/api/tests/test_ltb_j45_v5.py",
-      "intent": "Integrated preview or migration evidence: test_ltb_j45_v5.py",
+      "intent": "Cover opt-in, authority, exact zero-clearance cavity, both canonical halves and holes, no program, and existing refusal cases in focused regression tests.",
       "risk": "low",
-      "behavior_change": "Opt-in project mold preview; no machine output"
+      "behavior_change": "Test-only; preserve assertions and explicit two-half non-vacuity."
     },
     {
       "path": "packages/client/src/api/projects.ts",
@@ -70,9 +73,9 @@
     },
     {
       "path": "packages/client/src/instrument-workspace/hub/ProjectBodyPreview.vue",
-      "intent": "Integrated preview or migration evidence: ProjectBodyPreview.vue",
+      "intent": "Render existing non-emitting mold-review payload; format introduced markup only to remove the 11 directly introduced lint warnings.",
       "risk": "medium",
-      "behavior_change": "Opt-in project mold preview; no machine output"
+      "behavior_change": "Opt-in read-only review; closeout formatting has no functional change."
     },
     {
       "path": "packages/client/src/instrument-workspace/hub/ProjectBodyPreview.spec.ts",

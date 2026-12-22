@@ -55,7 +55,9 @@
         aria-label="Instrument mold review"
       >
         <h4>Instrument mold</h4>
-        <p class="pbp-status">Design review only — no machining output.</p>
+        <p class="pbp-status">
+          Design review only — no machining output.
+        </p>
         <p
           v-if="mouldReview.status === 'blocked'"
           class="pbp-error"
@@ -79,8 +81,18 @@
               v-for="half in availableMould.halves"
               :key="half.side"
             >
-              <polygon :points="half.part.map(p => p.join(',')).join(' ')" fill="#a8bcb5" stroke="#264653" stroke-width="1" />
-              <polyline :points="half.cavity.map(p => p.join(',')).join(' ')" fill="none" stroke="#0f766e" stroke-width="2" />
+              <polygon
+                :points="half.part.map(p => p.join(',')).join(' ')"
+                fill="#a8bcb5"
+                stroke="#264653"
+                stroke-width="1"
+              />
+              <polyline
+                :points="half.cavity.map(p => p.join(',')).join(' ')"
+                fill="none"
+                stroke="#0f766e"
+                stroke-width="2"
+              />
               <circle
                 v-for="(hole, i) in half.holes"
                 :key="i"
@@ -94,12 +106,17 @@
             </g>
           </svg>
           <dl class="pbp-facts">
-            <div v-for="half in availableMould.halves" :key="half.side">
+            <div
+              v-for="half in availableMould.halves"
+              :key="half.side"
+            >
               <dt>{{ half.side }} half</dt>
               <dd>{{ half.holes.length }} holes · {{ millimetres(half.width_mm) }} × {{ millimetres(half.length_mm) }} mm</dd>
             </div>
           </dl>
-          <p class="pbp-status">{{ availableMould.source_revision }} · {{ availableMould.datum }}</p>
+          <p class="pbp-status">
+            {{ availableMould.source_revision }} · {{ availableMould.datum }}
+          </p>
         </template>
       </section>
     </div>
