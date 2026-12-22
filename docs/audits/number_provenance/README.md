@@ -102,7 +102,7 @@ Dynamic access (`getattr`, `**kwargs`, registry dispatch) is not resolved; such 
 
 | Provenance | Rows |
 |---|---|
-| UNKNOWN | 1766 |
+| UNKNOWN | 1767 |
 | PLACEHOLDER | 87 |
 | SOURCED_CLAIMED | 77 |
 | SOURCED / MEASURED / DERIVED | 0 |
