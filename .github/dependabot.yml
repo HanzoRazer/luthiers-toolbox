@@ -17,6 +17,14 @@ updates:
       day: monday
     open-pull-requests-limit: 5
     # Do not group broad upgrades; keep PRs reviewable and Tier-2 majors separate.
+    # One narrow exception: @typescript-eslint/* is a lockstep family. The plugin
+    # peers the parser at its own version, so split PRs (#458/#459, #510/#511,
+    # #571/#573) either duplicate each other or nest a second 8.x tree under the
+    # parser. Group it so the set arrives as one PR. Majors stay ignored below.
+    groups:
+      typescript-eslint:
+        patterns:
+          - "@typescript-eslint/*"
     ignore:
       # Major toolchain migration is DEP-SEC Tier-2 / Tranche C — gated on
       # BR-021 or explicit manual build-witness authorization.
