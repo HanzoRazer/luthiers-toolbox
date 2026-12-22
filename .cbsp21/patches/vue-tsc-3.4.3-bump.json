@@ -1,0 +1,70 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "VUE_TSC_3_4_3_BUMP",
+  "title": "build(deps-dev): bump vue-tsc from 3.3.14 to 3.4.3 in /packages/client",
+  "intent": "Type-check tooling currency, no advisory. This is a MINOR bump (3.3 -> 3.4), not a patch: 3.4.0 (6 features, 61 fixes; mostly editor/grammar work plus a `vModelPropName` compiler option), 3.4.1, 3.4.2, 3.4.3. Changes that reach `vue-tsc --noEmit`: failed codegen is now reported as an error of the file (3.4.1), <component :is> accepts the props of any member, syntax errors in the `generic` attribute are reported, repeated SFC blocks are reported, a generic component's return type no longer becomes any, v-bind object with data attributes accepted. Dev-only: nothing ships.",
+  "change_type": "chore",
+  "behavior_change": "Lockfile vs origin/main aac4718f (the merge base): 406 entries before and after, zero added, zero removed, SIX version-changed entries -- the title names one: vue-tsc 3.3.14 -> 3.4.3, @vue/language-core 3.3.14 -> 3.4.3 (exact pin from vue-tsc), and @volar/language-core, @volar/language-service, @volar/source-map, @volar/typescript 2.4.30 -> 2.4.34 (exact pins from vue-tsc / @vue/language-core; all FORCED). Three further moves in Dependabot's head were UNFORCED and reverted to main's versions: vscode-jsonrpc 10.0.0 -> 10.0.2, vscode-languageserver-protocol 3.18.5 -> 3.18.7, vscode-languageserver-types 3.18.5 -> 3.18.6 -- no range that reaches them changed. 15 peer-flag-only entries were restored. Root differs only in devDependencies.vue-tsc ^3.3.14 -> ^3.4.3. Effect on the type-check gate: 87 errors on Dependabot's head against a ceiling of 87 -- the same total as main. The total is what the ratchet gates; the error SET was not diffed against 3.3.14 for this bump, so a new diagnostic offset by a fixed one is not excluded. The existing @volar/typescript optional peer `typescript <7` (recorded on the 3.3.14 bump) still applies.",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/vue-tsc-3.4.3-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/vue-tsc-3.4.3-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "packages/client/package.json moves devDependencies.vue-tsc ^3.3.14 -> ^3.4.3. package-lock.json moves vue-tsc and @vue/language-core to 3.4.3 and the four @volar entries to 2.4.34, plus the root range. The three vscode-* entries and all peer flags are main's.",
+    "why_not_redundant": "Dependabot currency; this manifest exists because Dependabot cannot author one (CBSP21-NOBORROW-001). vue-tsc-3.3.14-bump.json covers the previous bump, not this diff."
+  },
+  "verification": {
+    "commands_run": [
+      "Lockfile enumerated as data from the git object store (every `packages` entry compared in full, base aac4718f vs Dependabot head 20287713), never the diff view.",
+      "package-lock.json rebuilt = origin/main aac4718f's lockfile with only the listed entries taken from the Dependabot head, in main's key order and keeping main's `peer` keys; self-check asserts the result equals Dependabot's lockfile on every field except `peer` and the three reverted unforced entries (vscode-jsonrpc, vscode-languageserver-protocol, vscode-languageserver-types). json round-trip of main's lockfile is byte-exact.",
+      "Range check over the rebuilt lockfile (every dependencies / devDependencies / non-optional peerDependencies range resolved the way node resolves it, npm's own semver): 551 ranges, 0 unmet. Controls: main's lockfile 551 / 0 unmet; main's lockfile with @vue/shared forced to 3.5.44 reports 9 unmet.",
+      "Registry: integrity == `npm view <pkg>@<ver> dist.integrity` and resolved under registry.npmjs.org for every moved entry; no preinstall/install/postinstall scripts. All six published by GitHub Actions OIDC with provenance (2026-12-17).",
+      "GitHub advisories (`gh api /advisories?ecosystem=npm&affects=<pkg>@<ver>`): 0 for vue-tsc old and new. Control jszip@3.6.0 returns 2.",
+      "CI on the Dependabot head 20287713 (before this commit): lint-build PASS -- vue-tsc 87 errors vs ceiling 87, eslint 34 errors / 6959 warnings (ceilings 34 / 6967), vitest 62 files / 948 tests passed, 17 todo; both build-and-test jobs and the Railway client deploy PASS. The four sibling bump heads of this batch (#569, #570, #571, #572) all report the identical 87 and 34 / 6959, i.e. none of the four moved a count relative to the others; main's own lint-build was not re-run for comparison. Dependabot's head additionally carried the three unforced vscode-* moves that this commit reverts, so CI on this commit is the first run of the exact tree. No local A/B build or browser run was done for this bump: CI on the pushed head is the build/test evidence, and it re-runs on this commit.",
+      "py -3.11 scripts/ci/check_cbsp21_gate.py --changed-files <PR files> and scripts/ci/check_cbsp21_patch_input.py --base aac4718f run locally on this commit before push."
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/package.json",
+      "intent": "Declared version range bump.",
+      "risk": "low",
+      "behavior_change": "None beyond the declared range(s)."
+    },
+    {
+      "path": "packages/client/package-lock.json",
+      "intent": "Resolved tree for the bump.",
+      "risk": "low",
+      "behavior_change": "vue-tsc and @vue/language-core 3.3.14 -> 3.4.3; four @volar entries 2.4.30 -> 2.4.34 (forced). Dev-only. Unforced vscode-* moves and peer-flag churn dropped."
+    },
+    {
+      "path": ".cbsp21/patches/vue-tsc-3.4.3-bump.json",
+      "intent": "Per-PR CBSP21 patch manifest, hand-authored because Dependabot cannot write one.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-22-VUE-TSC-3-4-3",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Dev-only type-check tooling, minor version; six lockfile entries moved; type-check total unchanged at 87; no architectural surface."
+  }
+}
