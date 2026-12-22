@@ -28,7 +28,6 @@ from app.instrument_geometry.flat_top_thickness import (
 )
 from app.instrument_geometry.guitars import dreadnought, j_45
 from app.instrument_geometry.specs import martin_d28_1937 as d28
-from app.projects.model_seeding import create_design_state_from_model_id
 
 API = Path(__file__).resolve().parents[1]
 SPECS = API / "app" / "instrument_geometry" / "specs"
@@ -144,14 +143,16 @@ def test_j45_and_dreadnought_body_sizes_are_not_bare():
     assert any(item["value"] == 510.0 and item["starting"] is False for item in length)
     dread_w = dreadnought.MODEL_INFO["body_width_mm"]
     dread_l = dreadnought.MODEL_INFO["body_length_mm"]
-    assert starting_value(dread_w, "dreadnought.body_width_mm") == 400.0
-    assert starting_value(dread_l, "dreadnought.body_length_mm") == 510.0
+    assert [item["value"] for item in require_variants(dread_w, "width")] == [400.0]
+    assert [item["value"] for item in require_variants(dread_l, "length")] == [510.0]
     assert dread_w[0]["provenance"] == "PLACEHOLDER"
     assert dread_l[0]["provenance"] == "PLACEHOLDER"
+    assert dread_w[0]["starting"] is False
+    assert dread_l[0]["starting"] is False
+    for quantity in (dread_w, dread_l):
+        with pytest.raises(DimensionVariantError):
+            starting_value(quantity, "dreadnought body size")
     assert dreadnought.MODEL_INFO["body_size_flag"] == "PLACEHOLDER"
-    seeded = create_design_state_from_model_id("dreadnought")
-    assert seeded is not None
-    assert seeded.custom_data["body_size"]["flag"] == "PLACEHOLDER"
 
 
 def _d28_variants():
@@ -197,14 +198,20 @@ def test_d28_variants_carry_source_and_match_the_python_module():
         assert all(record["source"].strip() for record in records)
         if name in _PY_NAMES:
             assert getattr(d28, _PY_NAMES[name]) == records
-    sourced = [
+    measured = [
         record
         for name in names
         for record in dims[name]
-        if record["provenance"] == "SOURCED" and record["starting"]
+        if record["provenance"] == "MEASURED"
     ]
-    assert sourced
-    assert all(ARNOLD in record["source"] for record in sourced)
+    assert measured
+    assert all(ARNOLD in record["source"] for record in measured)
+    assert not [
+        record
+        for name in names
+        for record in dims[name]
+        if ARNOLD in record["source"] and record["provenance"] != "MEASURED"
+    ]
 
 
 def test_d28_kept_values_have_two_variants_and_one_starting():
@@ -225,7 +232,8 @@ def test_d28_era_x_and_unchanged_quantities():
     dims, _names = _d28_variants()
     era = dims["x_brace_from_soundhole_edge"]
     assert all(record["starting"] is False for record in era)
-    assert all(record["provenance"] == "SOURCED" for record in era)
+    assert all(record["provenance"] == "SOURCED_CLAIMED" for record in era)
+    assert all(record["source"].startswith("secondary, forum record") for record in era)
     assert _spec("martin_d28_1937.json")["x_brace_distance_convention"] == (
         "soundhole edge to X centre"
     )
@@ -241,6 +249,16 @@ def test_d28_era_x_and_unchanged_quantities():
 def test_a_bare_dimension_is_refused():
     with pytest.raises(DimensionVariantError):
         starting_value(20.0, "body_length")
+    for bad in (math.nan, math.inf, -math.inf):
+        record = {
+            "value": bad,
+            "unit": "in",
+            "provenance": "MEASURED",
+            "source": "non-finite control",
+            "starting": True,
+        }
+        with pytest.raises(DimensionVariantError):
+            starting_value([record], "body_length")
 
 
 def test_j45_cam_programs_are_byte_identical(monkeypatch):

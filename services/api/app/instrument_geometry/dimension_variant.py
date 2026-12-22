@@ -7,9 +7,12 @@ it does not pick a non-starting variant.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
-PROVENANCE = frozenset({"SOURCED", "MEASURED", "DERIVED", "PLACEHOLDER", "UNKNOWN"})
+PROVENANCE = frozenset(
+    {"SOURCED", "SOURCED_CLAIMED", "MEASURED", "DERIVED", "PLACEHOLDER", "UNKNOWN"}
+)
 UNITS = frozenset({"mm", "in", "deg"})
 REQUIRED = ("value", "unit", "provenance", "source", "starting")
 
@@ -46,6 +49,8 @@ def _check_variant(record: object) -> None:
     value = record["value"]
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise DimensionVariantError("variant value must be a number")
+    if not math.isfinite(value):
+        raise DimensionVariantError("variant value must be finite")
     if record["unit"] not in UNITS:
         raise DimensionVariantError(f"variant unit {record['unit']!r} is not mm, in, or deg")
     if record["provenance"] not in PROVENANCE:

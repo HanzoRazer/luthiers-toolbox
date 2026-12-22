@@ -101,22 +101,27 @@ R_MIN_IN, R_MAX_IN = 8.0 * 12.0, 50.0 * 12.0    # 96 .. 600 in
 L_MIN_IN, L_MAX_IN = 12.0, 40.0
 
 # Repository geometry read ONLY to map developed stations to perimeter points.
-# Reconciled keys are variant lists. Take the starting variant explicitly.
-def _starting_dimension(key):
+# Reconciled keys are variant lists. This experiment's datum is under test, so it
+# does NOT follow "starting": it selects the legacy variant it was run with, by
+# value and source, and stops if that variant is gone. Moving to the Arnold
+# values belongs to the row-143 retrace/rerun work order, not here.
+def _legacy_dimension(key, value):
     variants = _SPEC["dimensions"][key]
     if not isinstance(variants, list):
         raise SystemExit(f"{key} is not a variant list")
-    starts = [item for item in variants if item.get("starting") is True]
-    if len(starts) != 1:
-        raise SystemExit(f"{key} has no single starting variant")
-    return float(starts[0]["value"])
+    source = f"previous martin_d28_1937 {key}; origin not traced"
+    found = [item for item in variants
+             if item.get("value") == value and item.get("source") == source]
+    if len(found) != 1:
+        raise SystemExit(f"{key} has no single legacy variant {value} ({source})")
+    return float(found[0]["value"])
 
 
-LOWER_BOUT = _starting_dimension("lower_bout_width")
-UPPER_BOUT = _starting_dimension("upper_bout_width")
-WAIST_W = _starting_dimension("waist_width")
+LOWER_BOUT = _legacy_dimension("lower_bout_width", 15.625)
+UPPER_BOUT = _legacy_dimension("upper_bout_width", 11.5)
+WAIST_W = _legacy_dimension("waist_width", 11.0)
 WAIST_Y_NORM = 0.44                              # BodyContourSolver dreadnought default
-BODY_LENGTH_SPEC = _starting_dimension("body_length")  # starting variant; 20.0 stays non-starting
+BODY_LENGTH_SPEC = _legacy_dimension("body_length", 20.0)        # 20.0 (datum under test)
 TOTAL_LENGTH_SPEC = float(_SPEC["dimensions"]["total_length"])   # 30.4375 unchanged
 
 # First-run (SUPERSEDED) headline results, for the run1-vs-run2 comparison.

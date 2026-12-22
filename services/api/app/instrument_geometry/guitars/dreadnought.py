@@ -10,7 +10,8 @@ Specifications:
 - Radius: 16" (406.4mm)
 - Category: Acoustic Guitar
 
-Body width and length are placeholders. Seeding may show them, flagged.
+Body width and length are placeholders. They are listed, never seeded:
+neither is a starting variant.
 """
 
 from ..dimension_variant import variant
@@ -28,10 +29,10 @@ MODEL_INFO = {
     "string_count": 6,
     "nut_width_mm": 44.5,
     "body_width_mm": [
-        variant(400.0, "mm", "PLACEHOLDER", _PLACEHOLDER, True),
+        variant(400.0, "mm", "PLACEHOLDER", _PLACEHOLDER, False),
     ],
     "body_length_mm": [
-        variant(510.0, "mm", "PLACEHOLDER", _PLACEHOLDER, True),
+        variant(510.0, "mm", "PLACEHOLDER", _PLACEHOLDER, False),
     ],
     "body_size_flag": "PLACEHOLDER",
     "radius_mm": 406.4,
