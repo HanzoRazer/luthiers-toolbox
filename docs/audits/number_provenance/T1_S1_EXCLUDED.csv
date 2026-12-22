@@ -1,0 +1,433 @@
+# WO-PROVENANCE-1 number provenance census, slice T1-S1: machine profiles, feeds/speeds, post-processors, tool libraries
+# baseline_commit=aac4718fdc6886b9d3e4ca1e093d3becbf91b940 (values and line numbers are as of this commit)
+# literals left out of the census, with the reason
+file,line,value,reason,context
+services/api/app/api_v1/machines.py,196,1,index arithmetic,"lines.append(f""; Point {idx + 1}"")"
+services/api/app/cam/feed_caps.py,22,0,sign/emptiness guard,"if requested <= 0: raise ValueError(f""requested feed must be > 0, got {requested}"")"
+services/api/app/cam/feedtime.py,172,0,sign/emptiness guard,"if feed_xy <= 0 or feed_xy > MAX_FEED_RATE_MM_MIN: raise ValueError( f""feed_xy must be between {M..."
+services/api/app/cam/feedtime.py,177,0,sign/emptiness guard,"if plunge_f <= 0 or plunge_f > MAX_FEED_RATE_MM_MIN: raise ValueError( f""plunge_f must be between..."
+services/api/app/cam/feedtime.py,182,0,sign/emptiness guard,"if rapid_f <= 0 or rapid_f > MAX_FEED_RATE_MM_MIN: raise ValueError( f""rapid_f must be between {M..."
+services/api/app/cam/feedtime.py,215,0,sign/emptiness guard,if vf <= 0: vf = feed_xy
+services/api/app/cam/feedtime_l3.py,36,0,sign/emptiness guard,"if feed_xy <= 0 or feed_xy > MAX_FEED_RATE_MM_MIN: raise ValueError( f""feed_xy must be between {M..."
+services/api/app/cam/feedtime_l3.py,41,0,sign/emptiness guard,"if rapid_f <= 0 or rapid_f > MAX_FEED_RATE_MM_MIN: raise ValueError( f""rapid_f must be between {M..."
+services/api/app/cam/feedtime_l3.py,56,0,sign/emptiness guard,"if corner_tol_mm < 0 or corner_tol_mm > 10.0: raise ValueError(f""corner_tol_mm must be between 0 ..."
+services/api/app/cam/feedtime_l3.py,115,0,index,"d = math.hypot(nx - last_xy[0], ny - last_xy[1])"
+services/api/app/cam/feedtime_l3.py,115,1,index,"d = math.hypot(nx - last_xy[0], ny - last_xy[1])"
+services/api/app/cam/feedtime_l3.py,132,0,index,"d = math.hypot(nx - last_xy[0], ny - last_xy[1])"
+services/api/app/cam/feedtime_l3.py,132,1,index,"d = math.hypot(nx - last_xy[0], ny - last_xy[1])"
+services/api/app/cam/feedtime_l3.py,248,0,index,"d = math.hypot(nx - last_xy[0], ny - last_xy[1])"
+services/api/app/cam/feedtime_l3.py,248,1,index,"d = math.hypot(nx - last_xy[0], ny - last_xy[1])"
+services/api/app/cam/feedtime_l3.py,261,0,index,"d = math.hypot(nx - last_xy[0], ny - last_xy[1])"
+services/api/app/cam/feedtime_l3.py,261,1,index,"d = math.hypot(nx - last_xy[0], ny - last_xy[1])"
+services/api/app/cam/feedtime_l3.py,353,0,index,"d = math.hypot(nx - last_xy[0], ny - last_xy[1])"
+services/api/app/cam/feedtime_l3.py,353,1,index,"d = math.hypot(nx - last_xy[0], ny - last_xy[1])"
+services/api/app/cam/feedtime_l3.py,363,1,counter increment,"caps[mm[""meta""][""limit""]] += 1"
+services/api/app/cam/feedtime_l3.py,380,60.0,exact unit factor 60,"v_eff = min(v_req_mm_min, feed_cap) / 60.0"
+services/api/app/cam/feedtime_l3.py,391,1,counter increment,"caps[mm[""meta""][""limit""]] += 1"
+services/api/app/cam/machine_limits.py,21,0,sign/emptiness guard,"if rpm is None or rpm <= 0: raise PlannerInputError(""spindle_rpm is required and must be > 0 (the..."
+services/api/app/cam/machines.py,161,0,sign/emptiness guard,if x < 0 or x > self.travel_x_mm: return False
+services/api/app/cam/machines.py,163,0,sign/emptiness guard,if y < 0 or y > self.travel_y_mm: return False
+services/api/app/cam/post_processor.py,266,0,sign/emptiness guard,if self.config.dwell_after_spindle_ms > 0: dwell = self._format_dwell(self.config.dwell_after_spi...
+services/api/app/cam/post_processor.py,404,1000.0,exact unit factor 1000,seconds = milliseconds / 1000.0
+services/api/app/cam/post_processor.py,409,1000.0,exact unit factor 1000,seconds = milliseconds / 1000.0
+services/api/app/cam_core/feeds_speeds/chipload_calc.py,7,0,sign/emptiness guard,"if rpm <= 0 or flutes <= 0: raise ValueError(""RPM and flutes must be positive to compute chipload"")"
+services/api/app/cam_core/feeds_speeds/chipload_calc.py,7,0,sign/emptiness guard,"if rpm <= 0 or flutes <= 0: raise ValueError(""RPM and flutes must be positive to compute chipload"")"
+services/api/app/cam_core/feeds_speeds/deflection_model.py,9,0,sign/emptiness guard,if tool_diameter_mm <= 0 or stickout_mm <= 0: return 0.0
+services/api/app/cam_core/feeds_speeds/deflection_model.py,9,0,sign/emptiness guard,if tool_diameter_mm <= 0 or stickout_mm <= 0: return 0.0
+services/api/app/cam_core/feeds_speeds/heat_model.py,7,0,sign/emptiness guard,"if feed_mm_min <= 0 or rpm <= 0: return ""UNKNOWN"""
+services/api/app/cam_core/feeds_speeds/heat_model.py,7,0,sign/emptiness guard,"if feed_mm_min <= 0 or rpm <= 0: return ""UNKNOWN"""
+services/api/app/cam_core/feeds_speeds/learned_overrides.py,73,2,software: indent,"json.dump(data, f, indent=2, ensure_ascii=False)"
+services/api/app/cam_core/feeds_speeds/learned_overrides.py,96,2,software: indent,"json.dump(data, f, indent=2, ensure_ascii=False)"
+services/api/app/cam_core/feeds_speeds/learned_overrides.py,278,1,counter increment,lane.run_count += 1
+services/api/app/cam_core/feeds_speeds/presets_db.py,41,1,software: maxsplit,"tool_id, mode = key.split("":"", 1)"
+services/api/app/cam_core/feeds_speeds/schemas.py,17,0,sign/emptiness guard (validation gt=0),"stepdown_mm: float = Field(..., gt=0)"
+services/api/app/cam_core/feeds_speeds/schemas.py,18,0,sign/emptiness guard (validation gt=0),"stepover_mm: float = Field(..., gt=0)"
+services/api/app/cam_core/feeds_speeds/schemas.py,24,0,sign/emptiness guard (validation gt=0),"max_chipload_mm: float = Field(..., gt=0)"
+services/api/app/cam_core/feeds_speeds/schemas.py,25,0,sign/emptiness guard (validation gt=0),"recommended_chipload_mm: float = Field(..., gt=0)"
+services/api/app/cam_core/tools/models.py,24,0,sign/emptiness guard (validation gt=0),"rpm: float = Field(..., gt=0)"
+services/api/app/cam_core/tools/models.py,25,0,sign/emptiness guard (validation gt=0),"feed_mm_min: float = Field(..., gt=0)"
+services/api/app/cam_core/tools/models.py,48,0,sign/emptiness guard (validation gt=0),"diameter_mm: float = Field(..., gt=0)"
+services/api/app/cam_core/tools/models.py,56,1,sign/emptiness guard (validation ge=1),"flute_count: int = Field(..., ge=1)"
+services/api/app/cam_core/tools/models.py,65,0,sign/emptiness guard (validation gt=0),"kerf_mm: float = Field(..., gt=0)"
+services/api/app/cam_core/tools/models.py,66,1,sign/emptiness guard (validation ge=1),"tooth_count: int = Field(..., ge=1)"
+services/api/app/cam_core/tools/models.py,67,0,sign/emptiness guard (validation gt=0),"max_rpm: float = Field(..., gt=0)"
+services/api/app/cam_core/tools/registry.py,19,2,index,"_DATA_DIR = Path(__file__).resolve().parents[2] / ""data"" / ""cam_core"""
+services/api/app/cam_core/tools/registry.py,27,2,software: indent,"_TOOLS_JSON.write_text(json.dumps({""tools"": []}, indent=2), encoding=""utf-8"")"
+services/api/app/cam_core/tools/registry.py,43,2,software: indent,"_TOOLS_JSON.write_text(json.dumps(payload, indent=2), encoding=""utf-8"")"
+services/api/app/data/machines.json,13,1,identifier: tool slot / position,machines.[0].tools.[0].t
+services/api/app/data/machines.json,23,2,identifier: tool slot / position,machines.[0].tools.[1].t
+services/api/app/data/machines.json,33,3,identifier: tool slot / position,machines.[0].tools.[2].t
+services/api/app/data/machines.json,43,4,identifier: tool slot / position,machines.[0].tools.[3].t
+services/api/app/data/machines.json,53,5,identifier: tool slot / position,machines.[0].tools.[4].t
+services/api/app/data/machines.json,63,6,identifier: tool slot / position,machines.[0].tools.[5].t
+services/api/app/data/machines.json,73,7,identifier: tool slot / position,machines.[0].tools.[6].t
+services/api/app/data/machines.json,83,8,identifier: tool slot / position,machines.[0].tools.[7].t
+services/api/app/data/machines.json,93,9,identifier: tool slot / position,machines.[0].tools.[8].t
+services/api/app/data/machines.json,103,10,identifier: tool slot / position,machines.[0].tools.[9].t
+services/api/app/data/machines.json,113,11,identifier: tool slot / position,machines.[0].tools.[10].t
+services/api/app/data/machines.json,123,12,identifier: tool slot / position,machines.[0].tools.[11].t
+services/api/app/data/machines.json,133,13,identifier: tool slot / position,machines.[0].tools.[12].t
+services/api/app/data/machines.json,143,14,identifier: tool slot / position,machines.[0].tools.[13].t
+services/api/app/data/machines.json,153,15,identifier: tool slot / position,machines.[0].tools.[14].t
+services/api/app/data/machines.json,163,16,identifier: tool slot / position,machines.[0].tools.[15].t
+services/api/app/data/machines.json,173,17,identifier: tool slot / position,machines.[0].tools.[16].t
+services/api/app/data/machines.json,183,19,identifier: tool slot / position,machines.[0].tools.[17].t
+services/api/app/data/machines.json,193,21,identifier: tool slot / position,machines.[0].tools.[18].t
+services/api/app/data/machines.json,203,22,identifier: tool slot / position,machines.[0].tools.[19].t
+services/api/app/data/machines.json,213,23,identifier: tool slot / position,machines.[0].tools.[20].t
+services/api/app/data/machines.json,223,25,identifier: tool slot / position,machines.[0].tools.[21].t
+services/api/app/data/machines.json,233,26,identifier: tool slot / position,machines.[0].tools.[22].t
+services/api/app/data/machines.json,243,27,identifier: tool slot / position,machines.[0].tools.[23].t
+services/api/app/data/machines.json,253,29,identifier: tool slot / position,machines.[0].tools.[24].t
+services/api/app/data/machines.json,263,31,identifier: tool slot / position,machines.[0].tools.[25].t
+services/api/app/data/machines.json,273,32,identifier: tool slot / position,machines.[0].tools.[26].t
+services/api/app/data/machines.json,283,33,identifier: tool slot / position,machines.[0].tools.[27].t
+services/api/app/data/machines.json,293,34,identifier: tool slot / position,machines.[0].tools.[28].t
+services/api/app/data/machines.json,303,35,identifier: tool slot / position,machines.[0].tools.[29].t
+services/api/app/data/machines.json,313,36,identifier: tool slot / position,machines.[0].tools.[30].t
+services/api/app/data/machines.json,323,37,identifier: tool slot / position,machines.[0].tools.[31].t
+services/api/app/data/machines.json,333,38,identifier: tool slot / position,machines.[0].tools.[32].t
+services/api/app/data/machines.json,343,39,identifier: tool slot / position,machines.[0].tools.[33].t
+services/api/app/data/machines.json,353,40,identifier: tool slot / position,machines.[0].tools.[34].t
+services/api/app/data/machines.json,363,41,identifier: tool slot / position,machines.[0].tools.[35].t
+services/api/app/data/machines.json,373,42,identifier: tool slot / position,machines.[0].tools.[36].t
+services/api/app/data/machines.json,383,43,identifier: tool slot / position,machines.[0].tools.[37].t
+services/api/app/data/machines.json,393,44,identifier: tool slot / position,machines.[0].tools.[38].t
+services/api/app/data/machines.json,403,45,identifier: tool slot / position,machines.[0].tools.[39].t
+services/api/app/data/machines.json,413,46,identifier: tool slot / position,machines.[0].tools.[40].t
+services/api/app/data/machines.json,423,47,identifier: tool slot / position,machines.[0].tools.[41].t
+services/api/app/data/machines.json,433,48,identifier: tool slot / position,machines.[0].tools.[42].t
+services/api/app/data/machines.json,443,49,identifier: tool slot / position,machines.[0].tools.[43].t
+services/api/app/data/machines.json,453,50,identifier: tool slot / position,machines.[0].tools.[44].t
+services/api/app/data/machines.json,463,51,identifier: tool slot / position,machines.[0].tools.[45].t
+services/api/app/data/machines.json,473,52,identifier: tool slot / position,machines.[0].tools.[46].t
+services/api/app/data/machines.json,483,53,identifier: tool slot / position,machines.[0].tools.[47].t
+services/api/app/data/machines.json,493,55,identifier: tool slot / position,machines.[0].tools.[48].t
+services/api/app/data/machines.json,503,57,identifier: tool slot / position,machines.[0].tools.[49].t
+services/api/app/data/machines.json,513,59,identifier: tool slot / position,machines.[0].tools.[50].t
+services/api/app/data/machines.json,523,61,identifier: tool slot / position,machines.[0].tools.[51].t
+services/api/app/data/machines.json,533,62,identifier: tool slot / position,machines.[0].tools.[52].t
+services/api/app/data/machines.json,543,63,identifier: tool slot / position,machines.[0].tools.[53].t
+services/api/app/data/machines.json,553,65,identifier: tool slot / position,machines.[0].tools.[54].t
+services/api/app/data/machines.json,563,67,identifier: tool slot / position,machines.[0].tools.[55].t
+services/api/app/data/machines.json,573,69,identifier: tool slot / position,machines.[0].tools.[56].t
+services/api/app/data/machines.json,583,71,identifier: tool slot / position,machines.[0].tools.[57].t
+services/api/app/data/machines.json,593,72,identifier: tool slot / position,machines.[0].tools.[58].t
+services/api/app/data/machines.json,603,73,identifier: tool slot / position,machines.[0].tools.[59].t
+services/api/app/data/machines.json,613,75,identifier: tool slot / position,machines.[0].tools.[60].t
+services/api/app/data/machines.json,623,77,identifier: tool slot / position,machines.[0].tools.[61].t
+services/api/app/data/machines.json,633,79,identifier: tool slot / position,machines.[0].tools.[62].t
+services/api/app/data/machines.json,643,81,identifier: tool slot / position,machines.[0].tools.[63].t
+services/api/app/data/machines.json,653,83,identifier: tool slot / position,machines.[0].tools.[64].t
+services/api/app/data/machines.json,663,85,identifier: tool slot / position,machines.[0].tools.[65].t
+services/api/app/data/machines.json,673,86,identifier: tool slot / position,machines.[0].tools.[66].t
+services/api/app/data/machines.json,683,87,identifier: tool slot / position,machines.[0].tools.[67].t
+services/api/app/data/machines.json,693,88,identifier: tool slot / position,machines.[0].tools.[68].t
+services/api/app/data/machines.json,703,89,identifier: tool slot / position,machines.[0].tools.[69].t
+services/api/app/data/machines.json,713,91,identifier: tool slot / position,machines.[0].tools.[70].t
+services/api/app/data/machines.json,723,93,identifier: tool slot / position,machines.[0].tools.[71].t
+services/api/app/data/machines.json,733,95,identifier: tool slot / position,machines.[0].tools.[72].t
+services/api/app/data/machines.json,743,96,identifier: tool slot / position,machines.[0].tools.[73].t
+services/api/app/data/machines.json,753,97,identifier: tool slot / position,machines.[0].tools.[74].t
+services/api/app/data/machines.json,763,99,identifier: tool slot / position,machines.[0].tools.[75].t
+services/api/app/data/machines.json,773,101,identifier: tool slot / position,machines.[0].tools.[76].t
+services/api/app/data/machines.json,783,103,identifier: tool slot / position,machines.[0].tools.[77].t
+services/api/app/data/machines.json,793,105,identifier: tool slot / position,machines.[0].tools.[78].t
+services/api/app/data/machines.json,803,106,identifier: tool slot / position,machines.[0].tools.[79].t
+services/api/app/data/machines.json,813,107,identifier: tool slot / position,machines.[0].tools.[80].t
+services/api/app/data/machines.json,823,109,identifier: tool slot / position,machines.[0].tools.[81].t
+services/api/app/data/machines.json,833,111,identifier: tool slot / position,machines.[0].tools.[82].t
+services/api/app/data/machines.json,843,113,identifier: tool slot / position,machines.[0].tools.[83].t
+services/api/app/data/machines.json,853,115,identifier: tool slot / position,machines.[0].tools.[84].t
+services/api/app/data/machines.json,863,116,identifier: tool slot / position,machines.[0].tools.[85].t
+services/api/app/data/machines.json,873,117,identifier: tool slot / position,machines.[0].tools.[86].t
+services/api/app/data/machines.json,883,119,identifier: tool slot / position,machines.[0].tools.[87].t
+services/api/app/data/machines.json,893,121,identifier: tool slot / position,machines.[0].tools.[88].t
+services/api/app/data/machines.json,903,123,identifier: tool slot / position,machines.[0].tools.[89].t
+services/api/app/data/machines.json,913,125,identifier: tool slot / position,machines.[0].tools.[90].t
+services/api/app/data/machines.json,923,127,identifier: tool slot / position,machines.[0].tools.[91].t
+services/api/app/data/machines.json,933,129,identifier: tool slot / position,machines.[0].tools.[92].t
+services/api/app/data/machines.json,943,131,identifier: tool slot / position,machines.[0].tools.[93].t
+services/api/app/data/machines.json,953,133,identifier: tool slot / position,machines.[0].tools.[94].t
+services/api/app/data/machines.json,963,135,identifier: tool slot / position,machines.[0].tools.[95].t
+services/api/app/data/machines.json,973,137,identifier: tool slot / position,machines.[0].tools.[96].t
+services/api/app/data/machines.json,983,139,identifier: tool slot / position,machines.[0].tools.[97].t
+services/api/app/data/machines.json,993,141,identifier: tool slot / position,machines.[0].tools.[98].t
+services/api/app/data/machines.json,1003,143,identifier: tool slot / position,machines.[0].tools.[99].t
+services/api/app/data/machines.json,1013,145,identifier: tool slot / position,machines.[0].tools.[100].t
+services/api/app/data/machines.json,1023,147,identifier: tool slot / position,machines.[0].tools.[101].t
+services/api/app/data/machines.json,1033,149,identifier: tool slot / position,machines.[0].tools.[102].t
+services/api/app/data/machines.json,1043,151,identifier: tool slot / position,machines.[0].tools.[103].t
+services/api/app/data/machines.json,1053,153,identifier: tool slot / position,machines.[0].tools.[104].t
+services/api/app/data/machines.json,1063,155,identifier: tool slot / position,machines.[0].tools.[105].t
+services/api/app/data/machines.json,1073,157,identifier: tool slot / position,machines.[0].tools.[106].t
+services/api/app/data/machines.json,1083,159,identifier: tool slot / position,machines.[0].tools.[107].t
+services/api/app/data/machines.json,1093,161,identifier: tool slot / position,machines.[0].tools.[108].t
+services/api/app/data/machines.json,1103,163,identifier: tool slot / position,machines.[0].tools.[109].t
+services/api/app/data/machines.json,1113,165,identifier: tool slot / position,machines.[0].tools.[110].t
+services/api/app/data/machines.json,1123,167,identifier: tool slot / position,machines.[0].tools.[111].t
+services/api/app/data/machines.json,1133,169,identifier: tool slot / position,machines.[0].tools.[112].t
+services/api/app/data/machines.json,1143,171,identifier: tool slot / position,machines.[0].tools.[113].t
+services/api/app/data/machines.json,1153,173,identifier: tool slot / position,machines.[0].tools.[114].t
+services/api/app/data/machines.json,1163,175,identifier: tool slot / position,machines.[0].tools.[115].t
+services/api/app/data/machines.json,1173,177,identifier: tool slot / position,machines.[0].tools.[116].t
+services/api/app/data/machines.json,1183,179,identifier: tool slot / position,machines.[0].tools.[117].t
+services/api/app/data/machines.json,1193,181,identifier: tool slot / position,machines.[0].tools.[118].t
+services/api/app/data/machines.json,1203,183,identifier: tool slot / position,machines.[0].tools.[119].t
+services/api/app/data/machines.json,1213,185,identifier: tool slot / position,machines.[0].tools.[120].t
+services/api/app/data/machines.json,1223,187,identifier: tool slot / position,machines.[0].tools.[121].t
+services/api/app/data/machines.json,1233,189,identifier: tool slot / position,machines.[0].tools.[122].t
+services/api/app/data/machines.json,1243,191,identifier: tool slot / position,machines.[0].tools.[123].t
+services/api/app/data/machines.json,1253,193,identifier: tool slot / position,machines.[0].tools.[124].t
+services/api/app/data/machines.json,1263,195,identifier: tool slot / position,machines.[0].tools.[125].t
+services/api/app/data/machines.json,1273,197,identifier: tool slot / position,machines.[0].tools.[126].t
+services/api/app/data/machines.json,1283,199,identifier: tool slot / position,machines.[0].tools.[127].t
+services/api/app/data/machines.json,1293,200,identifier: tool slot / position,machines.[0].tools.[128].t
+services/api/app/data/machines.json,1303,201,identifier: tool slot / position,machines.[0].tools.[129].t
+services/api/app/data/machines.json,1313,202,identifier: tool slot / position,machines.[0].tools.[130].t
+services/api/app/data/machines.json,1323,203,identifier: tool slot / position,machines.[0].tools.[131].t
+services/api/app/data/machines.json,1333,204,identifier: tool slot / position,machines.[0].tools.[132].t
+services/api/app/data/machines.json,1343,205,identifier: tool slot / position,machines.[0].tools.[133].t
+services/api/app/data/machines.json,1353,206,identifier: tool slot / position,machines.[0].tools.[134].t
+services/api/app/data/machines.json,1363,207,identifier: tool slot / position,machines.[0].tools.[135].t
+services/api/app/data/machines.json,1373,208,identifier: tool slot / position,machines.[0].tools.[136].t
+services/api/app/data/machines.json,1383,209,identifier: tool slot / position,machines.[0].tools.[137].t
+services/api/app/data/machines.json,1393,210,identifier: tool slot / position,machines.[0].tools.[138].t
+services/api/app/data/machines.json,1403,211,identifier: tool slot / position,machines.[0].tools.[139].t
+services/api/app/data/machines.json,1413,212,identifier: tool slot / position,machines.[0].tools.[140].t
+services/api/app/data/machines.json,1423,213,identifier: tool slot / position,machines.[0].tools.[141].t
+services/api/app/data/machines.json,1433,214,identifier: tool slot / position,machines.[0].tools.[142].t
+services/api/app/data/machines.json,1443,215,identifier: tool slot / position,machines.[0].tools.[143].t
+services/api/app/data/machines.json,1453,217,identifier: tool slot / position,machines.[0].tools.[144].t
+services/api/app/data/machines.json,1463,219,identifier: tool slot / position,machines.[0].tools.[145].t
+services/api/app/data/machines.json,1473,221,identifier: tool slot / position,machines.[0].tools.[146].t
+services/api/app/data/machines.json,1483,223,identifier: tool slot / position,machines.[0].tools.[147].t
+services/api/app/data/machines.json,1493,225,identifier: tool slot / position,machines.[0].tools.[148].t
+services/api/app/data/machines.json,1503,227,identifier: tool slot / position,machines.[0].tools.[149].t
+services/api/app/data/machines.json,1513,229,identifier: tool slot / position,machines.[0].tools.[150].t
+services/api/app/data/machines.json,1523,231,identifier: tool slot / position,machines.[0].tools.[151].t
+services/api/app/data/machines.json,1533,233,identifier: tool slot / position,machines.[0].tools.[152].t
+services/api/app/data/machines.json,1543,235,identifier: tool slot / position,machines.[0].tools.[153].t
+services/api/app/data/machines.json,1553,237,identifier: tool slot / position,machines.[0].tools.[154].t
+services/api/app/data/machines.json,1563,239,identifier: tool slot / position,machines.[0].tools.[155].t
+services/api/app/data/machines.json,1573,241,identifier: tool slot / position,machines.[0].tools.[156].t
+services/api/app/data/machines.json,1583,243,identifier: tool slot / position,machines.[0].tools.[157].t
+services/api/app/data/machines.json,1593,245,identifier: tool slot / position,machines.[0].tools.[158].t
+services/api/app/data/machines.json,1603,247,identifier: tool slot / position,machines.[0].tools.[159].t
+services/api/app/data/machines.json,1613,249,identifier: tool slot / position,machines.[0].tools.[160].t
+services/api/app/data/machines.json,1623,251,identifier: tool slot / position,machines.[0].tools.[161].t
+services/api/app/data/machines.json,1633,253,identifier: tool slot / position,machines.[0].tools.[162].t
+services/api/app/data/machines.json,1643,255,identifier: tool slot / position,machines.[0].tools.[163].t
+services/api/app/data/machines.json,1653,257,identifier: tool slot / position,machines.[0].tools.[164].t
+services/api/app/data/machines.json,1663,259,identifier: tool slot / position,machines.[0].tools.[165].t
+services/api/app/data/machines.json,1673,261,identifier: tool slot / position,machines.[0].tools.[166].t
+services/api/app/data/machines.json,1683,263,identifier: tool slot / position,machines.[0].tools.[167].t
+services/api/app/data/machines.json,1693,265,identifier: tool slot / position,machines.[0].tools.[168].t
+services/api/app/data/machines.json,1703,267,identifier: tool slot / position,machines.[0].tools.[169].t
+services/api/app/data/machines.json,1713,269,identifier: tool slot / position,machines.[0].tools.[170].t
+services/api/app/data/machines.json,1723,271,identifier: tool slot / position,machines.[0].tools.[171].t
+services/api/app/data/machines.json,1733,273,identifier: tool slot / position,machines.[0].tools.[172].t
+services/api/app/data/machines.json,1743,275,identifier: tool slot / position,machines.[0].tools.[173].t
+services/api/app/data/machines.json,1753,277,identifier: tool slot / position,machines.[0].tools.[174].t
+services/api/app/data/machines.json,1763,279,identifier: tool slot / position,machines.[0].tools.[175].t
+services/api/app/data/machines.json,1773,281,identifier: tool slot / position,machines.[0].tools.[176].t
+services/api/app/data/machines.json,1783,283,identifier: tool slot / position,machines.[0].tools.[177].t
+services/api/app/data/machines.json,1793,285,identifier: tool slot / position,machines.[0].tools.[178].t
+services/api/app/data/machines.json,1803,287,identifier: tool slot / position,machines.[0].tools.[179].t
+services/api/app/data/machines.json,1813,289,identifier: tool slot / position,machines.[0].tools.[180].t
+services/api/app/data/machines.json,1823,291,identifier: tool slot / position,machines.[0].tools.[181].t
+services/api/app/data/machines.json,1833,293,identifier: tool slot / position,machines.[0].tools.[182].t
+services/api/app/data/machines.json,1843,295,identifier: tool slot / position,machines.[0].tools.[183].t
+services/api/app/data/tool_library.py,116,0,sign/emptiness guard,if default_rpm > 0 and flutes > 0: ideal_chipload = default_fxy / (default_rpm * flutes) # Band i...
+services/api/app/data/tool_library.py,116,0,sign/emptiness guard,if default_rpm > 0 and flutes > 0: ideal_chipload = default_fxy / (default_rpm * flutes) # Band i...
+services/api/app/data/validate_tool_library.py,37,0,sign/emptiness guard,"if tool.diameter_mm <= 0: errors.append(f""{tool.tool_id}: diameter_mm must be > 0 (got {tool.diam..."
+services/api/app/data/validate_tool_library.py,52,0,sign/emptiness guard,"if tool.chipload_min_mm < 0: errors.append(f""{tool.tool_id}: chipload_min_mm must be >= 0"")"
+services/api/app/data/validate_tool_library.py,54,0,sign/emptiness guard,"if tool.chipload_max_mm < 0: errors.append(f""{tool.tool_id}: chipload_max_mm must be >= 0"")"
+services/api/app/data/validate_tool_library.py,77,0,sign/emptiness guard,"if mat.density_kg_m3 < 0: errors.append(f""{mat.material_id}: density_kg_m3 must be >= 0"")"
+services/api/app/data_registry/edition/pro/posts/processors.json,70,10,software key (line_number_increment),processors.linuxcnc.format.line_number_increment
+services/api/app/data_registry/edition/pro/posts/processors.json,115,10,software key (line_number_increment),processors.mach3.format.line_number_increment
+services/api/app/data_registry/system/tools/router_bits.json,27,1,identifier: tool slot / position,tools.[0].atc_position
+services/api/app/data_registry/system/tools/router_bits.json,48,2,identifier: tool slot / position,tools.[1].atc_position
+services/api/app/data_registry/system/tools/router_bits.json,69,3,identifier: tool slot / position,tools.[2].atc_position
+services/api/app/data_registry/system/tools/router_bits.json,90,4,identifier: tool slot / position,tools.[3].atc_position
+services/api/app/data_registry/system/tools/router_bits.json,111,5,identifier: tool slot / position,tools.[4].atc_position
+services/api/app/data_registry/system/tools/router_bits.json,132,6,identifier: tool slot / position,tools.[5].atc_position
+services/api/app/data_registry/system/tools/router_bits.json,152,7,identifier: tool slot / position,tools.[6].atc_position
+services/api/app/data_registry/system/tools/router_bits.json,173,8,identifier: tool slot / position,tools.[7].atc_position
+services/api/app/rmos/posts/base.py,298,1000,exact unit factor 1000,"dwell_ms = move.get(""p"", move.get(""seconds"", 0) * 1000)"
+services/api/app/rmos/posts/base.py,325,1,index arithmetic,"seg_name = seg.get(""name"", f""Segment {idx + 1}"")"
+services/api/app/rmos/posts/fanuc.py,193,1000,exact unit factor 1000,"dwell_ms = int(move.get(""seconds"", 0) * 1000)"
+services/api/app/rmos/posts/fanuc.py,216,1,index arithmetic,"seg_name = seg.get(""name"", f""Segment {idx + 1}"")"
+services/api/app/rmos/posts/fanuc.py,361,0,sign/emptiness guard,"if feed_xy <= 0: warnings.append(""Invalid or missing feed_xy"") elif feed_xy > 10000: warnings.app..."
+services/api/app/rmos/posts/fanuc.py,369,0,sign/emptiness guard,"if speed <= 0: warnings.append(""Invalid or missing spindle_speed"") elif speed > 30000: warnings.a..."
+services/api/app/rmos/posts/grbl.py,173,0,sign/emptiness guard,"if feed_xy <= 0: warnings.append(""Invalid or missing feed_xy"") elif feed_xy > 5000: warnings.appe..."
+services/api/app/rmos/posts/grbl.py,181,0,sign/emptiness guard,"if speed <= 0: warnings.append(""Invalid or missing spindle_speed"") elif speed > 24000: warnings.a..."
+services/api/app/rmos/posts/linuxcnc.py,164,0,sign/emptiness guard,"if feed_xy <= 0: warnings.append(""Invalid or missing feed_xy"") elif feed_xy > 10000: warnings.app..."
+services/api/app/rmos/posts/linuxcnc.py,172,0,sign/emptiness guard,"if speed <= 0: warnings.append(""Invalid or missing spindle_speed"") elif speed > 24000: warnings.a..."
+services/api/app/routers/cam_post_v155_router.py,106,500,software: status_code,"raise HTTPException(status_code=500, detail=f""Preset load failed: {e}"")"
+services/api/app/routers/cam_post_v155_router.py,116,0,index,return abs(poly[0][0] - poly[-1][0]) < tol and abs(poly[0][1] - poly[-1][1]) < tol
+services/api/app/routers/cam_post_v155_router.py,116,0,index,return abs(poly[0][0] - poly[-1][0]) < tol and abs(poly[0][1] - poly[-1][1]) < tol
+services/api/app/routers/cam_post_v155_router.py,116,1,index,return abs(poly[0][0] - poly[-1][0]) < tol and abs(poly[0][1] - poly[-1][1]) < tol
+services/api/app/routers/cam_post_v155_router.py,116,1,index,return abs(poly[0][0] - poly[-1][0]) < tol and abs(poly[0][1] - poly[-1][1]) < tol
+services/api/app/routers/cam_post_v155_router.py,116,0,index,return abs(poly[0][0] - poly[-1][0]) < tol and abs(poly[0][1] - poly[-1][1]) < tol
+services/api/app/routers/cam_post_v155_router.py,116,-1,index,return abs(poly[0][0] - poly[-1][0]) < tol and abs(poly[0][1] - poly[-1][1]) < tol
+services/api/app/routers/cam_post_v155_router.py,116,0,index,return abs(poly[0][0] - poly[-1][0]) < tol and abs(poly[0][1] - poly[-1][1]) < tol
+services/api/app/routers/cam_post_v155_router.py,116,-1,index,return abs(poly[0][0] - poly[-1][0]) < tol and abs(poly[0][1] - poly[-1][1]) < tol
+services/api/app/routers/cam_post_v155_router.py,130,0.0,zero-division guard,"length = math.hypot(v[0], v[1]) or 1e-9"
+services/api/app/routers/cam_post_v155_router.py,130,0,index,"length = math.hypot(v[0], v[1]) or 1e-9"
+services/api/app/routers/cam_post_v155_router.py,130,1,index,"length = math.hypot(v[0], v[1]) or 1e-9"
+services/api/app/routers/cam_post_v155_router.py,131,0,index,"return (v[0] / length, v[1] / length)"
+services/api/app/routers/cam_post_v155_router.py,131,1,index,"return (v[0] / length, v[1] / length)"
+services/api/app/routers/cam_post_v155_router.py,142,0,index,"if tokens[0] not in (""G1"", ""G2"", ""G3""): return line, last_xy"
+services/api/app/routers/cam_post_v155_router.py,148,1,index,x = float(t[1:])
+services/api/app/routers/cam_post_v155_router.py,150,1,index,y = float(t[1:])
+services/api/app/routers/cam_post_v155_router.py,153,0,index,x = last_xy[0]
+services/api/app/routers/cam_post_v155_router.py,155,1,index,y = last_xy[1]
+services/api/app/routers/cam_post_v155_router.py,157,0,index,parts = [tokens[0]]
+services/api/app/routers/cam_post_v155_router.py,158,0,index,"if last_xy is None or abs(x - last_xy[0]) > 1e-9: parts.append(f""X{x:.3f}"")"
+services/api/app/routers/cam_post_v155_router.py,160,1,index,"if last_xy is None or abs(y - last_xy[1]) > 1e-9: parts.append(f""Y{y:.3f}"")"
+services/api/app/routers/cam_post_v155_router.py,163,1,index,"for t in tokens[1:]: if not (t.startswith(""X"") or t.startswith(""Y"")): parts.append(t)"
+services/api/app/routers/cam_post_v155_router.py,173,0,sign/emptiness guard,if p < 0: return None
+services/api/app/routers/cam_post_v155_router.py,177,1,counter increment,q += 1
+services/api/app/routers/cam_post_v155_router.py,194,0,sign/emptiness guard,"if fillet_radius <= 0: return poly, []"
+services/api/app/routers/cam_post_v155_router.py,197,0,index,smoothed = [poly[0]]
+services/api/app/routers/cam_post_v155_router.py,200,1,loop bound (range),"for i in range(1, len(poly) - 1): a, b, c = poly[i - 1], poly[i], poly[i + 1] # Compute vectors f..."
+services/api/app/routers/cam_post_v155_router.py,200,1,loop bound (range),"for i in range(1, len(poly) - 1): a, b, c = poly[i - 1], poly[i], poly[i + 1] # Compute vectors f..."
+services/api/app/routers/cam_post_v155_router.py,201,1,index arithmetic,"a, b, c = poly[i - 1], poly[i], poly[i + 1]"
+services/api/app/routers/cam_post_v155_router.py,201,1,index arithmetic,"a, b, c = poly[i - 1], poly[i], poly[i + 1]"
+services/api/app/routers/cam_post_v155_router.py,204,0,index,"v1x, v1y = a[0] - b[0], a[1] - b[1]"
+services/api/app/routers/cam_post_v155_router.py,204,0,index,"v1x, v1y = a[0] - b[0], a[1] - b[1]"
+services/api/app/routers/cam_post_v155_router.py,204,1,index,"v1x, v1y = a[0] - b[0], a[1] - b[1]"
+services/api/app/routers/cam_post_v155_router.py,204,1,index,"v1x, v1y = a[0] - b[0], a[1] - b[1]"
+services/api/app/routers/cam_post_v155_router.py,205,0,index,"v2x, v2y = c[0] - b[0], c[1] - b[1]"
+services/api/app/routers/cam_post_v155_router.py,205,0,index,"v2x, v2y = c[0] - b[0], c[1] - b[1]"
+services/api/app/routers/cam_post_v155_router.py,205,1,index,"v2x, v2y = c[0] - b[0], c[1] - b[1]"
+services/api/app/routers/cam_post_v155_router.py,205,1,index,"v2x, v2y = c[0] - b[0], c[1] - b[1]"
+services/api/app/routers/cam_post_v155_router.py,228,2,index arithmetic,"arcs.append((len(smoothed) - 2, len(smoothed) - 1, cx, cy, fillet_radius, dirn))"
+services/api/app/routers/cam_post_v155_router.py,228,1,index arithmetic,"arcs.append((len(smoothed) - 2, len(smoothed) - 1, cx, cy, fillet_radius, dirn))"
+services/api/app/routers/cam_post_v155_router.py,233,-1,index,smoothed.append(poly[-1])
+services/api/app/routers/cam_post_v155_router.py,250,0,index,"ctx.emit_raw(f""G0 X{start[0]:.3f} Y{start[1]:.3f}"")"
+services/api/app/routers/cam_post_v155_router.py,250,1,index,"ctx.emit_raw(f""G0 X{start[0]:.3f} Y{start[1]:.3f}"")"
+services/api/app/routers/cam_post_v155_router.py,252,0,index,"ctx.last_xy = (start[0], start[1])"
+services/api/app/routers/cam_post_v155_router.py,252,1,index,"ctx.last_xy = (start[0], start[1])"
+services/api/app/routers/cam_post_v155_router.py,254,0,sign/emptiness guard,"if lead_type == ""tangent"" and lead_len > 0: # Move backwards then forward for tangent entry bx = ..."
+services/api/app/routers/cam_post_v155_router.py,256,0,index,bx = start[0] - first_vec[0] * lead_len
+services/api/app/routers/cam_post_v155_router.py,256,0,index,bx = start[0] - first_vec[0] * lead_len
+services/api/app/routers/cam_post_v155_router.py,257,1,index,by = start[1] - first_vec[1] * lead_len
+services/api/app/routers/cam_post_v155_router.py,257,1,index,by = start[1] - first_vec[1] * lead_len
+services/api/app/routers/cam_post_v155_router.py,259,0,index,"ctx.emit_raw(f""G1 X{start[0]:.3f} Y{start[1]:.3f} Z{ctx.z_cut:.3f}"")"
+services/api/app/routers/cam_post_v155_router.py,259,1,index,"ctx.emit_raw(f""G1 X{start[0]:.3f} Y{start[1]:.3f} Z{ctx.z_cut:.3f}"")"
+services/api/app/routers/cam_post_v155_router.py,260,0,index,"ctx.last_xy = (start[0], start[1])"
+services/api/app/routers/cam_post_v155_router.py,260,1,index,"ctx.last_xy = (start[0], start[1])"
+services/api/app/routers/cam_post_v155_router.py,262,0,sign/emptiness guard,"elif lead_type == ""arc"" and lead_radius > 0: # 90┬░ arc lead-in from side nx, ny = -first_vec[1],..."
+services/api/app/routers/cam_post_v155_router.py,264,0,index,"nx, ny = -first_vec[1], first_vec[0]"
+services/api/app/routers/cam_post_v155_router.py,264,1,index,"nx, ny = -first_vec[1], first_vec[0]"
+services/api/app/routers/cam_post_v155_router.py,265,0,index,px = start[0] + nx * lead_radius
+services/api/app/routers/cam_post_v155_router.py,266,1,index,py = start[1] + ny * lead_radius
+services/api/app/routers/cam_post_v155_router.py,270,0,index,"ctx.emit_raw(f""G2 X{start[0]:.3f} Y{start[1]:.3f} R{lead_radius:.3f} Z{ctx.z_cut:.3f}"")"
+services/api/app/routers/cam_post_v155_router.py,270,1,index,"ctx.emit_raw(f""G2 X{start[0]:.3f} Y{start[1]:.3f} R{lead_radius:.3f} Z{ctx.z_cut:.3f}"")"
+services/api/app/routers/cam_post_v155_router.py,272,0,index,"cx, cy = start[0], start[1] + lead_radius"
+services/api/app/routers/cam_post_v155_router.py,272,1,index,"cx, cy = start[0], start[1] + lead_radius"
+services/api/app/routers/cam_post_v155_router.py,274,0,index,"ctx.emit_raw(f""G2 X{start[0]:.3f} Y{start[1]:.3f} I{I:.3f} J{J:.3f} Z{ctx.z_cut:.3f}"")"
+services/api/app/routers/cam_post_v155_router.py,274,1,index,"ctx.emit_raw(f""G2 X{start[0]:.3f} Y{start[1]:.3f} I{I:.3f} J{J:.3f} Z{ctx.z_cut:.3f}"")"
+services/api/app/routers/cam_post_v155_router.py,275,0,index,"ctx.last_xy = (start[0], start[1])"
+services/api/app/routers/cam_post_v155_router.py,275,1,index,"ctx.last_xy = (start[0], start[1])"
+services/api/app/routers/cam_post_v155_router.py,289,0,index,"last_vec = _normalize_vec((end_points[-1][0] - end_points[-2][0], end_points[-1][1] - end_points[..."
+services/api/app/routers/cam_post_v155_router.py,289,0,index,"last_vec = _normalize_vec((end_points[-1][0] - end_points[-2][0], end_points[-1][1] - end_points[..."
+services/api/app/routers/cam_post_v155_router.py,289,1,index,"last_vec = _normalize_vec((end_points[-1][0] - end_points[-2][0], end_points[-1][1] - end_points[..."
+services/api/app/routers/cam_post_v155_router.py,289,1,index,"last_vec = _normalize_vec((end_points[-1][0] - end_points[-2][0], end_points[-1][1] - end_points[..."
+services/api/app/routers/cam_post_v155_router.py,289,-1,index,"last_vec = _normalize_vec((end_points[-1][0] - end_points[-2][0], end_points[-1][1] - end_points[..."
+services/api/app/routers/cam_post_v155_router.py,289,-2,index,"last_vec = _normalize_vec((end_points[-1][0] - end_points[-2][0], end_points[-1][1] - end_points[..."
+services/api/app/routers/cam_post_v155_router.py,289,-1,index,"last_vec = _normalize_vec((end_points[-1][0] - end_points[-2][0], end_points[-1][1] - end_points[..."
+services/api/app/routers/cam_post_v155_router.py,289,-2,index,"last_vec = _normalize_vec((end_points[-1][0] - end_points[-2][0], end_points[-1][1] - end_points[..."
+services/api/app/routers/cam_post_v155_router.py,291,0,sign/emptiness guard,"if lead_type == ""tangent"" and lead_len > 0: ex = end_points[-1][0] + last_vec[0] * lead_len ey = ..."
+services/api/app/routers/cam_post_v155_router.py,292,0,index,ex = end_points[-1][0] + last_vec[0] * lead_len
+services/api/app/routers/cam_post_v155_router.py,292,-1,index,ex = end_points[-1][0] + last_vec[0] * lead_len
+services/api/app/routers/cam_post_v155_router.py,292,0,index,ex = end_points[-1][0] + last_vec[0] * lead_len
+services/api/app/routers/cam_post_v155_router.py,293,1,index,ey = end_points[-1][1] + last_vec[1] * lead_len
+services/api/app/routers/cam_post_v155_router.py,293,-1,index,ey = end_points[-1][1] + last_vec[1] * lead_len
+services/api/app/routers/cam_post_v155_router.py,293,1,index,ey = end_points[-1][1] + last_vec[1] * lead_len
+services/api/app/routers/cam_post_v155_router.py,296,0,sign/emptiness guard,"elif lead_type == ""arc"" and lead_radius > 0: nx, ny = last_vec[1], -last_vec[0] # right normal px..."
+services/api/app/routers/cam_post_v155_router.py,297,1,index,"nx, ny = last_vec[1], -last_vec[0]"
+services/api/app/routers/cam_post_v155_router.py,297,0,index,"nx, ny = last_vec[1], -last_vec[0]"
+services/api/app/routers/cam_post_v155_router.py,298,0,index,px = end_points[-1][0] + nx * lead_radius
+services/api/app/routers/cam_post_v155_router.py,298,-1,index,px = end_points[-1][0] + nx * lead_radius
+services/api/app/routers/cam_post_v155_router.py,299,1,index,py = end_points[-1][1] + ny * lead_radius
+services/api/app/routers/cam_post_v155_router.py,299,-1,index,py = end_points[-1][1] + ny * lead_radius
+services/api/app/routers/cam_post_v155_router.py,303,0,index,"ctx.emit(f""G3 X{end_points[-1][0]:.3f} Y{end_points[-1][1]:.3f} R{lead_radius:.3f} Z{ctx.z_cut:.3..."
+services/api/app/routers/cam_post_v155_router.py,303,1,index,"ctx.emit(f""G3 X{end_points[-1][0]:.3f} Y{end_points[-1][1]:.3f} R{lead_radius:.3f} Z{ctx.z_cut:.3..."
+services/api/app/routers/cam_post_v155_router.py,303,-1,index,"ctx.emit(f""G3 X{end_points[-1][0]:.3f} Y{end_points[-1][1]:.3f} R{lead_radius:.3f} Z{ctx.z_cut:.3..."
+services/api/app/routers/cam_post_v155_router.py,303,-1,index,"ctx.emit(f""G3 X{end_points[-1][0]:.3f} Y{end_points[-1][1]:.3f} R{lead_radius:.3f} Z{ctx.z_cut:.3..."
+services/api/app/routers/cam_post_v155_router.py,305,0,index,cx = end_points[-1][0]
+services/api/app/routers/cam_post_v155_router.py,305,-1,index,cx = end_points[-1][0]
+services/api/app/routers/cam_post_v155_router.py,306,1,index,cy = end_points[-1][1] + lead_radius
+services/api/app/routers/cam_post_v155_router.py,306,-1,index,cy = end_points[-1][1] + lead_radius
+services/api/app/routers/cam_post_v155_router.py,308,0,index,"ctx.emit(f""G3 X{end_points[-1][0]:.3f} Y{end_points[-1][1]:.3f} I{I:.3f} J{J:.3f} Z{ctx.z_cut:.3f}"")"
+services/api/app/routers/cam_post_v155_router.py,308,1,index,"ctx.emit(f""G3 X{end_points[-1][0]:.3f} Y{end_points[-1][1]:.3f} I{I:.3f} J{J:.3f} Z{ctx.z_cut:.3f}"")"
+services/api/app/routers/cam_post_v155_router.py,308,-1,index,"ctx.emit(f""G3 X{end_points[-1][0]:.3f} Y{end_points[-1][1]:.3f} I{I:.3f} J{J:.3f} Z{ctx.z_cut:.3f}"")"
+services/api/app/routers/cam_post_v155_router.py,308,-1,index,"ctx.emit(f""G3 X{end_points[-1][0]:.3f} Y{end_points[-1][1]:.3f} I{I:.3f} J{J:.3f} Z{ctx.z_cut:.3f}"")"
+services/api/app/routers/cam_post_v155_router.py,318,1,loop bound (range),"for i in range(len(points) - 1): p0, p1 = points[i], points[i + 1] arc_info = arc_map.get((i, i +..."
+services/api/app/routers/cam_post_v155_router.py,319,1,index arithmetic,"p0, p1 = points[i], points[i + 1]"
+services/api/app/routers/cam_post_v155_router.py,320,1,index arithmetic,"arc_info = arc_map.get((i, i + 1))"
+services/api/app/routers/cam_post_v155_router.py,326,0,index,"ctx.emit(f""{code} X{p1[0]:.3f} Y{p1[1]:.3f} R{R:.3f} Z{ctx.z_cut:.3f}"")"
+services/api/app/routers/cam_post_v155_router.py,326,1,index,"ctx.emit(f""{code} X{p1[0]:.3f} Y{p1[1]:.3f} R{R:.3f} Z{ctx.z_cut:.3f}"")"
+services/api/app/routers/cam_post_v155_router.py,328,0,index,"I, J = cx - p0[0], cy - p0[1]"
+services/api/app/routers/cam_post_v155_router.py,328,1,index,"I, J = cx - p0[0], cy - p0[1]"
+services/api/app/routers/cam_post_v155_router.py,329,0,index,"ctx.emit(f""{code} X{p1[0]:.3f} Y{p1[1]:.3f} I{I:.3f} J{J:.3f} Z{ctx.z_cut:.3f}"")"
+services/api/app/routers/cam_post_v155_router.py,329,1,index,"ctx.emit(f""{code} X{p1[0]:.3f} Y{p1[1]:.3f} I{I:.3f} J{J:.3f} Z{ctx.z_cut:.3f}"")"
+services/api/app/routers/cam_post_v155_router.py,331,0,index,"ctx.emit(f""G1 X{p1[0]:.3f} Y{p1[1]:.3f} Z{ctx.z_cut:.3f}"")"
+services/api/app/routers/cam_post_v155_router.py,331,1,index,"ctx.emit(f""G1 X{p1[0]:.3f} Y{p1[1]:.3f} Z{ctx.z_cut:.3f}"")"
+services/api/app/routers/cam_post_v155_router.py,369,0,index,"spans.append({""x1"": last[0], ""y1"": last[1], ""z1"": z_cut, ""x2"": x, ""y2"": y, ""z2"": z_cut})"
+services/api/app/routers/cam_post_v155_router.py,369,1,index,"spans.append({""x1"": last[0], ""y1"": last[1], ""z1"": z_cut, ""x2"": x, ""y2"": y, ""z2"": z_cut})"
+services/api/app/routers/cam_post_v155_router.py,400,0.0,zero-division guard,"d = math.hypot(dx, dy) or 1e-9"
+services/api/app/routers/cam_post_v155_router.py,426,1,loop bound (range),"for t in range(1, steps + 1): ang = a1 + (a2 - a1) * t / steps qx = cx + r * math.cos(ang) qy = c..."
+services/api/app/routers/cam_post_v155_router.py,426,1,loop bound (range),"for t in range(1, steps + 1): ang = a1 + (a2 - a1) * t / steps qx = cx + r * math.cos(ang) qy = c..."
+services/api/app/routers/cam_post_v155_router.py,468,400,software: status_code,"raise HTTPException(status_code=400, detail=""contour requires >=2 points"")"
+services/api/app/routers/cam_post_v155_router.py,473,0,index,poly = poly + [poly[0]]
+services/api/app/routers/cam_post_v155_router.py,496,0,index,"first_vec = _normalize_vec((smoothed[1][0] - smoothed[0][0], smoothed[1][1] - smoothed[0][1]))"
+services/api/app/routers/cam_post_v155_router.py,496,0,index,"first_vec = _normalize_vec((smoothed[1][0] - smoothed[0][0], smoothed[1][1] - smoothed[0][1]))"
+services/api/app/routers/cam_post_v155_router.py,496,1,index,"first_vec = _normalize_vec((smoothed[1][0] - smoothed[0][0], smoothed[1][1] - smoothed[0][1]))"
+services/api/app/routers/cam_post_v155_router.py,496,1,index,"first_vec = _normalize_vec((smoothed[1][0] - smoothed[0][0], smoothed[1][1] - smoothed[0][1]))"
+services/api/app/routers/cam_post_v155_router.py,496,1,index,"first_vec = _normalize_vec((smoothed[1][0] - smoothed[0][0], smoothed[1][1] - smoothed[0][1]))"
+services/api/app/routers/cam_post_v155_router.py,496,0,index,"first_vec = _normalize_vec((smoothed[1][0] - smoothed[0][0], smoothed[1][1] - smoothed[0][1]))"
+services/api/app/routers/cam_post_v155_router.py,496,1,index,"first_vec = _normalize_vec((smoothed[1][0] - smoothed[0][0], smoothed[1][1] - smoothed[0][1]))"
+services/api/app/routers/cam_post_v155_router.py,496,0,index,"first_vec = _normalize_vec((smoothed[1][0] - smoothed[0][0], smoothed[1][1] - smoothed[0][1]))"
+services/api/app/routers/cam_post_v155_router.py,497,0,index,"_build_lead_in(ctx, smoothed[0], first_vec, req.lead_type, req.lead_len_mm, req.lead_arc_radius_mm)"
+services/api/app/routers/cam_post_v155_router.py,514,0,index,"spans = _generate_preview_spans(ctx.out, smoothed[0], req.z_cut_mm)"
+services/api/app/routers/machines_consolidated_router.py,101,2,software: indent,"json.dump(profiles, f, indent=2)"
+services/api/app/routers/machines_consolidated_router.py,121,2,software: indent,"json.dump(data, f, indent=2, ensure_ascii=False)"
+services/api/app/routers/machines_consolidated_router.py,148,404,software: http status,"raise HTTPException(404, ""Profile not found"")"
+services/api/app/routers/machines_consolidated_router.py,171,404,software: http status,"raise HTTPException(404, ""Profile not found"")"
+services/api/app/routers/machines_consolidated_router.py,182,404,software: http status,"raise HTTPException(404, ""Source profile not found"")"
+services/api/app/routers/machines_consolidated_router.py,184,400,software: http status,"raise HTTPException(400, ""new_id already exists"")"
+services/api/app/routers/machines_consolidated_router.py,206,404,software: http status,"raise HTTPException(404, f""Machine '{mid}' not found"")"
+services/api/app/routers/machines_consolidated_router.py,219,404,software: http status,"raise HTTPException(404, f""Machine '{mid}' not found"")"
+services/api/app/routers/machines_consolidated_router.py,241,404,software: http status,"raise HTTPException(404, f""Machine '{mid}' not found"")"
+services/api/app/routers/machines_consolidated_router.py,256,404,software: http status,"raise HTTPException(404, f""Machine '{mid}' not found"")"
+services/api/app/routers/machines_consolidated_router.py,289,404,software: http status,"raise HTTPException(404, f""Machine '{mid}' not found"")"
+services/api/app/routers/machines_consolidated_router.py,312,1,counter increment,skipped += 1
+services/api/app/routers/machines_consolidated_router.py,336,2,index,z_travel = travel[2] if len(travel) > 2 else 50.0
+services/api/app/routers/machines_consolidated_router.py,368,404,software: status_code,"raise HTTPException(status_code=404, detail=""Machine not found"")"
+services/api/app/routers/posts_consolidated_router.py,82,32,software name (max_length),"id: str = Field(..., max_length=32, pattern=r'^[A-Za-z0-9_]+$')"
+services/api/app/routers/posts_consolidated_router.py,83,100,software name (max_length),"name: str = Field(default="""", max_length=100)"
+services/api/app/routers/posts_consolidated_router.py,85,500,software name (max_length),"description: str = Field(default="""", max_length=500)"
+services/api/app/routers/posts_consolidated_router.py,110,32,software name (max_length),"id: str = Field(..., max_length=32, pattern=r'^[A-Z0-9_]+$')"
+services/api/app/routers/posts_consolidated_router.py,111,100,software name (max_length),"name: str = Field(..., max_length=100)"
+services/api/app/routers/posts_consolidated_router.py,112,500,software name (max_length),"description: str = Field(default="""", max_length=500)"
+services/api/app/routers/posts_consolidated_router.py,113,1,software name (min_length),"header: List[str] = Field(..., min_length=1)"
+services/api/app/routers/posts_consolidated_router.py,114,1,software name (min_length),"footer: List[str] = Field(..., min_length=1)"
+services/api/app/routers/posts_consolidated_router.py,121,100,software name (max_length),"name: Optional[str] = Field(None, max_length=100)"
+services/api/app/routers/posts_consolidated_router.py,122,500,software name (max_length),"description: Optional[str] = Field(None, max_length=500)"
+services/api/app/routers/posts_consolidated_router.py,123,1,software name (min_length),"header: Optional[List[str]] = Field(None, min_length=1)"
+services/api/app/routers/posts_consolidated_router.py,124,1,software name (min_length),"footer: Optional[List[str]] = Field(None, min_length=1)"
+services/api/app/routers/posts_consolidated_router.py,203,2,software: indent,"json.dump(data, f, indent=2)"
+services/api/app/routers/posts_consolidated_router.py,224,2,software: indent,"json.dump(posts, f, indent=2, ensure_ascii=False)"
+services/api/app/routers/posts_consolidated_router.py,376,1,index arithmetic,"warnings.append(f""Header line {i+1} exceeds 255 characters"")"
+services/api/app/routers/posts_consolidated_router.py,379,1,index arithmetic,"warnings.append(f""Footer line {i+1} exceeds 255 characters"")"
+services/api/app/routers/posts_consolidated_router.py,381,0,sign/emptiness guard,"return ValidationResult(valid=len(errors) == 0, warnings=warnings, errors=errors)"
+services/api/app/routers/posts_consolidated_router.py,429,400,software: http status,"raise HTTPException(400, f""Duplicate post id: {p.id}"")"
+services/api/app/routers/tooling/post_processor_router.py,30,50,software name (MAX_POST_FILES),MAX_POST_FILES: int = 50
+services/api/app/routers/tooling/post_processor_router.py,67,-5,index,post_id = f[:-5]
+services/api/app/routers/tooling/tool_library_router.py,154,0,sign/emptiness guard,"return { ""valid"": len(errors) == 0, ""tool_count"": tool_count, ""material_count"": material_count, ""..."
+services/api/app/utils/post_presets.py,367,0,sign/emptiness guard,"if dwell_ms <= 0: return """""
+services/api/app/utils/post_presets.py,372,1000.0,exact unit factor 1000,seconds = dwell_ms / 1000.0

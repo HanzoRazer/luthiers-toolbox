@@ -1,0 +1,46 @@
+# WO-PROVENANCE-1 number provenance census, slice T1-S1: machine profiles, feeds/speeds, post-processors, tool libraries
+# baseline_commit=aac4718fdc6886b9d3e4ca1e093d3becbf91b940 (values and line numbers are as of this commit)
+# modules that load each data file of the slice (rows reference this table)
+data_file,loader_module,loader,reader_kind
+services/api/app/assets/machine_profiles.json,app.routers.machines_consolidated_router,<module> (names the file),CAM
+services/api/app/assets/post_profiles.json,app.cam.post_profiles,_load_post_profiles (names the file),CAM
+services/api/app/cam_core/feeds_speeds/configs/saw/veneer_6in.json,app.cam_core.feeds_speeds.presets_db,_iter_config_files (globs *.json under 'configs/'),CAM
+services/api/app/cam_core/feeds_speeds/configs/wood/mahogany_router.json,app.cam_core.feeds_speeds.presets_db,_iter_config_files (globs *.json under 'configs/'),CAM
+services/api/app/cam_core/feeds_speeds/configs/wood/maple_router.json,app.cam_core.feeds_speeds.presets_db,_iter_config_files (globs *.json under 'configs/'),CAM
+services/api/app/data/machines.json,app.routers.machines_consolidated_router,<module> (names the file),CAM
+services/api/app/data/machines.json,app.routers.machines_consolidated_router,_load_machines (names the file),CAM
+services/api/app/data/machines.json,app.routers.machines_consolidated_router,_save_machines (names the file),CAM
+services/api/app/data/machines.json,app.services.cam_backup_service,_gather_cam_settings (names the file),other
+services/api/app/data/machines.json,app.util.tool_table,<module> (names the file),other
+services/api/app/data/machines.json,app.util.tool_table,_load_machines (names the file),other
+services/api/app/data/machines.json,scripts.import_tools_direct,<module> (names the file),script
+services/api/app/data/machines.json,scripts.import_tools_direct,import_tools (names the file),script
+services/api/app/data/machines.json,scripts.setup_machine_with_tools,<module> (names the file),CAM
+services/api/app/data/machines.json,scripts.setup_machine_with_tools,<module> (names the file),CAM
+services/api/app/data/machines.json,scripts.verify_import,<module> (names the file),script
+services/api/app/data/posts.json,app.post_injection_dropin,<module> (names the file),CAM
+services/api/app/data/posts.json,app.routers.posts_consolidated_router,<module> (names the file),display
+services/api/app/data/posts.json,app.routers.posts_consolidated_router,<module> (names the file),display
+services/api/app/data/posts.json,app.routers.posts_consolidated_router,load_custom_posts (names the file),display
+services/api/app/data/posts.json,app.routers.posts_consolidated_router,save_custom_posts (names the file),display
+services/api/app/data/posts.json,app.routers.posts_consolidated_router,load_legacy_posts (names the file),display
+services/api/app/data/posts.json,app.routers.posts_consolidated_router,save_legacy_posts (names the file),display
+services/api/app/data/posts.json,tools.gen_helical_badge,<module> (names the file),other
+services/api/app/data/posts.json,tools.gen_helical_badge,<module> (names the file),other
+services/api/app/data/posts.json,scripts.ci.test_api_health_and_smoke_workflow,test_uploads_smoke_artifact (names the file),script
+services/api/app/data/posts.json,scripts.ci.test_api_health_and_smoke_workflow,test_uploads_smoke_artifact (names the file),script
+services/api/app/data/posts.json,scripts.ci.test_api_health_and_smoke_workflow,test_asserts_witness_is_valid_json_not_just_present (names the file),script
+services/api/app/data/posts.json,scripts.smoke.api_smoke_posts,<module> (names the file),CAM
+services/api/app/data/posts.json,scripts.smoke.api_smoke_posts,main (names the file),CAM
+services/api/app/data/posts.json,scripts.smoke.api_smoke_posts,main (names the file),CAM
+services/api/app/data/posts.json,scripts.smoke.save_helix_results,<module> (names the file),script
+services/api/app/data/posts.json,scripts.smoke.save_helix_results,<module> (names the file),script
+services/api/app/data/posts/posts_v155.json,app.routers.cam_post_v155_router,<module> (names the file),CAM
+services/api/app/data/tool_library.json,app.data.tool_library,<module> (names the file),other
+services/api/app/data/tool_library.json,app.data.tool_library,load_tool_library (names the file),other
+services/api/app/data_registry/edition/pro/machines/profiles.json,app.cam.post_profiles,_load_post_profiles (names the file),CAM
+services/api/app/data_registry/edition/pro/machines/profiles.json,app.core.cam_profile_registry,<module> (names the file),other
+services/api/app/data_registry/edition/pro/machines/profiles.json,app.data_registry.registry,Registry.get_machines (names the file),other
+services/api/app/data_registry/edition/pro/machines/profiles.json,app.routers.machines_consolidated_router,<module> (names the file),CAM
+services/api/app/data_registry/edition/pro/tools/router_bits.json,app.data_registry.registry,Registry.get_tools (names the file),other
+services/api/app/data_registry/system/tools/router_bits.json,app.data_registry.registry,Registry.get_tools (names the file),other
