@@ -1,0 +1,40 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1.0,
+  "patch_id": "pocket-ledger-rows-143-147",
+  "title": "Record pocket ledger rows 143-147",
+  "intent": "Ledger only. Five open rows: the D-28 outline CSV that stops short of the tail centreline, the two readings of Arnold's 30 7/16 in, the D-28 top thickness held under a brace name, the model files with unsourced round body sizes, and the dreadnought dimensions that disagree across sources.",
+  "change_type": "docs",
+  "behavior_change": "none",
+  "risk_level": "low",
+  "risk_notes": "No route, generator, or program changes. All five rows are due by sprint close, so none matches the before-reopen pattern and the pocket readiness gate is unchanged. The rows record conflicts that are already on main; they do not create them.",
+  "base_sha": "aac4718fdc6886b9d3e4ca1e093d3becbf91b940",
+  "scope": {
+    "paths_in_scope": [
+      "services/api/tests/pocket_open_items.json"
+    ],
+    "files_expected_to_change": [
+      "services/api/tests/pocket_open_items.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "services/api/tests/pocket_open_items.json only. Rows 143-147 added, all open; a comma added after row 142. Rows 143, 144 and 147 are the owner-supplied text. Rows 145 and 146 were corrected on 2026-12-22 after a check against the files at aac4718f: row 145 now names the JSON field (the .py it first named is one physical line and defines no names), and row 146's counts are 13 unsourced and 13 round, not 17 and 19. Each corrected row says what it first said.",
+    "why_not_redundant": "On main aac4718f the ledger ends at row 142. These five findings were not recorded. Row 147 cites row 134's class and row 144 cites row 136's method check; neither duplicates them."
+  },
+  "verification": {
+    "commands_run": [
+      "cd services/api && python -m pytest tests/test_pocket_open_items.py -q --no-cov",
+      "python scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD",
+      "python scripts/ci/check_cbsp21_gate.py --changed-files $(git diff --name-only origin/main HEAD)"
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "Add open rows 143-147. No existing row changes beyond the comma after row 142.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}
