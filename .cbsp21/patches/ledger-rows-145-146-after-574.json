@@ -1,0 +1,40 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1.0,
+  "patch_id": "ledger-rows-145-146-after-574",
+  "title": "Ledger rows 145-146: state after #574",
+  "intent": "Ledger only. Rows 145 and 146 described main before #574. #574 (706acacc) revived specs/martin_d28_1937.py and turned the dreadnought and J-45 body sizes into variant lists, so both rows now say what is on main.",
+  "change_type": "docs",
+  "behavior_change": "none",
+  "risk_level": "low",
+  "risk_notes": "No route, generator, or program changes. Both rows stay open and due by sprint close, so the pocket readiness gate is unchanged. id, status, due_by, added_in and closed are untouched on both rows.",
+  "base_sha": "706acacc5f93f73847f2d7aaea3ea730c4316358",
+  "scope": {
+    "paths_in_scope": [
+      "services/api/tests/pocket_open_items.json"
+    ],
+    "files_expected_to_change": [
+      "services/api/tests/pocket_open_items.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "services/api/tests/pocket_open_items.json only. Row 145: item and closes_in replaced. The .py is live again (78 lines) and TOP_BRACE_THICKNESS_IN reads the JSON field, so the rename now covers both. The row names services/api/tests/test_dim_reconcile_1.py as the module's only importer; scripts/experiments/d28_side_inverse_convergence.py reads the JSON directly and names the .py only as text. Row 146: item extended with the state after #574 (dreadnought is a non-starting PLACEHOLDER variant, j_45 starts from v5) and the counts left on main, 11 round and 11 unsourced; closes_in unchanged.",
+    "why_not_redundant": "On main 706acacc row 145 still says the .py defines no names and row 146 still counts dreadnought and j_45 among the bare round values. #574 did not touch the ledger."
+  },
+  "verification": {
+    "commands_run": [
+      "cd services/api && python -m pytest tests/test_pocket_open_items.py -q --no-cov",
+      "python scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD",
+      "python scripts/ci/check_cbsp21_gate.py --changed-files $(git diff --name-only origin/main HEAD)"
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "Replace item and closes_in on row 145; extend item on row 146. No other row changes.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}
