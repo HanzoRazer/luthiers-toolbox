@@ -289,5 +289,3 @@ def test_row_136_stays_proposed():
     row = next(item for item in items if item["id"] == 136)
     assert row["status"] == "PROPOSED"
     assert row["closed"] is None
-    ids = {item["id"] for item in items}
-    assert {143, 144, 145} <= ids

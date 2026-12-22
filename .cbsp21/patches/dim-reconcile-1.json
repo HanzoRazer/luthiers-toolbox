@@ -4,7 +4,7 @@
   "coverage_min": 1.0,
   "patch_id": "dim-reconcile-1",
   "title": "Reconcile flat-top dimensions as provenance variants",
-  "intent": "WO-DIM-RECONCILE-1. Touched flat-top quantities become variant lists with provenance. One shared plate-thickness entry is referenced by J-45 and D-28 1937. J-45 body size reads brunel v5. Dreadnought body size is a flagged placeholder. J-45 side lengths are computed from the v5 half-perimeter. Callers of changed keys take the starting variant. Ledger rows 143-145 record the items this order leaves unchanged. Row 136 stays PROPOSED.",
+  "intent": "WO-DIM-RECONCILE-1. Touched flat-top quantities become variant lists with provenance. One shared plate-thickness entry is referenced by J-45 and D-28 1937. J-45 body size reads brunel v5. Dreadnought body size is a flagged placeholder. J-45 side lengths are computed from the v5 half-perimeter. Callers of changed keys take the starting variant. Row 136 stays PROPOSED. Section D ledger rows live on PR #575, not this branch.",
   "change_type": "feature",
   "behavior_change": "dimension-variants",
   "risk_level": "medium",
@@ -25,7 +25,6 @@
       "services/api/app/instrument_geometry/specs/martin_d28_1937.json",
       "services/api/app/instrument_geometry/specs/martin_d28_1937.py",
       "services/api/app/projects/model_seeding.py",
-      "services/api/tests/pocket_open_items.json",
       "services/api/tests/test_dim_reconcile_1.py",
       "services/api/tests/test_ltb_j45_v5.py"
     ],
@@ -43,13 +42,12 @@
       "services/api/app/instrument_geometry/specs/martin_d28_1937.json",
       "services/api/app/instrument_geometry/specs/martin_d28_1937.py",
       "services/api/app/projects/model_seeding.py",
-      "services/api/tests/pocket_open_items.json",
       "services/api/tests/test_dim_reconcile_1.py",
       "services/api/tests/test_ltb_j45_v5.py"
     ]
   },
   "diff_articulation": {
-    "what_changed": "flat_top_plate_thickness.json holds top 2.4, back 2.6, and sides 2.2 mm as the one MEASURED starting entry. J-45 and D-28 reference that id. OM-000 and L-00 keep 2.8/2.5/2.2 and 2.8/2.5/2.0 as non-starting UNKNOWN variants. j_45.py body size starts at the v5 405.314 x 511.175 mm, with the old 410 x 510 kept non-starting. dreadnought.py body size is PLACEHOLDER, and seeding shows it flagged. J-45 side lengths are computed: outside from the v5 half-perimeter, inside outside-pi*t, mid outside-pi*t/2. D-28 reconciled quantities are Arnold-sourced variants; waist, body length, and soundhole keep the previous values as non-starting UNKNOWN. The side-inverse script takes the starting variant. Rows 143-145 record the outline CSV, total_length conflict, and the 0.095 misname.",
+    "what_changed": "flat_top_plate_thickness.json holds top 2.4, back 2.6, and sides 2.2 mm as the one MEASURED starting entry. J-45 and D-28 reference that id. OM-000 and L-00 keep 2.8/2.5/2.2 and 2.8/2.5/2.0 as non-starting UNKNOWN variants. j_45.py body size starts at the v5 405.314 x 511.175 mm, with the old 410 x 510 kept non-starting. dreadnought.py body size is PLACEHOLDER, and seeding shows it flagged. J-45 side lengths are computed: outside from the v5 half-perimeter, inside outside-pi*t, mid outside-pi*t/2. D-28 reconciled quantities are Arnold-sourced variants; waist, body length, and soundhole keep the previous values as non-starting UNKNOWN. The side-inverse script takes the starting variant. Section D ledger rows are on PR #575.",
     "why_not_redundant": "On main aac4718f these quantities were bare numbers with no provenance, and the D-28 Python module was a single comment line that exported nothing. No shared thickness entry existed, and J-45 side length was not computed from the v5 outline."
   },
   "verification": {
@@ -72,8 +70,7 @@
     {"path": "services/api/app/instrument_geometry/specs/martin_d28_1937.json", "intent": "Record Arnold-sourced D-28 variants. Leave total_length and top brace thickness unchanged.", "risk": "medium", "behavior_change": "d28-dimension-variants"},
     {"path": "services/api/app/instrument_geometry/specs/martin_d28_1937.py", "intent": "Export the JSON variant lists and the unchanged side profiles.", "risk": "low", "behavior_change": "d28-module-exports"},
     {"path": "services/api/app/projects/model_seeding.py", "intent": "Show the dreadnought placeholder body size, flagged.", "risk": "low", "behavior_change": "seed-placeholder-flag"},
-    {"path": "services/api/tests/pocket_open_items.json", "intent": "Add rows 143-145. Leave row 136 PROPOSED.", "risk": "low", "behavior_change": "ledger"},
-    {"path": "services/api/tests/test_dim_reconcile_1.py", "intent": "Pre-registered acceptance, including J-45 CAM byte identity.", "risk": "low", "behavior_change": "none"},
+    {"path": "services/api/tests/test_dim_reconcile_1.py", "intent": "Pre-registered acceptance, including J-45 CAM byte identity. Row 136 stays PROPOSED.", "risk": "low", "behavior_change": "none"},
     {"path": "services/api/tests/test_ltb_j45_v5.py", "intent": "Dreadnought seeding now carries the flagged placeholder and still receives no v5 geometry.", "risk": "low", "behavior_change": "none"}
   ]
 }
