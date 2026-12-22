@@ -3,15 +3,210 @@
   "year": 1937,
   "serial_reference": "65260",
   "source": "John Arnold technical drawings",
+  "plate_thickness_ref": "flat_top_plate_thickness",
   "dimensions": {
-    "body_length": 20.0,
-    "upper_bout_width": 11.5,
-    "lower_bout_width": 15.625,
-    "waist_width": 11.0,
-    "scale_length": 25.4,
-    "soundhole_diameter": 4.0,
+    "body_length": [
+      {
+        "value": 20.210,
+        "unit": "in",
+        "provenance": "SOURCED",
+        "source": "Arnold 1937 D-28 #65260, DXF sha256_16 d9caa0f5091587a0 body / f8aae79fbf7b0495 section A-A",
+        "starting": true
+      },
+      {
+        "value": 20.0,
+        "unit": "in",
+        "provenance": "UNKNOWN",
+        "source": "previous martin_d28_1937 body_length; origin not traced",
+        "starting": false
+      }
+    ],
+    "upper_bout_width": [
+      {
+        "value": 11.551,
+        "unit": "in",
+        "provenance": "SOURCED",
+        "source": "Arnold 1937 D-28 #65260, DXF sha256_16 d9caa0f5091587a0 body / f8aae79fbf7b0495 section A-A",
+        "starting": true
+      }
+    ],
+    "lower_bout_width": [
+      {
+        "value": 15.624,
+        "unit": "in",
+        "provenance": "SOURCED",
+        "source": "Arnold 1937 D-28 #65260, DXF sha256_16 d9caa0f5091587a0 body / f8aae79fbf7b0495 section A-A",
+        "starting": true
+      }
+    ],
+    "waist_width": [
+      {
+        "value": 10.783,
+        "unit": "in",
+        "provenance": "SOURCED",
+        "source": "Arnold 1937 D-28 #65260, DXF sha256_16 d9caa0f5091587a0 body / f8aae79fbf7b0495 section A-A",
+        "starting": true
+      },
+      {
+        "value": 11.0,
+        "unit": "in",
+        "provenance": "UNKNOWN",
+        "source": "previous martin_d28_1937 waist_width; origin not traced",
+        "starting": false
+      }
+    ],
+    "scale_length": [
+      {
+        "value": 25.402,
+        "unit": "in",
+        "provenance": "SOURCED",
+        "source": "Arnold 1937 D-28 #65260, DXF sha256_16 d9caa0f5091587a0 body / f8aae79fbf7b0495 section A-A",
+        "starting": true
+      }
+    ],
+    "soundhole_diameter": [
+      {
+        "value": 3.800,
+        "unit": "in",
+        "provenance": "SOURCED",
+        "source": "Arnold 1937 D-28 #65260, DXF sha256_16 d9caa0f5091587a0 body / f8aae79fbf7b0495 section A-A; drawn outline circle",
+        "starting": true
+      },
+      {
+        "value": 4.0,
+        "unit": "in",
+        "provenance": "UNKNOWN",
+        "source": "previous martin_d28_1937 soundhole_diameter; origin not traced",
+        "starting": false
+      }
+    ],
+    "rosette_ring_inner": [
+      {
+        "value": 4.05,
+        "unit": "in",
+        "provenance": "SOURCED",
+        "source": "Arnold 1937 D-28 #65260, DXF sha256_16 d9caa0f5091587a0 body / f8aae79fbf7b0495 section A-A; rosette ring",
+        "starting": true
+      }
+    ],
+    "rosette_ring_middle": [
+      {
+        "value": 4.10,
+        "unit": "in",
+        "provenance": "SOURCED",
+        "source": "Arnold 1937 D-28 #65260, DXF sha256_16 d9caa0f5091587a0 body / f8aae79fbf7b0495 section A-A; rosette ring",
+        "starting": true
+      }
+    ],
+    "rosette_ring_outer": [
+      {
+        "value": 4.15,
+        "unit": "in",
+        "provenance": "SOURCED",
+        "source": "Arnold 1937 D-28 #65260, DXF sha256_16 d9caa0f5091587a0 body / f8aae79fbf7b0495 section A-A; rosette ring",
+        "starting": true
+      }
+    ],
+    "x_brace_from_neck_end": [
+      {
+        "value": 9.383,
+        "unit": "in",
+        "provenance": "SOURCED",
+        "source": "Arnold 1937 D-28 #65260, DXF sha256_16 d9caa0f5091587a0 body / f8aae79fbf7b0495 section A-A; X crossing from the neck end of the body",
+        "starting": true
+      }
+    ],
+    "x_brace_leg_angle_to_centreline": [
+      {
+        "value": 48.3,
+        "unit": "deg",
+        "provenance": "SOURCED",
+        "source": "Arnold 1937 D-28 #65260, DXF sha256_16 d9caa0f5091587a0 body / f8aae79fbf7b0495 section A-A; each leg to the centreline",
+        "starting": true
+      }
+    ],
+    "x_brace_width": [
+      {
+        "value": 0.312,
+        "unit": "in",
+        "provenance": "SOURCED",
+        "source": "Arnold 1937 D-28 #65260, DXF sha256_16 d9caa0f5091587a0 body / f8aae79fbf7b0495 section A-A",
+        "starting": true
+      }
+    ],
+    "x_brace_from_soundhole_edge": [
+      {
+        "value": 1.0,
+        "unit": "in",
+        "provenance": "SOURCED",
+        "source": "secondary, forum record: about 1 in from soundhole edge (1934 original). Measuring convention: soundhole edge to X centre.",
+        "starting": false
+      },
+      {
+        "value": 1.875,
+        "unit": "in",
+        "provenance": "SOURCED",
+        "source": "secondary, forum record: about 1-7/8 in from soundhole edge (after late 1938). Measuring convention: soundhole edge to X centre.",
+        "starting": false
+      }
+    ],
+    "fingerboard_width_at_nut": [
+      {
+        "value": 1.750,
+        "unit": "in",
+        "provenance": "SOURCED",
+        "source": "Arnold 1937 D-28 #65260, DXF sha256_16 d9caa0f5091587a0 body / f8aae79fbf7b0495 section A-A",
+        "starting": true
+      }
+    ],
+    "fingerboard_width_at_17_75": [
+      {
+        "value": 2.250,
+        "unit": "in",
+        "provenance": "SOURCED",
+        "source": "Arnold 1937 D-28 #65260, DXF sha256_16 d9caa0f5091587a0 body / f8aae79fbf7b0495 section A-A; 17.75 in from the nut",
+        "starting": true
+      }
+    ],
+    "fingerboard_width_at_fret_12": [
+      {
+        "value": 2.108,
+        "unit": "in",
+        "provenance": "DERIVED",
+        "source": "linear taper from 1.750 in at the nut to 2.250 in at 17.75 in, at fret 12 on scale 25.402 in",
+        "starting": true
+      }
+    ],
+    "bridge_pin_outer_to_outer": [
+      {
+        "value": 2.150,
+        "unit": "in",
+        "provenance": "SOURCED",
+        "source": "Arnold 1937 D-28 #65260, DXF sha256_16 d9caa0f5091587a0 body / f8aae79fbf7b0495 section A-A",
+        "starting": true
+      }
+    ],
+    "bridge_pin_pitch": [
+      {
+        "value": 0.430,
+        "unit": "in",
+        "provenance": "SOURCED",
+        "source": "Arnold 1937 D-28 #65260, DXF sha256_16 d9caa0f5091587a0 body / f8aae79fbf7b0495 section A-A",
+        "starting": true
+      }
+    ],
+    "plate_thickness_drawn": [
+      {
+        "value": 0.094,
+        "unit": "in",
+        "provenance": "SOURCED",
+        "source": "Arnold 1937 D-28 #65260, DXF sha256_16 d9caa0f5091587a0 body / f8aae79fbf7b0495 section A-A; drawn nominal, all three plates",
+        "starting": false
+      }
+    ],
     "total_length": 30.4375
   },
+  "x_brace_distance_convention": "soundhole edge to X centre",
   "side_profile_raw": {
     "0.0": 3.75,
     "3.0": 3.74,
@@ -72,6 +267,9 @@
     "Side profile excludes top/back thickness",
     "Kerfing adds ~0.25\" to side depth",
     "Drawing by John Arnold",
-    "Reference: 1937 D-28 Serial #65260"
+    "Reference: 1937 D-28 Serial #65260",
+    "Plate thickness for building resolves from flat_top_plate_thickness. The drawn 0.094 in is a non-starting sourced variant.",
+    "total_length 30.4375 is unchanged. 004K's reading conflicts with the DXF rim length; see the pocket ledger.",
+    "X distance convention for the era variants: soundhole edge to X centre."
   ]
 }

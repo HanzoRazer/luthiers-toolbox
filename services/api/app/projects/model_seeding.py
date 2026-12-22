@@ -113,6 +113,18 @@ def create_design_state_from_model_id(model_id: str) -> "Optional[InstrumentProj
     # Build BodyConfig from model-specific defaults (GEN-2)
     body_config = _build_body_config_from_model(model_id, model_info, category_value)
     custom_data = None
+    if model_id == "dreadnought":
+        from ..instrument_geometry.dimension_variant import starting_variant
+
+        width = starting_variant(model_info["body_width_mm"], "dreadnought.body_width_mm")
+        length = starting_variant(model_info["body_length_mm"], "dreadnought.body_length_mm")
+        custom_data = {
+            "body_size": {
+                "width_mm": width,
+                "length_mm": length,
+                "flag": model_info["body_size_flag"],
+            }
+        }
     if model_id == "j_45":
         from ..instrument_geometry.body.j45_v5 import (
             J45_STARTING_GEOMETRY_KEY,

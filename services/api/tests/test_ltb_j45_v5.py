@@ -155,7 +155,11 @@ def test_other_styles_and_saved_projects_do_not_receive_v5() -> None:
     assert dreadnought is not None
     assert dreadnought.body_config is not None
     assert dreadnought.body_config.acoustic_body_style_id == "dreadnought"
-    assert dreadnought.custom_data is None
+    assert dreadnought.custom_data is not None
+    assert dreadnought.custom_data["body_size"]["flag"] == "PLACEHOLDER"
+    assert dreadnought.custom_data["body_size"]["width_mm"]["provenance"] == "PLACEHOLDER"
+    assert dreadnought.custom_data["body_size"]["length_mm"]["provenance"] == "PLACEHOLDER"
+    assert "j45_starting_geometry" not in dreadnought.custom_data
     assert starting_geometry_for_project(dreadnought) is None
     saved = InstrumentProjectData(
         instrument_type=InstrumentCategory.ACOUSTIC_GUITAR,

@@ -1,0 +1,31 @@
+{
+  "id": "flat_top_plate_thickness",
+  "note": "Build-time value: the bench sets the final thickness. Models reference this entry; they do not copy the numbers.",
+  "top_mm": [
+    {
+      "value": 2.4,
+      "unit": "mm",
+      "provenance": "MEASURED",
+      "source": "Ross Echols, pre-war-style 12-fret dreadnought built under Ken Bailey, Asheville NC (2026)",
+      "starting": true
+    }
+  ],
+  "back_mm": [
+    {
+      "value": 2.6,
+      "unit": "mm",
+      "provenance": "MEASURED",
+      "source": "Ross Echols, pre-war-style 12-fret dreadnought built under Ken Bailey, Asheville NC (2026)",
+      "starting": true
+    }
+  ],
+  "sides_before_bending_mm": [
+    {
+      "value": 2.2,
+      "unit": "mm",
+      "provenance": "MEASURED",
+      "source": "Ross Echols, pre-war-style 12-fret dreadnought built under Ken Bailey, Asheville NC (2026)",
+      "starting": true
+    }
+  ]
+}
