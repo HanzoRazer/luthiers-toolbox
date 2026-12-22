@@ -15,6 +15,7 @@ class Studio:
         root.geometry("1250x850")
         root.minsize(950,700)
         self.values={p.profile_id:dict(p.defaults) for p in PROFILES}
+        self.sources={}
         self.profile=next((p for p in PROFILES if p.kind == 'source_mold'), PROFILES[0])
         self.design=None
         self.parts=[]
@@ -105,18 +106,32 @@ class Studio:
                 "margin":"Frame margin (mm)"}
         keys=list(labels) if self.profile.kind=="parametric" else ["clearance","margin"]
         if self.profile.kind=="source_mold":keys=["clearance"]
+        if self.profile.kind=="local_mold_review":
+            keys=[]
+            ttk.Button(self.fields,text="Load original OM mold DXF",command=self.choose_source).pack(fill="x",pady=4)
+            ttk.Label(self.fields,text=Path(self.sources[self.profile.profile_id]).name if self.profile.profile_id in self.sources else "No source drawing loaded",wraplength=300).pack(anchor="w")
         for k in keys:
             self.input[k]=tk.StringVar(value=str(self.values[self.profile.profile_id][k]))
             self.entry(self.fields,labels[k],self.input[k])
         description={"parametric":"Illustrative dimensions; not an authoritative outline.",
                      "source_body":"Plan body perimeter, not original mold hardware. Source scale corrected 25.4×; no forced scaling.",
-                     "source_mold":"Source mold cavity, original exterior and hardware; original body clearance unknown."}
+                     "source_mold":"Source mold cavity, original exterior and hardware; original body clearance unknown.",
+                     "local_mold_review":"Local source mold (1 drawing unit = 1 mm); fixed cavity and original halves. No inferred holes, cutter paths or machining authorization."}
         self.source.set(f"{self.profile.instrument.qualified} | {self.profile.instrument.category} | {self.profile.source} | {description[self.profile.kind]} | {WARNING}")
         has_source_mold=self.profile.kind=="source_mold"
         self.notch_control.configure(state="normal" if has_source_mold else "disabled")
         self.sim_button.configure(state="normal" if has_source_mold else "disabled")
         self.nc_button.configure(state="normal" if has_source_mold else "disabled")
         self.view.configure(values=("assembled","body","cavity","frame","separated","cutter") if has_source_mold else ("assembled","body","cavity","frame","separated"))
+        if self.profile.kind=="local_mold_review":
+            self.view.configure(values=("assembled","cavity","separated"))
+
+    def choose_source(self):
+        if self.profile.kind!="local_mold_review":return
+        path=filedialog.askopenfilename(title="Select OMmod_mould.dxf",filetypes=[("DXF drawing","*.dxf")])
+        if not path:return
+        self.sources[self.profile.profile_id]=path
+        self.load_fields();self.refresh()
 
     def change_profile(self,_=None):
         self.values[self.profile.profile_id].update({k:v.get() for k,v in self.input.items()})
@@ -135,7 +150,7 @@ class Studio:
         self.design=None;self.parts=[]
         try:
             values=dict(self.values[self.profile.profile_id],**{k:float(v.get()) for k,v in self.input.items()})
-            design=build(self.profile.profile_id,values)
+            design=build(self.profile.profile_id,values,source_path=self.sources.get(self.profile.profile_id))
             mode=self.mode.get()
             if mode in ("separated","cutter"):
                 self.parts=separate(design,float(self.gap.get()),self.notched.get(),float(self.fit.get()))
@@ -146,6 +161,8 @@ class Studio:
             a,b,c,d=bounds(design.body)
             e,f,g,h=bounds(design.cavity)
             summary=f"Reference: {c-a:.3f} × {d-b:.3f} mm\nCavity: {g-e:.3f} × {h-f:.3f} mm\nSource features: {len(design.circles)} circles, {len(design.guides)} guides"
+            if self.profile.kind=="local_mold_review":
+                summary=f"Source mold cavity: {g-e:.3f} × {h-f:.3f} mm\nOriginal half outlines: 2 × 2301 vertices\nNo hardware interpreted; seam mismatch retained. Review only."
             if self.profile.kind=="source_mold":
                 for item in self.profile.landmarks:
                     width=station_width(design.cavity,item["y"]) if design.clearance else item["width"]

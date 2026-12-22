@@ -4,7 +4,7 @@
   "coverage_min": 1.0,
   "patch_id": "instrument-mold-studio-python",
   "title": "Instrument Mold Studio Python beta migration",
-  "intent": "Add standalone Python/Tk instrument mold review beta with exact existing registry/catalog references, Studio-scoped mold profiles, source geometry, review exports and simulation; preserve Site and existing production paths.",
+  "intent": "Add standalone Python/Tk instrument mold review beta with exact existing registry/catalog references, Studio-scoped mold profiles, source geometry, review exports and simulation; add hash-pinned local OM source review without redistributing the drawing; preserve Site and existing production paths.",
   "change_type": "feature",
   "behavior_change": "New offline review utility only",
   "risk_level": "high",
@@ -23,18 +23,20 @@
       "scripts/instrument_mold_studio/geometry.py",
       "scripts/instrument_mold_studio/identity.py",
       "scripts/instrument_mold_studio/mold_profiles.json",
+      "scripts/instrument_mold_studio/om_source.py",
       "scripts/instrument_mold_studio/test_identity.py",
+      "scripts/instrument_mold_studio/test_om_source.py",
       "scripts/instrument_mold_studio/test_studio.py",
       "scripts/instrument_mold_studio/ui.py"
     ]
   },
   "diff_articulation": {
-    "what_changed": "Add standalone Python/Tk instrument mold review beta with exact existing registry/catalog references, Studio-scoped mold profiles, source geometry, review exports and simulation; preserve Site and existing production paths.",
+    "what_changed": "Add standalone Python/Tk instrument mold review beta with exact existing registry/catalog references, Studio-scoped mold profiles, source geometry, review exports and simulation; add hash-pinned local OM source review without redistributing the drawing; preserve Site and existing production paths.",
     "why_not_redundant": "Existing Site is hosted JavaScript. Port uses existing repository instrument authorities rather than registering duplicate instruments. Mold profiles and review exports are distinct and scope-qualified; no production generator changes."
   },
   "verification": {
     "commands_run": [
-      "python -m unittest scripts.instrument_mold_studio.test_studio scripts.instrument_mold_studio.test_identity -v",
+      "LTB_OM_MOULD_DXF=<private local OMmod_mould.dxf path> python -m unittest scripts.instrument_mold_studio.test_studio scripts.instrument_mold_studio.test_identity scripts.instrument_mold_studio.test_om_source -v",
       "python -m compileall -q scripts/instrument_mold_studio",
       "python scripts/ci/check_cbsp21_gate.py --changed-files <complete PR diff paths> (isolated verification checkout)",
       "python scripts/ci/check_cbsp21_patch_input.py --base 5b694c8 --head HEAD (isolated verification checkout)"
@@ -90,8 +92,20 @@
       "behavior_change": "New offline review functionality with existing repository identity references"
     },
     {
+      "path": "scripts/instrument_mold_studio/om_source.py",
+      "intent": "Python Studio migration: om_source.py",
+      "risk": "high",
+      "behavior_change": "New offline review functionality with existing repository identity references"
+    },
+    {
       "path": "scripts/instrument_mold_studio/test_identity.py",
       "intent": "Python Studio migration: test_identity.py",
+      "risk": "low",
+      "behavior_change": "New offline review functionality with existing repository identity references"
+    },
+    {
+      "path": "scripts/instrument_mold_studio/test_om_source.py",
+      "intent": "Python Studio migration: test_om_source.py",
       "risk": "low",
       "behavior_change": "New offline review functionality with existing repository identity references"
     },

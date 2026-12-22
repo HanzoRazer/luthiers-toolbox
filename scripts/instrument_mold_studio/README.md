@@ -9,7 +9,7 @@ From the repository root with Python 3.11+ and the API environment activated:
 
 ```sh
 python -m scripts.instrument_mold_studio
-python -m unittest scripts.instrument_mold_studio.test_studio scripts.instrument_mold_studio.test_identity -v
+python -m unittest scripts.instrument_mold_studio.test_studio scripts.instrument_mold_studio.test_identity scripts.instrument_mold_studio.test_om_source -v
 ```
 
 Requires Tk (standard Windows Python installer option), numpy and ezdxf (already
@@ -28,8 +28,9 @@ Toolbox authorities, not a parallel instrument registry:
 | `instrument_model_registry:j_45` | `j_45_brunel_2009_v5` | Gibson J-45 source mold; native geometry, pins, fit, cutter centers and offline CAM review |
 | `instrument_model_registry:dreadnought` | `dreadnought_study_d_profile` | Generic D-profile dimensional study; adjustable outline and review halves |
 | `body_catalog:martin_d28` | `martin_d28_1937_65260_arnold` | 1937 Martin D-28, serial #65260; 217-edge plan outline, no inferred hardware |
+| `instrument_model_registry:om_000` | `om_000_grellier_2007_modified_mold` | Martin OM-28 style Grellier source mold, local DXF review only |
 
-All four profiles are classified as `acoustic_guitar`. The body catalog's
+All five profiles are classified as `acoustic_guitar`. The body catalog's
 `acoustic` category is explicitly mapped to that classification; its
 `martin_d28` key is **not** a runtime InstrumentModelId. The two generic
 dreadnought studies share the repository's existing generic STUB identity
@@ -80,6 +81,61 @@ DXF compatibility layer, explicit mm, closed polylines, preserved bulges and
 layers are never toolpaths. SVG uses native arc commands and a 100 mm scale.
 Individual separated files retain shared layout coordinates. The UI allows
 review NC text only with a fresh simulation and explicit acknowledgement.
+
+## OM source review (local drawing required)
+
+The attached folder named "Gibson OM _Project" is the misnamed Grellier 2007
+Martin OM-28-style asset folder already identified in `specs/martin_om28.json`.
+Its canonical identity is `om_000` (`acoustic_guitar`), present in the runtime
+enum, model registry and body catalog. Never register Gibson OM or a new
+Martin OM identity. The profile is a mold revision, not a second instrument.
+
+| Archive file | Evidence role |
+|---|---|
+| OMmod_mould.dxf | Selected outside mold source; R12 unitless, 215 DEFPOINTS polylines, four 2301-vertex closed mold halves |
+| OM MDF mod.dxf | Alternate MDF tooling layout, 83 DEFPOINTS polylines; modified features, not interchangeable with the selected source |
+| OM_acoustic_guitar (2).dxf | Full mm construction drawing, not an isolated mold contour |
+| OM_acoustic_guitar_en (1).pdf | Grellier 2007 plan, 03/2008 version, 492 x 381 mm body dimensions |
+| OM_Graduation_* and OM_CNC_Checklists_with_Blanks.* | Supporting graduation/checklist documents; not perimeter authority |
+
+Select **Martin OM-28 — Grellier 2007 modified mold (local DXF review)**.
+Extract the original archive locally and use **Load original OM mold DXF**.
+The loader requires the exact reviewed source SHA-256 (see `om_source.py`),
+then validates handles 137 and 139 as the two opposed 2301-vertex closed
+polylines; cavity chain indices 1211–2217 inclusive. Other nested contours,
+lettering, diamonds and alternate block shapes are not inferred as holes,
+hardware or cut paths. The two native half profiles are reoriented into a
+common +Y-tail, X-lateral frame with the neck cavity endpoint as datum, using
+translation and orthogonal rotation only. All original half edge lengths
+are preserved; the halves match under reflection to within 1e-8 mm.
+The assembled closed cavity has 2012 points, length 491.957431 mm and width
+380.676656 mm. The unitless source is interpreted 1 drawing unit = 1 mm based
+on the plan dimensions. No arbitrary scale factor is applied. The original
+source's very small off-seam excursions (about 0.003442 mm per half) are kept
+rather than snapped/healed; seam fit remains an inspection item.
+
+The registry's nominal 495 x 384 mm model dimensions, the catalog's
+499.6 x 397.6 mm extraction, the construction plan's 492 x 381 mm and the
+mold contour dimensions are distinct evidence, not interchangeable.
+No authority or plan dimensions have been overwritten. The cavity is not
+claimed to be the finished body perimeter. The primary mold drawing also
+contains open nested profiles measuring about 485.958 and 480.358 mm along
+the longitudinal axis; they are not used as cavity authority.
+
+The OM entry supports assembled, cavity and separated-half DXF/SVG review
+exports, fixed original cavity clearance and adjustable separation gap.
+Clearance adjustment, cutter compensation, hardware, pin fit and review NC
+are explicitly unavailable until those geometries and source clearance are
+determined. The original source is not copied into the repository: the
+existing specification identifies the source plan as CC BY-NC-SA. Authorship,
+file hash and review-only warning travel with the review export. This change
+does not establish commercial permission or manufacturing approval. Source
+is session-local; reopening the Studio requires loading the DXF again.
+
+For the asset-backed test, set the environment variable
+`LTB_OM_MOULD_DXF` to the original local DXF path before running the unittest
+command. Without this private input, the exact-source test explicitly skips;
+the missing/wrong-source and identity tests still run.
 
 ## Limitations and parity
 

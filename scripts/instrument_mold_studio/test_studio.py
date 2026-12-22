@@ -18,8 +18,10 @@ REFERENCE = J45.geometry_data
 
 class MoldTests(unittest.TestCase):
     def test_model_registry_and_measurements(self):
-        self.assertEqual(len(PROFILES),4)
+        self.assertEqual(len(PROFILES),5)
         for profile in PROFILES:
+            if profile.kind == "local_mold_review":
+                continue  # separate fixture-backed test in test_om_source
             d=build(profile.profile_id,profile.defaults)
             self.assertEqual(len(d.halves),2)
             self.assertEqual(len(d.circles),26 if profile.kind=="source_mold" else 0)

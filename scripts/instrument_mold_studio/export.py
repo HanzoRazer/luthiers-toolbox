@@ -9,6 +9,8 @@ from .geometry import WARNING,bounds,bulges,sample,simple,arc_info
 def entities(design,mode,parts,selection,notched):
     if selection not in ("both","left","right"):
         raise ValueError("Unknown half selection")
+    if design.profile.kind == "local_mold_review" and (mode not in ("assembled","cavity","separated") or notched):
+        raise ValueError("OM source review supports only cavity and original mold halves")
     loops=[]
     circles=[]
     lines=[]
@@ -52,7 +54,7 @@ def dxf_export(path,design,mode,parts=(),selection="both",notched=False):
     loops,circles,lines,arcs=entities(design,mode,parts,selection,notched)
     doc=create_document("R2000")
     msp=doc.modelspace()
-    tail=1 if design.profile.kind=="source_mold" and mode in ("assembled","separated","cutter") else -1
+    tail=1 if (design.profile.kind=="local_mold_review" or (design.profile.kind=="source_mold" and mode in ("assembled","separated","cutter"))) else -1
     def layer(name):
         if name not in doc.layers:
             doc.layers.new(name)
@@ -96,6 +98,11 @@ def dxf_export(path,design,mode,parts=(),selection="both",notched=False):
                              "ALREADY COMPENSATED - DO NOT COMPENSATE AGAIN" if mode=="cutter" else "REFERENCE AND GUIDE LAYERS ARE NOT TOOLPATHS")):
         msp.add_text(line,dxfattribs={**layer("REVIEW_ONLY"),"height":5,
                                      "insert":(round(xmin,3),round(tail*y+8*i,3))})
+    if design.profile.kind == "local_mold_review":
+        from .om_source import OM_ATTRIBUTION, OM_SHA256
+        for i,line in enumerate((OM_ATTRIBUTION, "SOURCE SHA256 "+OM_SHA256), start=5):
+            msp.add_text(line,dxfattribs={**layer("REVIEW_ONLY"),"height":5,
+                                         "insert":(round(xmin,3),round(tail*y+8*i,3))})
     doc.saveas(path)
 
 
@@ -108,6 +115,9 @@ def svg_export(path,design,mode,parts=(),selection="both",notched=False):
              f'<title>{escape(design.profile.label)} - {WARNING}</title>',
              f'<desc>PROFILE {escape(design.profile.qualified_id)} | REF {escape(design.profile.instrument.qualified)}</desc>',
              f'<text x="{x+5}" y="{y+12}" font-size="7">{WARNING}</text>']
+    if design.profile.kind == "local_mold_review":
+        from .om_source import OM_ATTRIBUTION, OM_SHA256
+        content.append(f'<metadata>{escape(OM_ATTRIBUTION)} | SOURCE SHA256 {OM_SHA256}</metadata>')
     for name,vertices in loops:
         d=f"M{vertices[0][0]} {vertices[0][1]}"
         for a,b in zip(vertices,vertices[1:]+vertices[:1]):

@@ -29,6 +29,7 @@ class IdentityTests(unittest.TestCase):
             "dreadnought_study_d_profile": (REGISTRY, "dreadnought"),
             "j_45_brunel_2009_v5": (REGISTRY, "j_45"),
             "martin_d28_1937_65260_arnold": (CATALOG, "martin_d28"),
+            "om_000_grellier_2007_modified_mold": (REGISTRY, "om_000"),
         }
         self.assertEqual({p.profile_id: (p.instrument.namespace, p.instrument.key) for p in PROFILES}, expected)
         for p in PROFILES:
@@ -52,13 +53,13 @@ class IdentityTests(unittest.TestCase):
         self.assertNotEqual(a.label, b.label)
 
     def test_old_ids_and_bare_repository_ids_fail_closed(self):
-        for key in ("d305", "j45", "gibson_j45", "d", "martin", "j_45", "dreadnought", "martin_d28"):
+        for key in ("d305", "j45", "gibson_j45", "d", "martin", "j_45", "dreadnought", "martin_d28", "om_000", "gibson_om"):
             with self.subTest(key=key):
                 with self.assertRaises(ProfileIdentityError):
                     resolve_profile(key)
                 with self.assertRaises(ProfileIdentityError):
                     build(key, PROFILES[0].defaults)
-        for key in ("d305", "j45", "gibson_j45", "d", "martin", "martin_d28", "J_45", "missing"):
+        for key in ("d305", "j45", "gibson_j45", "d", "martin", "martin_d28", "J_45", "missing", "gibson_om", "om"):
             with self.subTest(key=key), self.assertRaises(ProfileIdentityError):
                 resolve_instrument({"namespace": REGISTRY, "key": key}, self.models, self.bodies, self.enum)
 
@@ -103,6 +104,8 @@ class IdentityTests(unittest.TestCase):
             ("j_45_brunel_2009_v5", lambda r: r["geometry_data"]["halves"][0]["cavity"][0].__setitem__(0, 12345)),
             ("martin_d28_1937_65260_arnold", lambda r: r["geometry_data"].__setitem__("sha256", "0"*64)),
             ("dreadnought_study_305", lambda r: r.__setitem__("geometry_data", {})),
+            ("om_000_grellier_2007_modified_mold", lambda r: r["evidence"].__setitem__("handles", ["79","7A"])),
+            ("om_000_grellier_2007_modified_mold", lambda r: r.__setitem__("geometry_data", {})),
         ):
             with self.subTest(key=key):
                 data = deepcopy(self.data)

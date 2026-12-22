@@ -197,11 +197,20 @@ class Design:
     pin_web: float = math.inf
 
 
-def build(profile_id, p):
+def build(profile_id, p, *, source_path=None):
     profile = resolve_profile(profile_id)
     clearance=check(float(p["clearance"]),0,10,"Clearance")
     margin=check(float(p["margin"]),15,150,"Margin")
     kind=profile.kind
+    if kind=="local_mold_review":
+        from .om_source import read_om_mold
+        if clearance != 0:
+            raise ValueError("OM source review uses the original fixed clearance; no offset authorized")
+        halves, cavity = read_om_mold(source_path)
+        xmin, ymin, xmax, ymax = bounds([v for half in halves for v in half])
+        frame = [(xmin, ymin), (xmax, ymin), (xmax, ymax), (xmin, ymax)]
+        # The source cavity is a mold interface, not an asserted finished body.
+        return Design(profile,0.,cavity,cavity,halves,frame,[],[],bulges(cavity))
     if kind=="source_mold":
         original=native_cavity(profile)
         body=sample(original)

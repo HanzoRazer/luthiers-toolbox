@@ -188,6 +188,25 @@ def verify_source(record: dict, ref: InstrumentReference, geom: Path, bodies: di
         if "geometry_data" in record or "evidence" in record:
             raise ProfileIdentityError("A dimensional study cannot declare source geometry authority")
         return
+    if kind == "local_mold_review":
+        from .om_source import OM_SOURCE, OM_SHA256, OM_HANDLES
+        expected = {"spec": "specs/martin_om28.json", "source_sha256": OM_SHA256,
+                    "handles": list(OM_HANDLES), "geometry_role": "outside_mold_cavity",
+                    "units": "mm_interpreted", "review_only": True}
+        if ((ref.namespace, ref.key, ref.category) != (REGISTRY, "om_000", "acoustic_guitar")
+                or record.get("source") != OM_SOURCE or record.get("evidence") != expected
+                or "geometry_data" in record):
+            raise ProfileIdentityError("OM local source binding mismatch")
+        spec = read_json(geom / expected["spec"])
+        provenance = spec.get("construction_source", {})
+        if (spec.get("model_id") != ref.key or provenance.get("author") != "C.Grellier"
+                or provenance.get("year") != 2007
+                or provenance.get("license") != "Creative Commons BY-NC-SA"
+                or Path(spec["dxf_assets"]["mould_template"]).name != OM_SOURCE):
+            raise ProfileIdentityError("OM existing instrument provenance mismatch")
+        if record.get("defaults") != {"clearance": 0, "margin": 50}:
+            raise ProfileIdentityError("OM local source review must use fixed geometry")
+        return
     data, evidence = record.get("geometry_data"), record.get("evidence")
     if not isinstance(data, dict) or not isinstance(evidence, dict):
         raise ProfileIdentityError("Source profile requires explicit geometry data and evidence")
