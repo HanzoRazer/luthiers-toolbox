@@ -1,0 +1,70 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "TYPESCRIPT_ESLINT_8_76_0_BUMP",
+  "title": "build(deps-dev): bump @typescript-eslint/eslint-plugin (and parser) from 8.75.0 to 8.76.0 in /packages/client",
+  "intent": "Lint-tooling currency, no advisory. Dependabot split this release into two PRs again: #571 (eslint-plugin) and #573 (parser). The plugin 8.76.0 peers @typescript-eslint/parser ^8.76.0, so #571 already resolves the parser and every internal to 8.76.0; #573 alone leaves the plugin at 8.75.0 and nests 8 duplicate packages under the parser (406 -> 414 entries). Per the owner rulings on #510/#511 and #563, this PR carries the whole family: the parser range is folded in here so the two declared ranges stay in lockstep and #573 becomes redundant. Dev-only: nothing from this family ships.",
+  "change_type": "chore",
+  "behavior_change": "Lockfile vs origin/main aac4718f (the merge base): 406 entries before and after, zero added, zero removed, TEN version-changed entries, all 8.75.0 -> 8.76.0: @typescript-eslint/eslint-plugin, parser, project-service, scope-manager, tsconfig-utils, type-utils, types, typescript-estree, utils, visitor-keys. typescript-estree 8.76.0 adds an OPTIONAL peer `tsrs >=7.1.0-beta.tsrs2` (experimental native backend; not installed, not configured here). Root: devDependencies @typescript-eslint/eslint-plugin ^8.75.0 -> ^8.76.0 (Dependabot) and @typescript-eslint/parser ^8.75.0 -> ^8.76.0 (folded in by hand; it is #573's only declared change). Two further moves in Dependabot's head were UNFORCED and reverted to main's versions: the nested typescript-estree/node_modules/minimatch 11.0.10 -> 11.0.18 and @isaacs/nonrecursive-glob-match 1.1.0 -> 1.1.9 -- typescript-estree's minimatch range did not change and main's versions satisfy it. 14 peer-flag-only entries and the `peer` key on the parser were also restored. Lint output on Dependabot's head is the same count as its siblings (34 errors / 6959 warnings), so the 8.76.0 rule fixes produce no net count change here; a per-diagnostic A/B was not run, so equal-and-opposite changes are not excluded.",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/typescript-eslint-8.76.0-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/typescript-eslint-8.76.0-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "packages/client/package.json moves devDependencies @typescript-eslint/eslint-plugin and @typescript-eslint/parser ^8.75.0 -> ^8.76.0. package-lock.json moves the ten family entries to 8.76.0 plus the two root ranges. minimatch, @isaacs/nonrecursive-glob-match and all peer flags are main's.",
+    "why_not_redundant": "Dependabot currency; this manifest exists because Dependabot cannot author one (CBSP21-NOBORROW-001). typescript-eslint-8.75.0-bump.json covers the previous bump. #573 is the other half of the same release and is superseded by this PR, not a second change."
+  },
+  "verification": {
+    "commands_run": [
+      "Lockfile enumerated as data from the git object store (every `packages` entry compared in full, base aac4718f vs Dependabot head 9b0962e2), never the diff view.",
+      "package-lock.json rebuilt = origin/main aac4718f's lockfile with only the listed entries taken from the Dependabot head, in main's key order and keeping main's `peer` keys; self-check asserts the result equals Dependabot's lockfile on every field except `peer` and the two reverted unforced entries (minimatch, @isaacs/nonrecursive-glob-match). json round-trip of main's lockfile is byte-exact.",
+      "Range check over the rebuilt lockfile (every dependencies / devDependencies / non-optional peerDependencies range resolved the way node resolves it, npm's own semver): 552 ranges, 0 unmet. Controls: main's lockfile 551 / 0 unmet; main's lockfile with @vue/shared forced to 3.5.44 reports 9 unmet.",
+      "Registry: integrity == `npm view <pkg>@<ver> dist.integrity` and resolved under registry.npmjs.org for every moved entry; no preinstall/install/postinstall scripts. All ten published by GitHub Actions OIDC with provenance (2026-12-14).",
+      "GitHub advisories (`gh api /advisories?ecosystem=npm&affects=<pkg>@<ver>`): 0 for @typescript-eslint/eslint-plugin old and new. Control jszip@3.6.0 returns 2.",
+      "CI on the Dependabot head 9b0962e2 (before this commit): lint-build PASS -- vue-tsc 87 errors vs ceiling 87, eslint 34 errors / 6959 warnings (ceilings 34 / 6967), vitest 62 files / 948 tests passed, 17 todo; both build-and-test jobs and the Railway client deploy PASS. The four sibling bump heads of this batch (#569, #570, #571, #572) all report the identical 87 and 34 / 6959, i.e. none of the four moved a count relative to the others; main's own lint-build was not re-run for comparison. Dependabot's head additionally carried the two unforced transitive moves that this commit reverts, so CI on this commit is the first run of the exact tree. No local A/B build or browser run was done for this bump: CI on the pushed head is the build/test evidence, and it re-runs on this commit.",
+      "py -3.11 scripts/ci/check_cbsp21_gate.py --changed-files <PR files> and scripts/ci/check_cbsp21_patch_input.py --base aac4718f run locally on this commit before push."
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/package.json",
+      "intent": "Declared version range bump.",
+      "risk": "low",
+      "behavior_change": "None beyond the declared range(s)."
+    },
+    {
+      "path": "packages/client/package-lock.json",
+      "intent": "Resolved tree for the bump.",
+      "risk": "low",
+      "behavior_change": "Ten @typescript-eslint entries 8.75.0 -> 8.76.0; new optional peer tsrs on typescript-estree. Dev-only. Unforced minimatch / nonrecursive-glob-match moves and peer-flag churn dropped."
+    },
+    {
+      "path": ".cbsp21/patches/typescript-eslint-8.76.0-bump.json",
+      "intent": "Per-PR CBSP21 patch manifest, hand-authored because Dependabot cannot write one.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-22-TYPESCRIPT-ESLINT-8-76-0",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Dev-only lint tooling; ten lockfile entries in lockstep; parser range folded in from #573 per owner ruling; no architectural surface."
+  }
+}
