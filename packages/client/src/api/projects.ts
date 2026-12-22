@@ -214,6 +214,33 @@ export async function putDesignState(
 /** POST /api/cam/guitar/acoustic/preview — a saved project's stored body. */
 export const PROJECT_BODY_PREVIEW_PATH = '/api/cam/guitar/acoustic/preview'
 
+export type ProjectMouldReview = {
+  operation: 'mould_review'
+  instrument_model_id: 'j_45'
+  emission_allowed: false
+} & ({
+  status: 'blocked'
+  reason: string
+} | {
+  status: 'available'
+  source_revision: string
+  units: 'mm'
+  datum: string
+  clearance_mm: number
+  cavity_width_mm: number
+  cavity_length_mm: number
+  hole_diameter_mm: number
+  view_box_mm: [number, number, number, number]
+  halves: Array<{
+    side: 'bass' | 'treble'
+    part: Array<[number, number]>
+    cavity: Array<[number, number]>
+    holes: Array<[number, number]>
+    width_mm: number
+    length_mm: number
+  }>
+})
+
 export interface ProjectBodyPreviewGeometry {
   ok: boolean
   project_id: string
@@ -234,6 +261,7 @@ export interface ProjectBodyPreviewGeometry {
     edited_fields?: string[]
   }
   svg?: string
+  mould_review?: ProjectMouldReview
   notes?: string[]
   evidence_class?: string | null
   provisional?: boolean
@@ -295,6 +323,7 @@ export async function previewProjectBody(projectId: string): Promise<ProjectBody
       style: 'j45',
       scale: 1,
       include_svg: true,
+      include_mould_review: true,
       project_id: projectId,
     }),
   })

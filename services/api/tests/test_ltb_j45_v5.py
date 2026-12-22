@@ -363,3 +363,63 @@ def test_project_preview_refuses_without_the_record_owner_scale_or_style(project
     assert _preview(client, project_id).status_code == 403
     who["principal"] = None
     assert _preview(client, project_id).status_code == 401
+
+
+def test_project_mould_review_reuses_the_existing_half_builder(projects) -> None:
+    from app.instrument_geometry.body.j45_mould import HOLE_DIAMETER_MM, SIDES, build_half
+    from app.instrument_geometry.body.j45_v5 import resolve_brunel_v5
+
+    client, _store, _who = projects
+    project_id = _create(client)
+    assert "mould_review" not in _preview(client, project_id).json()
+    response = _preview(client, project_id, include_mould_review=True)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    review = body["mould_review"]
+    assert review["status"] == "available"
+    assert review["instrument_model_id"] == "j_45"
+    assert review["operation"] == "mould_review" and review["emission_allowed"] is False
+    assert review["source_revision"] == BRUNEL_V5_REVISION
+    assert review["hole_diameter_mm"] == HOLE_DIAMETER_MM
+    assert review["clearance_mm"] == body["mold_cavity"]["clearance_mm"] == 0
+    assert review["cavity_width_mm"] == body["mold_cavity"]["width_mm"]
+    assert review["cavity_length_mm"] == body["mold_cavity"]["length_mm"]
+    resolved = resolve_brunel_v5()
+    for side, half in zip(SIDES, review["halves"], strict=True):
+        canonical = build_half(resolved, side)
+        assert half["side"] == side
+        assert half["part"] == [list(p) for p in canonical.part]
+        assert half["cavity"] == [list(p) for p in canonical.cavity]
+        assert half["holes"] == [list(p) for p in canonical.holes]
+    assert "gcode" not in review and "toolpath" not in review
+
+
+def test_edited_project_mould_review_refuses_without_building_fixture(projects, monkeypatch) -> None:
+    client, store, _who = projects
+    project_id = _create(client)
+    _record(store, project_id)["soundhole_center_y_mm"] = 150.0
+
+    def must_not_build(*args, **kwargs):
+        pytest.fail("Edited project must not use the fixed drawing fixture")
+
+    monkeypatch.setattr("app.instrument_geometry.body.j45_mould.build_half", must_not_build)
+    response = _preview(client, project_id, include_mould_review=True)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["geometry_source"]["status"] == "edited_from_drawing"
+    assert body["mould_review"]["status"] == "blocked"
+    assert body["mould_review"]["emission_allowed"] is False
+    assert "halves" not in body["mould_review"]
+
+
+def test_mould_review_cannot_be_unscoped_or_reassigned(projects) -> None:
+    client, _store, who = projects
+    response = client.post("/api/cam/guitar/acoustic/preview",
+                           json={"style": "j45", "include_mould_review": True})
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "MOULD_PROJECT_REQUIRED"
+    project_id = _create(client)
+    assert _preview(client, project_id, include_mould_review=True, scale=0.5).status_code == 422
+    assert _preview(client, project_id, include_mould_review=True, style="om_000").status_code == 422
+    who["principal"] = None
+    assert _preview(client, project_id, include_mould_review=True).status_code == 401

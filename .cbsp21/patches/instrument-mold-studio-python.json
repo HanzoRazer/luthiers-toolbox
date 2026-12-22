@@ -3,123 +3,88 @@
   "schema_version": "cbsp21_patch_input_v1",
   "coverage_min": 1.0,
   "patch_id": "instrument-mold-studio-python",
-  "title": "Instrument Mold Studio Python beta migration",
-  "intent": "Add standalone Python/Tk instrument mold review beta with exact existing registry/catalog references, Studio-scoped mold profiles, source geometry, review exports and simulation; add hash-pinned local OM source review without redistributing the drawing; preserve Site and existing production paths.",
+  "title": "Integrate instrument mold review with existing generator workspace",
+  "intent": "Replace proposed standalone mold utility with an integrated, non-emitting J-45 review in the existing instrument project acoustic generator path; record staged identity/source/CAM integration.",
   "change_type": "feature",
-  "behavior_change": "New offline review utility only",
-  "risk_level": "high",
-  "risk_notes": "Offline review tool creates CAD and generic review NC; no manufacturing authorization or production route change. Full parity, GUI and machine validation remain pending. Original Site retained.",
+  "behavior_change": "Opt-in saved J-45 project preview includes native canonical fixture; no manufacturing emission.",
+  "risk_level": "medium",
+  "risk_notes": "Preview only. Full checkout/API/frontend validation pending; no new readiness, machine output or production authorization.",
   "base_sha": "c0c55cecaa9e23988e3d78e423ce4c854dbdbc3b",
   "scope": {
     "paths_in_scope": [
-      "scripts/instrument_mold_studio"
+      "services/api/app/generators/acoustic_j45_adapter.py",
+      "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "services/api/tests/test_ltb_j45_v5.py",
+      "packages/client/src/api/projects.ts",
+      "packages/client/src/instrument-workspace/hub",
+      "docs/dev-orders/LTB-MOULD-INTEGRATION-001.md"
     ],
     "files_expected_to_change": [
-      "scripts/instrument_mold_studio/README.md",
-      "scripts/instrument_mold_studio/__init__.py",
-      "scripts/instrument_mold_studio/__main__.py",
-      "scripts/instrument_mold_studio/cam.py",
-      "scripts/instrument_mold_studio/export.py",
-      "scripts/instrument_mold_studio/geometry.py",
-      "scripts/instrument_mold_studio/identity.py",
-      "scripts/instrument_mold_studio/mold_profiles.json",
-      "scripts/instrument_mold_studio/om_source.py",
-      "scripts/instrument_mold_studio/test_identity.py",
-      "scripts/instrument_mold_studio/test_om_source.py",
-      "scripts/instrument_mold_studio/test_studio.py",
-      "scripts/instrument_mold_studio/ui.py"
+      "services/api/app/generators/acoustic_j45_adapter.py",
+      "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "services/api/tests/test_ltb_j45_v5.py",
+      "packages/client/src/api/projects.ts",
+      "packages/client/src/instrument-workspace/hub/ProjectBodyPreview.vue",
+      "packages/client/src/instrument-workspace/hub/ProjectBodyPreview.spec.ts",
+      "docs/dev-orders/LTB-MOULD-INTEGRATION-001.md"
     ]
   },
   "diff_articulation": {
-    "what_changed": "Add standalone Python/Tk instrument mold review beta with exact existing registry/catalog references, Studio-scoped mold profiles, source geometry, review exports and simulation; add hash-pinned local OM source review without redistributing the drawing; preserve Site and existing production paths.",
-    "why_not_redundant": "Existing Site is hosted JavaScript. Port uses existing repository instrument authorities rather than registering duplicate instruments. Mold profiles and review exports are distinct and scope-qualified; no production generator changes."
+    "what_changed": "Replace proposed standalone mold utility with an integrated, non-emitting J-45 review in the existing instrument project acoustic generator path; record staged identity/source/CAM integration.",
+    "why_not_redundant": "Reuse stored project geometry preview and existing j45_mould.build_half, not new geometry or G-code generator. Remove all standalone prototype files from proposed merge."
   },
   "verification": {
     "commands_run": [
-      "LTB_OM_MOULD_DXF=<private local OMmod_mould.dxf path> python -m unittest scripts.instrument_mold_studio.test_studio scripts.instrument_mold_studio.test_identity scripts.instrument_mold_studio.test_om_source -v",
-      "python -m compileall -q scripts/instrument_mold_studio",
-      "python scripts/ci/check_cbsp21_gate.py --changed-files <complete PR diff paths> (isolated verification checkout)",
-      "python scripts/ci/check_cbsp21_patch_input.py --base 5b694c8 --head HEAD (isolated verification checkout)"
+      "python -m compileall -q <changed Python files>",
+      "Isolated adapter dispatch and refusal harness (mock fixture builder; no real app boot)",
+      "CBSP21 gate and patch input gate against complete isolated PR diff"
+    ],
+    "pending": [
+      "Full TestClient, Vue tests/TS typecheck, full CI and GUI"
     ]
   },
   "files": [
     {
-      "path": "scripts/instrument_mold_studio/README.md",
-      "intent": "Python Studio migration: README.md",
+      "path": "services/api/app/generators/acoustic_j45_adapter.py",
+      "intent": "Integrated preview or migration evidence: acoustic_j45_adapter.py",
+      "risk": "medium",
+      "behavior_change": "Opt-in project mold preview; no machine output"
+    },
+    {
+      "path": "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "intent": "Integrated preview or migration evidence: acoustic_cam_router.py",
+      "risk": "medium",
+      "behavior_change": "Opt-in project mold preview; no machine output"
+    },
+    {
+      "path": "services/api/tests/test_ltb_j45_v5.py",
+      "intent": "Integrated preview or migration evidence: test_ltb_j45_v5.py",
       "risk": "low",
-      "behavior_change": "New offline review functionality with existing repository identity references"
+      "behavior_change": "Opt-in project mold preview; no machine output"
     },
     {
-      "path": "scripts/instrument_mold_studio/__init__.py",
-      "intent": "Python Studio migration: __init__.py",
+      "path": "packages/client/src/api/projects.ts",
+      "intent": "Integrated preview or migration evidence: projects.ts",
+      "risk": "medium",
+      "behavior_change": "Opt-in project mold preview; no machine output"
+    },
+    {
+      "path": "packages/client/src/instrument-workspace/hub/ProjectBodyPreview.vue",
+      "intent": "Integrated preview or migration evidence: ProjectBodyPreview.vue",
+      "risk": "medium",
+      "behavior_change": "Opt-in project mold preview; no machine output"
+    },
+    {
+      "path": "packages/client/src/instrument-workspace/hub/ProjectBodyPreview.spec.ts",
+      "intent": "Integrated preview or migration evidence: ProjectBodyPreview.spec.ts",
       "risk": "low",
-      "behavior_change": "New offline review functionality with existing repository identity references"
+      "behavior_change": "Opt-in project mold preview; no machine output"
     },
     {
-      "path": "scripts/instrument_mold_studio/__main__.py",
-      "intent": "Python Studio migration: __main__.py",
+      "path": "docs/dev-orders/LTB-MOULD-INTEGRATION-001.md",
+      "intent": "Integrated preview or migration evidence: LTB-MOULD-INTEGRATION-001.md",
       "risk": "low",
-      "behavior_change": "New offline review functionality with existing repository identity references"
-    },
-    {
-      "path": "scripts/instrument_mold_studio/cam.py",
-      "intent": "Python Studio migration: cam.py",
-      "risk": "high",
-      "behavior_change": "New offline review functionality with existing repository identity references"
-    },
-    {
-      "path": "scripts/instrument_mold_studio/export.py",
-      "intent": "Python Studio migration: export.py",
-      "risk": "high",
-      "behavior_change": "New offline review functionality with existing repository identity references"
-    },
-    {
-      "path": "scripts/instrument_mold_studio/geometry.py",
-      "intent": "Python Studio migration: geometry.py",
-      "risk": "high",
-      "behavior_change": "New offline review functionality with existing repository identity references"
-    },
-    {
-      "path": "scripts/instrument_mold_studio/identity.py",
-      "intent": "Python Studio migration: identity.py",
-      "risk": "high",
-      "behavior_change": "New offline review functionality with existing repository identity references"
-    },
-    {
-      "path": "scripts/instrument_mold_studio/mold_profiles.json",
-      "intent": "Python Studio migration: mold_profiles.json",
-      "risk": "high",
-      "behavior_change": "New offline review functionality with existing repository identity references"
-    },
-    {
-      "path": "scripts/instrument_mold_studio/om_source.py",
-      "intent": "Python Studio migration: om_source.py",
-      "risk": "high",
-      "behavior_change": "New offline review functionality with existing repository identity references"
-    },
-    {
-      "path": "scripts/instrument_mold_studio/test_identity.py",
-      "intent": "Python Studio migration: test_identity.py",
-      "risk": "low",
-      "behavior_change": "New offline review functionality with existing repository identity references"
-    },
-    {
-      "path": "scripts/instrument_mold_studio/test_om_source.py",
-      "intent": "Python Studio migration: test_om_source.py",
-      "risk": "low",
-      "behavior_change": "New offline review functionality with existing repository identity references"
-    },
-    {
-      "path": "scripts/instrument_mold_studio/test_studio.py",
-      "intent": "Python Studio migration: test_studio.py",
-      "risk": "low",
-      "behavior_change": "New offline review functionality with existing repository identity references"
-    },
-    {
-      "path": "scripts/instrument_mold_studio/ui.py",
-      "intent": "Python Studio migration: ui.py",
-      "risk": "low",
-      "behavior_change": "New offline review functionality with existing repository identity references"
+      "behavior_change": "Document staged integration"
     }
   ]
 }
