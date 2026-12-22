@@ -212,11 +212,16 @@ def simulate(parts,diameter,settings,selection="both",holes=True):
     return moves
 
 
-def review_program(moves,settings,acknowledged=False):
+def review_program(moves,settings,acknowledged=False,*,profile_id):
     """Non-production NC text for independent offline review; explicit acknowledgement."""
+    from .identity import resolve_profile
+    profile = resolve_profile(profile_id)
+    if profile.kind != "source_mold":
+        raise ValueError("No source mold CAM review for this profile")
     if not acknowledged or not moves or moves[0].kind!="rapid" or moves[-1].z!=round(settings["safe_z"],4):
         raise ValueError("Validated review plan and acknowledgement required")
     lines=["(INSTRUMENT MOLD STUDIO - REVIEW ONLY - NOT MACHINING AUTHORIZED)",
+           f"(PROFILE {profile.qualified_id} | REF {profile.instrument.qualified})",
            "(G54 SOURCE X0 SEAM Y0 NECK Z0 STOCK TOP; +Y TAIL)",
            "(PRECOMPENSATED; VERIFY MACHINE, FIXTURE, STOCK, TOOL AND POST OFFLINE)",
            "G21 G90 G17 G94 G40 G49 G80 G54",f"G0 Z{settings['safe_z']:.4f}",

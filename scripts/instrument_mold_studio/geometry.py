@@ -2,37 +2,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import json
 import math
-from pathlib import Path
 import numpy as np
 
-DATA = json.loads(Path(__file__).with_name("models.json").read_text(encoding="utf-8"))
-REFERENCE = DATA["j45"]
+from .identity import MoldProfile, resolve_profile
+
 WARNING = "DESIGN REVIEW ONLY - NOT FOR MACHINING"
 Point = tuple[float, float]
 Vertex = tuple[float, float, float]
-
-
-@dataclass(frozen=True)
-class Model:
-    id: str
-    label: str
-    source: str
-    kind: str
-    defaults: dict
-
-
-MODELS = (
-    Model("d305", "Dreadnought 305 — dimensional study", DATA["presets"][0]["source"],
-          "parametric", DATA["presets"][0]),
-    Model("j45", "Gibson J-45 — source mold", REFERENCE["filename"],
-          "source_mold", {"clearance": 0, "margin": 50}),
-    Model("d", "D model — dimensional study", DATA["presets"][1]["source"],
-          "parametric", DATA["presets"][1]),
-    Model("martin", "Martin — main plan body", DATA["martin"]["source"],
-          "source_body", {"clearance": 0, "margin": 50}),
-)
 
 
 def check(value, low, high, label):
@@ -202,13 +179,13 @@ def inside(center, poly):
     return bool(np.count_nonzero(x<(b[:,0]-a[:,0])*(y-a[:,1])/(b[:,1]-a[:,1])+a[:,0])%2)
 
 
-def native_cavity():
-    return [tuple(v) for h in REFERENCE["halves"] for v in h["cavity"][:-1]]
+def native_cavity(profile: MoldProfile):
+    return [tuple(v) for h in profile.geometry_data["halves"] for v in h["cavity"][:-1]]
 
 
 @dataclass
 class Design:
-    model: Model
+    profile: MoldProfile
     clearance: float
     body: list
     cavity: list
@@ -220,15 +197,16 @@ class Design:
     pin_web: float = math.inf
 
 
-def build(model, p):
+def build(profile_id, p):
+    profile = resolve_profile(profile_id)
     clearance=check(float(p["clearance"]),0,10,"Clearance")
     margin=check(float(p["margin"]),15,150,"Margin")
-    kind=model.kind
+    kind=profile.kind
     if kind=="source_mold":
-        original=native_cavity()
+        original=native_cavity(profile)
         body=sample(original)
     elif kind=="source_body":
-        body=[tuple(v) for v in DATA["martin"]["points"]]
+        body=[tuple(v) for v in profile.geometry_data["points"]]
         original=bulges(body)
     else:
         body=outline(p)
@@ -245,7 +223,7 @@ def build(model, p):
     for i,sign in enumerate((1,-1)):
         chain=clip_chain(cavity,sign)
         if kind=="source_mold":
-            h=REFERENCE["halves"][i]
+            h=profile.geometry_data["halves"][i]
             outer=bulges(h["points"][len(h["cavity"]):])
             candidate=bulges(chain)+outer
             if not simple(sample(candidate)):
@@ -259,8 +237,8 @@ def build(model, p):
                 raise ValueError("Invalid mold half")
             halves.append(half)
     if kind=="source_mold":
-        circles=[dict(h) for h in REFERENCE["circles"]]
-        guides=[dict(g) for g in REFERENCE["lines"]]
+        circles=[dict(h) for h in profile.geometry_data["circles"]]
+        guides=[dict(g) for g in profile.geometry_data["lines"]]
         sampled=[sample(h) for h in halves]
         for h in circles:
             center=(h["x"],h["y"])
@@ -285,7 +263,7 @@ def build(model, p):
                         pin_web=min(pin_web,math.dist(center,(a[0]+t*dx,a[1]+t*dy))-h["r"])
                 if pin_web<=.003:
                     raise ValueError("Pin intersects exterior")
-    return Design(model,clearance,body,cavity,halves,frame,circles,guides,original,pin_web)
+    return Design(profile,clearance,body,cavity,halves,frame,circles,guides,original,pin_web)
 
 
 @dataclass
@@ -323,8 +301,8 @@ def notch(poly,pins,sign):
 def separate(design,gap=30,notched=False,fit=0):
     check(gap,1,300,"Separation gap")
     check(fit,-.5,.5,"Diametral fit")
-    if (notched or fit) and design.model.kind!="source_mold":
-        raise ValueError("No source pins for this model")
+    if (notched or fit) and design.profile.kind!="source_mold":
+        raise ValueError("No source pins for this mold profile")
     if fit and not notched:
         raise ValueError("Enable notches before applying fit")
     if design.pin_web-fit/2<=.003:

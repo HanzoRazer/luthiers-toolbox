@@ -52,7 +52,7 @@ def dxf_export(path,design,mode,parts=(),selection="both",notched=False):
     loops,circles,lines,arcs=entities(design,mode,parts,selection,notched)
     doc=create_document("R2000")
     msp=doc.modelspace()
-    tail=1 if design.model.kind=="source_mold" and mode in ("assembled","separated","cutter") else -1
+    tail=1 if design.profile.kind=="source_mold" and mode in ("assembled","separated","cutter") else -1
     def layer(name):
         if name not in doc.layers:
             doc.layers.new(name)
@@ -90,7 +90,8 @@ def dxf_export(path,design,mode,parts=(),selection="both",notched=False):
                     dxfattribs=layer("JOINT_PIN_SEAM_GUIDE"))
     xmin,ymin,_,ymax=bounds([p for _,v in loops for p in v])
     y=(ymax+15 if tail==1 else ymin-15)
-    for i,line in enumerate((WARNING,design.model.label.encode("ascii","replace").decode(),
+    for i,line in enumerate((WARNING,design.profile.label.encode("ascii","replace").decode(),
+                             f"PROFILE {design.profile.qualified_id} | REF {design.profile.instrument.qualified}",
                              f"MM | TAIL {'+Y' if tail==1 else '-Y'} | OFFSET {design.clearance} MM",
                              "ALREADY COMPENSATED - DO NOT COMPENSATE AGAIN" if mode=="cutter" else "REFERENCE AND GUIDE LAYERS ARE NOT TOOLPATHS")):
         msp.add_text(line,dxfattribs={**layer("REVIEW_ONLY"),"height":5,
@@ -104,7 +105,8 @@ def svg_export(path,design,mode,parts=(),selection="both",notched=False):
     x,y=xmin-20,ymin-35
     w,h=xmax-xmin+40,ymax-ymin+85
     content=[f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}mm" height="{h}mm" viewBox="{x} {y} {w} {h}">',
-             f'<title>{escape(design.model.label)} - {WARNING}</title>',
+             f'<title>{escape(design.profile.label)} - {WARNING}</title>',
+             f'<desc>PROFILE {escape(design.profile.qualified_id)} | REF {escape(design.profile.instrument.qualified)}</desc>',
              f'<text x="{x+5}" y="{y+12}" font-size="7">{WARNING}</text>']
     for name,vertices in loops:
         d=f"M{vertices[0][0]} {vertices[0][1]}"

@@ -4,7 +4,7 @@
   "coverage_min": 1.0,
   "patch_id": "instrument-mold-studio-python",
   "title": "Instrument Mold Studio Python beta migration",
-  "intent": "Add a standalone Python/Tk beta migration with a uniform model registry, source data, model-aware review geometry, exports, simulation and tests; preserve Site and existing production paths.",
+  "intent": "Add standalone Python/Tk instrument mold review beta with exact existing registry/catalog references, Studio-scoped mold profiles, source geometry, review exports and simulation; preserve Site and existing production paths.",
   "change_type": "feature",
   "behavior_change": "New offline review utility only",
   "risk_level": "high",
@@ -21,21 +21,23 @@
       "scripts/instrument_mold_studio/cam.py",
       "scripts/instrument_mold_studio/export.py",
       "scripts/instrument_mold_studio/geometry.py",
-      "scripts/instrument_mold_studio/models.json",
+      "scripts/instrument_mold_studio/identity.py",
+      "scripts/instrument_mold_studio/mold_profiles.json",
+      "scripts/instrument_mold_studio/test_identity.py",
       "scripts/instrument_mold_studio/test_studio.py",
       "scripts/instrument_mold_studio/ui.py"
     ]
   },
   "diff_articulation": {
-    "what_changed": "Add a standalone Python/Tk beta migration with a uniform model registry, source data, model-aware review geometry, exports, simulation and tests; preserve Site and existing production paths.",
-    "why_not_redundant": "Existing Site is hosted JavaScript; this adds repository-local Python model selection, distinct source authority, DXF compatibility and review motion simulation, without changing existing production generators."
+    "what_changed": "Add standalone Python/Tk instrument mold review beta with exact existing registry/catalog references, Studio-scoped mold profiles, source geometry, review exports and simulation; preserve Site and existing production paths.",
+    "why_not_redundant": "Existing Site is hosted JavaScript. Port uses existing repository instrument authorities rather than registering duplicate instruments. Mold profiles and review exports are distinct and scope-qualified; no production generator changes."
   },
   "verification": {
     "commands_run": [
-      "python -m unittest scripts.instrument_mold_studio.test_studio -v",
+      "python -m unittest scripts.instrument_mold_studio.test_studio scripts.instrument_mold_studio.test_identity -v",
       "python -m compileall -q scripts/instrument_mold_studio",
-      "python scripts/ci/check_cbsp21_gate.py --changed-files <exact intended paths> (isolated verification checkout)",
-      "python scripts/ci/check_cbsp21_patch_input.py --base HEAD~1 --head HEAD (isolated verification checkout)"
+      "python scripts/ci/check_cbsp21_gate.py --changed-files <complete PR diff paths> (isolated verification checkout)",
+      "python scripts/ci/check_cbsp21_patch_input.py --base 5b694c8 --head HEAD (isolated verification checkout)"
     ]
   },
   "files": [
@@ -43,55 +45,67 @@
       "path": "scripts/instrument_mold_studio/README.md",
       "intent": "Python Studio migration: README.md",
       "risk": "low",
-      "behavior_change": "New offline review functionality"
+      "behavior_change": "New offline review functionality with existing repository identity references"
     },
     {
       "path": "scripts/instrument_mold_studio/__init__.py",
       "intent": "Python Studio migration: __init__.py",
       "risk": "low",
-      "behavior_change": "New offline review functionality"
+      "behavior_change": "New offline review functionality with existing repository identity references"
     },
     {
       "path": "scripts/instrument_mold_studio/__main__.py",
       "intent": "Python Studio migration: __main__.py",
       "risk": "low",
-      "behavior_change": "New offline review functionality"
+      "behavior_change": "New offline review functionality with existing repository identity references"
     },
     {
       "path": "scripts/instrument_mold_studio/cam.py",
       "intent": "Python Studio migration: cam.py",
       "risk": "high",
-      "behavior_change": "New offline review functionality"
+      "behavior_change": "New offline review functionality with existing repository identity references"
     },
     {
       "path": "scripts/instrument_mold_studio/export.py",
       "intent": "Python Studio migration: export.py",
       "risk": "high",
-      "behavior_change": "New offline review functionality"
+      "behavior_change": "New offline review functionality with existing repository identity references"
     },
     {
       "path": "scripts/instrument_mold_studio/geometry.py",
       "intent": "Python Studio migration: geometry.py",
       "risk": "high",
-      "behavior_change": "New offline review functionality"
+      "behavior_change": "New offline review functionality with existing repository identity references"
     },
     {
-      "path": "scripts/instrument_mold_studio/models.json",
-      "intent": "Python Studio migration: models.json",
+      "path": "scripts/instrument_mold_studio/identity.py",
+      "intent": "Python Studio migration: identity.py",
+      "risk": "high",
+      "behavior_change": "New offline review functionality with existing repository identity references"
+    },
+    {
+      "path": "scripts/instrument_mold_studio/mold_profiles.json",
+      "intent": "Python Studio migration: mold_profiles.json",
+      "risk": "high",
+      "behavior_change": "New offline review functionality with existing repository identity references"
+    },
+    {
+      "path": "scripts/instrument_mold_studio/test_identity.py",
+      "intent": "Python Studio migration: test_identity.py",
       "risk": "low",
-      "behavior_change": "New offline review functionality"
+      "behavior_change": "New offline review functionality with existing repository identity references"
     },
     {
       "path": "scripts/instrument_mold_studio/test_studio.py",
       "intent": "Python Studio migration: test_studio.py",
       "risk": "low",
-      "behavior_change": "New offline review functionality"
+      "behavior_change": "New offline review functionality with existing repository identity references"
     },
     {
       "path": "scripts/instrument_mold_studio/ui.py",
       "intent": "Python Studio migration: ui.py",
       "risk": "low",
-      "behavior_change": "New offline review functionality"
+      "behavior_change": "New offline review functionality with existing repository identity references"
     }
   ]
 }

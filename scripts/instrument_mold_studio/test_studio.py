@@ -5,26 +5,32 @@ import tempfile
 import unittest
 import ezdxf
 
-from .geometry import MODELS, DATA, REFERENCE, build, separate, sample, area, bounds, arc_info
+from .geometry import build, separate, bounds, arc_info
+from .identity import PROFILES, resolve_profile, ProfileIdentityError
 from .cam import DEFAULTS, compensate, simulate, review_program
 from .export import dxf_export,svg_export
 
 
+J45 = resolve_profile("j_45_brunel_2009_v5")
+D28 = resolve_profile("martin_d28_1937_65260_arnold")
+REFERENCE = J45.geometry_data
+
+
 class MoldTests(unittest.TestCase):
     def test_model_registry_and_measurements(self):
-        self.assertEqual([m.id for m in MODELS],["d305","j45","d","martin"])
-        for model in MODELS:
-            d=build(model,model.defaults)
+        self.assertEqual(len(PROFILES),4)
+        for profile in PROFILES:
+            d=build(profile.profile_id,profile.defaults)
             self.assertEqual(len(d.halves),2)
-            self.assertEqual(len(d.circles),26 if model.id=="j45" else 0)
-        d=build(MODELS[3],MODELS[3].defaults)
+            self.assertEqual(len(d.circles),26 if profile.kind=="source_mold" else 0)
+        d=build(D28.profile_id,D28.defaults)
         self.assertEqual(len(d.body),217)
         self.assertAlmostEqual(bounds(d.body)[3],513.3448446983222,places=8)
-        self.assertEqual(DATA["martin"]["mmPerUnit"],25.4)
+        self.assertEqual(D28.geometry_data["mmPerUnit"],25.4)
 
     def test_j45_source_and_clearance(self):
         for clearance in (0,1,5,10):
-            d=build(MODELS[1],{"clearance":clearance,"margin":50})
+            d=build(J45.profile_id,{"clearance":clearance,"margin":50})
             self.assertEqual(d.circles,REFERENCE["circles"])
             self.assertEqual(d.guides,REFERENCE["lines"])
             for i,h in enumerate(REFERENCE["halves"]):
@@ -35,7 +41,7 @@ class MoldTests(unittest.TestCase):
         self.assertEqual(sum(v[2]!=0 for h in REFERENCE["halves"] for v in h["points"]),28)
 
     def test_pin_centers_and_fitted_notches(self):
-        d=build(MODELS[1],MODELS[1].defaults)
+        d=build(J45.profile_id,J45.defaults)
         for gap in (1,30,300):
             for fit in (-.5,0,.5):
                 parts=separate(d,gap,True,fit)
@@ -53,12 +59,14 @@ class MoldTests(unittest.TestCase):
                         self.assertTrue(any(abs(c[1]-p["y"])<1e-7 for p in part.pins))
 
     def test_dxf_roundtrip_and_selection(self):
-        d=build(MODELS[1],MODELS[1].defaults)
+        d=build(J45.profile_id,J45.defaults)
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/"mold.dxf"
             dxf_export(p,d,"assembled")
             doc=ezdxf.readfile(p)
             self.assertEqual(doc.header["$INSUNITS"],4)
+            self.assertTrue(any(f"PROFILE {J45.qualified_id} | REF {J45.instrument.qualified}" in t.dxf.text
+                                for t in doc.modelspace().query("TEXT")))
             self.assertEqual(len(doc.modelspace().query("LWPOLYLINE")),2)
             self.assertEqual(len(doc.modelspace().query("CIRCLE")),26)
             self.assertEqual(len(doc.modelspace().query("LINE")),5)
@@ -76,9 +84,10 @@ class MoldTests(unittest.TestCase):
             svg_export(svg,d,"assembled")
             self.assertIn("NOT FOR MACHINING",svg.read_text())
             self.assertIn(" A",svg.read_text())
+            self.assertIn(f"PROFILE {J45.qualified_id} | REF {J45.instrument.qualified}",svg.read_text())
 
     def test_cam_review_and_refusals(self):
-        d=build(MODELS[1],MODELS[1].defaults)
+        d=build(J45.profile_id,J45.defaults)
         p=separate(d,30,True,0)
         with self.assertRaises(ValueError):
             compensate(p,6.35,30,True)
@@ -96,14 +105,19 @@ class MoldTests(unittest.TestCase):
             if b.kind=="rapid" and (a.x,a.y)!=(b.x,b.y):
                 self.assertGreaterEqual(min(a.z,b.z),settings["safe_z"])
         with self.assertRaises(ValueError):
-            review_program(moves,settings,False)
-        self.assertIn("G40",review_program(moves,settings,True))
+            review_program(moves,settings,False,profile_id=J45.profile_id)
+        program=review_program(moves,settings,True,profile_id=J45.profile_id)
+        self.assertIn("G40",program)
+        self.assertIn(f"PROFILE {J45.qualified_id} | REF {J45.instrument.qualified}",program)
+        for pid in ("j45", D28.profile_id, "dreadnought_study_305"):
+            with self.assertRaises(ValueError):
+                review_program(moves,settings,True,profile_id=pid)
         with self.assertRaises(ValueError):
             simulate(c,3.175,dict(settings,depth=100))
         with self.assertRaises(ValueError):
-            separate(build(MODELS[3],MODELS[3].defaults),30,True)
+            separate(build(D28.profile_id,D28.defaults),30,True)
         with self.assertRaises(ValueError):
-            build(MODELS[3],dict(MODELS[3].defaults,clearance=math.nan))
+            build(D28.profile_id,dict(D28.defaults,clearance=math.nan))
 
 
 if __name__=="__main__":
