@@ -25,7 +25,11 @@ Rules (owner answers to WO-PROVENANCE-1 Q1-Q9):
   else is UNKNOWN. A round value is not evidence either way.
 * marker words (default, typical, estimated, rough, approximate, nominal, ...)
   are leads only: they go in the ``markers`` column and change nothing.
-* 0 and 1 are excluded only in index, loop and boolean positions. Exact unit
+* 0 and 1 are excluded only in index, loop and boolean positions. The number
+  in ``<expr> or <number>`` is not a boolean position: it is a fallback value
+  and a row, flagged (``or`` also replaces a legitimate 0). Only an epsilon
+  (0 < abs value < 1e-6, e.g. ``or 1e-9``) stays excluded, as a zero-division
+  guard. Exact unit
   factors (25.4, 60 with time names, 1000 with metre/second names, full pi)
   are excluded and counted; 25/25.0 next to inch arithmetic and short pi
   (3.14, 3.1416) are rows, flagged.
@@ -389,6 +393,11 @@ class PyExtractor:
         self.done: set[int] = set()
 
     # ---- exclusions -------------------------------------------------------
+    def or_fallback(self, outer: ast.AST) -> bool:
+        """True for the number in ``<expr> or <number>``: the value used when the left side is falsy."""
+        p = self.pf.parent.get(outer)
+        return isinstance(p, ast.BoolOp) and isinstance(p.op, ast.Or) and p.values[0] is not outer
+
     def exclusion(self, outer: ast.AST, v: float | int, ctx_name: str) -> str:
         pf = self.pf
         p = pf.parent.get(outer)
@@ -423,7 +432,12 @@ class PyExtractor:
             txt = " ".join(pf.seg(o) for o in others if o is not outer)
             if v in (0, 0.0) or re.search(r"\blen\(|count|\bn\b|idx|index", txt):
                 return "sign/emptiness guard"
-        if isinstance(p, (ast.BoolOp, ast.If, ast.While)) or (isinstance(p, ast.UnaryOp) and isinstance(p.op, ast.Not)):
+        or_fallback = self.or_fallback(outer)
+        if or_fallback and 0 < abs(v) < 1e-6:
+            return "zero-division guard"
+        if not or_fallback and (
+            isinstance(p, (ast.BoolOp, ast.If, ast.While)) or (isinstance(p, ast.UnaryOp) and isinstance(p.op, ast.Not))
+        ):
             return "boolean"
         if isinstance(p, ast.BinOp) and v in (1, 1.0, 2) and isinstance(p.op, (ast.Add, ast.Sub, ast.FloorDiv, ast.Mod)):
             other = p.right if p.left is outer else p.left
@@ -632,6 +646,11 @@ class PyExtractor:
         ))
         if ctx.get("fallback"):
             self.rows[-1].flags = "; ".join(filter(None, [self.rows[-1].flags, "silent fallback when the key is missing"]))
+        if not derived and self.or_fallback(node):
+            self.rows[-1].flags = "; ".join(filter(None, [
+                self.rows[-1].flags,
+                "silent fallback when the left side is falsy (`or` also replaces a legitimate 0)",
+            ]))
         if ctx.get("callee"):
             self.rows[-1].flags = "; ".join(filter(None, [self.rows[-1].flags, f"passed to {ctx['callee']}()"]))
 

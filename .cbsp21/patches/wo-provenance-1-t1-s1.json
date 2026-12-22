@@ -14,7 +14,8 @@
     "paths_in_scope": [
       "scripts/audits/",
       "docs/audits/number_provenance/",
-      "services/api/tests/pocket_open_items.json"
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_number_provenance_census.py"
     ],
     "files_expected_to_change": [
       "scripts/audits/number_provenance_census.py",
@@ -22,19 +23,21 @@
       "docs/audits/number_provenance/T1_S1.csv",
       "docs/audits/number_provenance/T1_S1_EXCLUDED.csv",
       "docs/audits/number_provenance/T1_S1_LOADERS.csv",
-      "services/api/tests/pocket_open_items.json"
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_number_provenance_census.py"
     ]
   },
   "diff_articulation": {
-    "what_changed": "Adds scripts/audits/number_provenance_census.py and its T1-S1 output (1930 rows, 430 excluded literals with reasons, data-file loader table) under docs/audits/number_provenance/, with a README that defines the columns, classes, exclusions and reader trace. Appends ledger rows 148 and 149 to services/api/tests/pocket_open_items.json.",
+    "what_changed": "Adds scripts/audits/number_provenance_census.py and its T1-S1 output (1931 rows, 429 excluded literals with reasons, data-file loader table) under docs/audits/number_provenance/, with a README that defines the columns, classes, exclusions and reader trace. Appends ledger rows 148 and 149 to services/api/tests/pocket_open_items.json. Review fix 2026-12-22: the number in `<expr> or <number>` is a row flagged as a fallback (it was excluded as boolean), except an epsilon below 1e-6, which is excluded as a zero-division guard; T1-S1 goes from 1930 rows / 430 excluded to 1931 / 429 (cam/post_processor.py L236 rpm or 18000). Adds services/api/tests/test_number_provenance_census.py, eight classifier fixtures.",
     "why_not_redundant": "No census of where these numbers come from exists on main aac4718f. The open GEN-5-A branch (docs/gen5-instrument-library-source-census) censuses instrument-library sources, which is T2 territory, not machine, post, tool or feed values."
   },
   "verification": {
     "commands_run": [
-      "python scripts/audits/number_provenance_census.py --slice T1-S1 --baseline aac4718fd: 65 files, 1930 rows, 430 excluded, 42 untraced, 10 conflict rows.",
+      "python scripts/audits/number_provenance_census.py --slice T1-S1 --baseline aac4718fd: 65 files, 1931 rows, 429 excluded, 42 untraced, 10 conflict rows.",
       "Same command from PowerShell (py -3) into a scratch directory: T1_S1.csv, T1_S1_EXCLUDED.csv and T1_S1_LOADERS.csv have identical SHA-256.",
       "Guard check: appended a line to services/api/app/cam/machines.py, the script refused with exit 2 naming the file; file restored with git checkout.",
-      "cd services/api && py -3.11 -m pytest tests/test_pocket_open_items.py -q --no-cov: 40 passed."
+      "cd services/api && py -3.11 -m pytest tests/test_pocket_open_items.py -q --no-cov: 40 passed.",
+      "cd services/api && py -3.11 -m pytest tests/test_number_provenance_census.py -q --no-cov: 8 passed. With the rule change reverse-applied: 3 failed, 5 passed."
     ]
   },
   "files": [
@@ -71,6 +74,12 @@
     {
       "path": "services/api/tests/pocket_open_items.json",
       "intent": "Record ledger rows 148 and 149 (new classes found by T1-S1).",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_number_provenance_census.py",
+      "intent": "Pin the census classifier on eight small fixtures: or-fallback, epsilon guard and its limit, boolean positions, zero in a value position, .get fallback, tool-slot identifier, loop bound.",
       "risk": "low",
       "behavior_change": "none"
     }

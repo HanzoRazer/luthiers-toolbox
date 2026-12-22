@@ -27,7 +27,6 @@ services/api/app/cam/feedtime_l3.py,391,1,counter increment,"caps[mm[""meta""]["
 services/api/app/cam/machine_limits.py,21,0,sign/emptiness guard,"if rpm is None or rpm <= 0: raise PlannerInputError(""spindle_rpm is required and must be > 0 (the..."
 services/api/app/cam/machines.py,161,0,sign/emptiness guard,if x < 0 or x > self.travel_x_mm: return False
 services/api/app/cam/machines.py,163,0,sign/emptiness guard,if y < 0 or y > self.travel_y_mm: return False
-services/api/app/cam/post_processor.py,236,18000,boolean,"tool = ToolSpec( tool_number=tool_number, name=tool_name, rpm=rpm or 18000, )"
 services/api/app/cam/post_processor.py,266,0,sign/emptiness guard,if self.config.dwell_after_spindle_ms > 0: dwell = self._format_dwell(self.config.dwell_after_spi...
 services/api/app/cam/post_processor.py,404,1000.0,exact unit factor 1000,seconds = milliseconds / 1000.0
 services/api/app/cam/post_processor.py,409,1000.0,exact unit factor 1000,seconds = milliseconds / 1000.0
@@ -274,7 +273,7 @@ services/api/app/routers/cam_post_v155_router.py,116,0,index,return abs(poly[0][
 services/api/app/routers/cam_post_v155_router.py,116,-1,index,return abs(poly[0][0] - poly[-1][0]) < tol and abs(poly[0][1] - poly[-1][1]) < tol
 services/api/app/routers/cam_post_v155_router.py,116,0,index,return abs(poly[0][0] - poly[-1][0]) < tol and abs(poly[0][1] - poly[-1][1]) < tol
 services/api/app/routers/cam_post_v155_router.py,116,-1,index,return abs(poly[0][0] - poly[-1][0]) < tol and abs(poly[0][1] - poly[-1][1]) < tol
-services/api/app/routers/cam_post_v155_router.py,130,0.0,boolean,"length = math.hypot(v[0], v[1]) or 1e-9"
+services/api/app/routers/cam_post_v155_router.py,130,0.0,zero-division guard,"length = math.hypot(v[0], v[1]) or 1e-9"
 services/api/app/routers/cam_post_v155_router.py,130,0,index,"length = math.hypot(v[0], v[1]) or 1e-9"
 services/api/app/routers/cam_post_v155_router.py,130,1,index,"length = math.hypot(v[0], v[1]) or 1e-9"
 services/api/app/routers/cam_post_v155_router.py,131,0,index,"return (v[0] / length, v[1] / length)"
@@ -380,7 +379,7 @@ services/api/app/routers/cam_post_v155_router.py,331,0,index,"ctx.emit(f""G1 X{p
 services/api/app/routers/cam_post_v155_router.py,331,1,index,"ctx.emit(f""G1 X{p1[0]:.3f} Y{p1[1]:.3f} Z{ctx.z_cut:.3f}"")"
 services/api/app/routers/cam_post_v155_router.py,369,0,index,"spans.append({""x1"": last[0], ""y1"": last[1], ""z1"": z_cut, ""x2"": x, ""y2"": y, ""z2"": z_cut})"
 services/api/app/routers/cam_post_v155_router.py,369,1,index,"spans.append({""x1"": last[0], ""y1"": last[1], ""z1"": z_cut, ""x2"": x, ""y2"": y, ""z2"": z_cut})"
-services/api/app/routers/cam_post_v155_router.py,400,0.0,boolean,"d = math.hypot(dx, dy) or 1e-9"
+services/api/app/routers/cam_post_v155_router.py,400,0.0,zero-division guard,"d = math.hypot(dx, dy) or 1e-9"
 services/api/app/routers/cam_post_v155_router.py,426,1,loop bound (range),"for t in range(1, steps + 1): ang = a1 + (a2 - a1) * t / steps qx = cx + r * math.cos(ang) qy = c..."
 services/api/app/routers/cam_post_v155_router.py,426,1,loop bound (range),"for t in range(1, steps + 1): ang = a1 + (a2 - a1) * t / steps qx = cx + r * math.cos(ang) qy = c..."
 services/api/app/routers/cam_post_v155_router.py,468,400,software: status_code,"raise HTTPException(status_code=400, detail=""contour requires >=2 points"")"

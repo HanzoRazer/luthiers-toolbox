@@ -56,7 +56,7 @@ T1-S2 and T1-S4 will not repeat them.
 | `reader_kinds` | CAM, calculator, display, seed, script, other (by reader path) |
 | `untraced` | `untraced: <reason>` when no reader was found |
 | `conflicts` | other values for the same subject and quantity in other files |
-| `flags` | review notes: 0/1 in a value position, possible unit factor, a number inside a G-code string, a silent `.get()` fallback, a name that contradicts the value, ... |
+| `flags` | review notes: 0/1 in a value position, possible unit factor, a number inside a G-code string, a silent `.get()` or `x or <number>` fallback, a name that contradicts the value, ... |
 | `ledger` | ledger rows this value is an instance of |
 
 ## Provenance classes (WO answers Q5, Q6)
@@ -76,7 +76,9 @@ Pure software values (ports, timeouts, retries, page/cache sizes, UI pixels, HTT
 length limits, logging); 0 and 1 in index, loop and boolean positions only (a `Z0` or a zero offset is a
 row); sign and emptiness guards (`x <= 0`, `Field(gt=0)`); counters; tool-slot identifiers; exact unit
 factors (25.4; 60 next to time names; 1000 next to metre/second names; full pi). An approximate factor
-(25 or 25.0 next to inch arithmetic, 3.14) is a row, flagged. Every exclusion is in `_EXCLUDED.csv`.
+(25 or 25.0 next to inch arithmetic, 3.14) is a row, flagged. The number in `<expr> or <number>` is not a
+boolean position: it is a fallback value and a row, flagged, because `or` also replaces a legitimate 0.
+Only an epsilon (0 < abs value < 1e-6, e.g. `or 1e-9`) stays excluded, as a zero-division guard. Every exclusion is in `_EXCLUDED.csv`.
 
 ## Reader trace (WO answers Q5)
 
@@ -96,7 +98,7 @@ Dynamic access (`getattr`, `**kwargs`, registry dispatch) is not resolved; such 
 
 ## T1-S1 result (baseline `aac4718f`)
 
-65 files: **1930 rows**, 430 literals excluded (reasons in `T1_S1_EXCLUDED.csv`), **42 untraced**.
+65 files: **1931 rows**, 429 literals excluded (reasons in `T1_S1_EXCLUDED.csv`), **42 untraced**.
 
 | Provenance | Rows |
 |---|---|
@@ -122,7 +124,8 @@ Findings by class:
   2000 x 3000 x 200 mm, Z feed 5000.
 - **Row 146's class (placeholder values):** the system `router_bits.json` says "UPDATE WITH YOUR ACTUAL
   INVENTORY": its 87 values are PLACEHOLDER.
-- **Not assigned to a class:** 54 silent `.get(key, value)` fallbacks (e.g. `cam/feedtime_l3.py` accel 800,
+- **Not assigned to a class:** 1 silent `x or <number>` fallback: `cam/post_processor.py` L236 `rpm=rpm or 18000`
+  puts a spindle speed into a post when none is given, and also when `rpm` is 0 (the class of row 123, which closed for the acoustic routes only). And 54 silent `.get(key, value)` fallbacks (e.g. `cam/feedtime_l3.py` accel 800,
   jerk 2000, rapid 3000, feed 1200 when a machine dict lacks the key). Whether each one reaches emitted
   G-code is a reader-by-reader question; slice 2 traces their callers.
 - `SOURCED_CLAIMED` rows come from module-level references in `rmos/posts/` (GRBL v1.1 wiki, LinuxCNC
