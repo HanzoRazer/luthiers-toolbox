@@ -1,0 +1,70 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "POSTCSS_8_5_35_BUMP",
+  "title": "build(deps-dev): bump postcss from 8.5.34 to 8.5.35 in /packages/client",
+  "intent": "Build-tooling currency, no advisory. 8.5.35 (2026-12-11) is fixes only: `</style>` escaping without plugins, `! important` parsing with spaces and comments, whitespace after a hex escape in the tokenizer, list.space() with \\r and \\f, inline source map with an uppercase data URI, LazyResult types in CommonJS. Declared as a devDependency but not dev-only in effect: the single hoisted node_modules/postcss is what vite, @vue/compiler-sfc and @tailwindcss/postcss resolve, so it processes every stylesheet in the production build.",
+  "change_type": "chore",
+  "behavior_change": "Lockfile vs origin/main aac4718f (the merge base; the Dependabot head sits directly on it): 406 entries before and after, zero added, zero removed, exactly ONE version-changed entry: node_modules/postcss 8.5.34 -> 8.5.35. Its declared source-map-js range moves ^1.2.4 -> ^1.3.0; that moves nothing, because main already resolves source-map-js 1.3.0. Root differs only in devDependencies.postcss ^8.5.34 -> ^8.5.35. Dependabot's head also flipped the `peer` flag on 14 unchanged-version entries and dropped it from postcss; that npm-version churn is not part of this bump and was reverted. Shipped CSS: not A/B-built this time (the 8.5.32->8.5.34 bump was byte-identical); the six fixes are parser/tokenizer edge cases, and the claim that output is unchanged rests on CI's production build passing, not on a dist comparison.",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/postcss-8.5.35-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/postcss-8.5.35-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "packages/client/package.json moves devDependencies.postcss ^8.5.34 -> ^8.5.35. package-lock.json moves node_modules/postcss 8.5.34 -> 8.5.35 (version, resolved, integrity, its source-map-js range) plus the root range. 14 peer-flag-only entries and the `peer` key on postcss were restored to main's values.",
+    "why_not_redundant": "Dependabot currency; this manifest exists because Dependabot cannot author one (CBSP21-NOBORROW-001). postcss-8.5.34-bump.json covers the previous bump, not this diff."
+  },
+  "verification": {
+    "commands_run": [
+      "Lockfile enumerated as data from the git object store (every `packages` entry compared in full, base aac4718f vs Dependabot head 4ec6d586), never the diff view.",
+      "package-lock.json rebuilt = origin/main aac4718f's lockfile with only the listed entries taken from the Dependabot head, in main's key order and keeping main's `peer` keys; self-check asserts the result equals Dependabot's lockfile on every field except `peer`. json round-trip of main's lockfile is byte-exact.",
+      "Range check over the rebuilt lockfile (every dependencies / devDependencies / non-optional peerDependencies range resolved the way node resolves it, npm's own semver): 551 ranges, 0 unmet. Controls: main's lockfile 551 / 0 unmet; main's lockfile with @vue/shared forced to 3.5.44 reports 9 unmet.",
+      "Registry: integrity == `npm view <pkg>@<ver> dist.integrity` and resolved under registry.npmjs.org for every moved entry; no preinstall/install/postinstall scripts. postcss published by GitHub Actions with provenance attestation (2026-12-11).",
+      "GitHub advisories (`gh api /advisories?ecosystem=npm&affects=<pkg>@<ver>`): 0 for postcss old and new. Control jszip@3.6.0 returns 2.",
+      "CI on the Dependabot head 4ec6d586 (before this commit): lint-build PASS -- vue-tsc 87 errors vs ceiling 87, eslint 34 errors / 6959 warnings (ceilings 34 / 6967), vitest 62 files / 948 tests passed, 17 todo; both build-and-test jobs and the Railway client deploy PASS. The four sibling bump heads of this batch (#569, #570, #571, #572) all report the identical 87 and 34 / 6959, i.e. none of the four moved a count relative to the others; main's own lint-build was not re-run for comparison. No local A/B build or browser run was done for this bump: CI on the pushed head is the build/test evidence, and it re-runs on this commit.",
+      "py -3.11 scripts/ci/check_cbsp21_gate.py --changed-files <PR files> and scripts/ci/check_cbsp21_patch_input.py --base aac4718f run locally on this commit before push."
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/package.json",
+      "intent": "Declared version range bump.",
+      "risk": "low",
+      "behavior_change": "None beyond the declared range(s)."
+    },
+    {
+      "path": "packages/client/package-lock.json",
+      "intent": "Resolved tree for the bump.",
+      "risk": "low",
+      "behavior_change": "node_modules/postcss 8.5.34 -> 8.5.35 only. Peer-flag churn dropped."
+    },
+    {
+      "path": ".cbsp21/patches/postcss-8.5.35-bump.json",
+      "intent": "Per-PR CBSP21 patch manifest, hand-authored because Dependabot cannot write one.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-22-POSTCSS-8-5-35",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Build-tool patch bump; one lockfile entry; no architectural surface."
+  }
+}
