@@ -1,0 +1,70 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "VUE_3_5_48_BUMP",
+  "title": "build(deps): bump vue from 3.5.45 to 3.5.48 in /packages/client",
+  "intent": "Runtime framework currency, no advisory. Three patch releases, fixes and two reactivity perf changes only: 3.5.46 (2026-11-20), 3.5.47 (2026-12-03), 3.5.48 (2026-12-18). vue is a production dependency and ships in the client bundle.",
+  "change_type": "chore",
+  "behavior_change": "Lockfile vs origin/main aac4718f (the merge base): 406 entries before and after, zero added, zero removed, ELEVEN version-changed entries -- the title names one. Ten move in lockstep 3.5.45 -> 3.5.48: vue, @vue/compiler-core, @vue/compiler-dom, @vue/compiler-sfc, @vue/compiler-ssr, @vue/reactivity, @vue/runtime-core, @vue/runtime-dom, @vue/server-renderer, @vue/shared. The eleventh is node_modules/csstype 3.2.3 -> 3.2.4, FORCED: @vue/runtime-dom 3.5.48 declares csstype ^3.2.4 and main's 3.2.3 does not satisfy it (types-only package, nothing ships). compiler-core and compiler-sfc raise their source-map-js floor ^1.2.2 -> ^1.3.0; main already resolves 1.3.0, so nothing moves. No postcss or @babel movement this time. Root differs only in dependencies.vue ^3.5.45 -> ^3.5.48. Dependabot's peer-flag churn (13 unchanged-version entries, plus the `peer` key dropped from vue and @vue/compiler-dom) was reverted. The shipped bundle DOES change (the Vue runtime is in it). Upstream fixes that touch features this client uses (non-test files under packages/client/src on main): Suspense (3 files -- pending-cycle invalidation on toggle back, out-in afterLeave, async-dep release on timeout fallback), Teleport (8 -- css vars on replaced teleported content), Transition (9 -- in-out delayLeave cleanup), v-show (9 -- the fix is hydration-only), defineModel (1), watch with numeric deep on multiple sources, reentrant once-watchers. Not used here, so inert: SSR/hydration (the client is a CSR SPA), KeepAlive, v-pre, compat build, custom elements. All are bug fixes toward documented behavior; none is a removal or a default change.",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/vue-3.5.48-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/vue-3.5.48-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "packages/client/package.json moves dependencies.vue ^3.5.45 -> ^3.5.48. package-lock.json moves the ten vue-family entries to 3.5.48 and csstype to 3.2.4, plus the root range. 13 peer-flag-only entries and the `peer` keys on vue and @vue/compiler-dom were restored to main's values.",
+    "why_not_redundant": "Dependabot currency; this manifest exists because Dependabot cannot author one (CBSP21-NOBORROW-001). vue-3.5.45-bump.json covers the previous bump, not this diff."
+  },
+  "verification": {
+    "commands_run": [
+      "Lockfile enumerated as data from the git object store (every `packages` entry compared in full, base aac4718f vs Dependabot head e7b016b2), never the diff view.",
+      "package-lock.json rebuilt = origin/main aac4718f's lockfile with only the listed entries taken from the Dependabot head, in main's key order and keeping main's `peer` keys; self-check asserts the result equals Dependabot's lockfile on every field except `peer`. json round-trip of main's lockfile is byte-exact.",
+      "Range check over the rebuilt lockfile (every dependencies / devDependencies / non-optional peerDependencies range resolved the way node resolves it, npm's own semver): 551 ranges, 0 unmet. Controls: main's lockfile 551 / 0 unmet; main's lockfile with @vue/shared forced to 3.5.44 reports 9 unmet.",
+      "Registry: integrity == `npm view <pkg>@<ver> dist.integrity` and resolved under registry.npmjs.org for every moved entry; no preinstall/install/postinstall scripts. All ten vue-family packages published by GitHub Actions OIDC with provenance (2026-12-18). csstype 3.2.4 published by faddee, no provenance (2026-11-17).",
+      "GitHub advisories (`gh api /advisories?ecosystem=npm&affects=<pkg>@<ver>`): 0 for vue old and new. Control jszip@3.6.0 returns 2.",
+      "CI on the Dependabot head e7b016b2 (before this commit): lint-build PASS -- vue-tsc 87 errors vs ceiling 87, eslint 34 errors / 6959 warnings (ceilings 34 / 6967), vitest 62 files / 948 tests passed, 17 todo; both build-and-test jobs and the Railway client deploy PASS. The four sibling bump heads of this batch (#569, #570, #571, #572) all report the identical 87 and 34 / 6959, i.e. none of the four moved a count relative to the others; main's own lint-build was not re-run for comparison. The Suspense / Teleport / Transition fixes listed in behavior_change were NOT exercised in a browser for this bump (the 3.5.45 bump had a browser A/B of the Suspense shells; this one does not). No local A/B build or browser run was done for this bump: CI on the pushed head is the build/test evidence, and it re-runs on this commit.",
+      "py -3.11 scripts/ci/check_cbsp21_gate.py --changed-files <PR files> and scripts/ci/check_cbsp21_patch_input.py --base aac4718f run locally on this commit before push."
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/package.json",
+      "intent": "Declared version range bump.",
+      "risk": "low",
+      "behavior_change": "None beyond the declared range(s)."
+    },
+    {
+      "path": "packages/client/package-lock.json",
+      "intent": "Resolved tree for the bump.",
+      "risk": "low",
+      "behavior_change": "Ten vue-family entries 3.5.45 -> 3.5.48 and the forced csstype 3.2.3 -> 3.2.4. Runtime in the shipped bundle changes. Peer-flag churn dropped."
+    },
+    {
+      "path": ".cbsp21/patches/vue-3.5.48-bump.json",
+      "intent": "Per-PR CBSP21 patch manifest, hand-authored because Dependabot cannot write one.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-22-VUE-3-5-48",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Runtime framework patch bump; changes the shipped bundle; no architectural surface. Eleven lockfile entries moved, ten in lockstep plus forced csstype."
+  }
+}
