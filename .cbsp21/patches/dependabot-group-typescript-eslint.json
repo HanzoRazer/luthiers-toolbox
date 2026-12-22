@@ -1,0 +1,60 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "DEPENDABOT_GROUP_TYPESCRIPT_ESLINT",
+  "title": "chore(dependabot): group @typescript-eslint/* so the family arrives as one PR",
+  "intent": "Dependabot opens one PR per package. @typescript-eslint/eslint-plugin peers @typescript-eslint/parser at its own version, so every release arrives as two PRs that either duplicate each other or, in the parser-only one, nest a second @typescript-eslint tree under the parser. That has needed hand repair on four releases: #458/#459, #510/#511, #563, and #571/#573 (parser-only #573: 406 -> 414 lockfile entries). Grouping the family makes Dependabot open one PR for the set. The 8.76.0 bump itself already landed on main through #571 (72ac10ca) with the parser range folded in; this PR originally carried that bump too and was reduced to the grouping after #571 merged.",
+  "change_type": "tooling",
+  "behavior_change": "No runtime change and no installed-code change. .github/dependabot.yml gains `groups: typescript-eslint` with patterns ['@typescript-eslint/*'] on the /packages/client npm entry. Effect: future @typescript-eslint minor/patch updates open one grouped Dependabot PR instead of one per package. The two existing semver-major ignores for the plugin and parser are unchanged, so the group never carries a major. packages/client/package.json and package-lock.json are identical to main 4a94445c in this PR: one @typescript-eslint version (8.76.0) across all ten entries, no nested copies, 406 entries. No gate, workflow, or CBSP21 rule changes.",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/dependabot-group-typescript-eslint.json",
+      ".github/dependabot.yml"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/dependabot-group-typescript-eslint.json",
+      ".github/dependabot.yml"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": ".github/dependabot.yml: one `groups` block for @typescript-eslint/* and a comment explaining this narrow exception to the file's no-grouping rule. Plus this manifest.",
+    "why_not_redundant": "Nothing on main groups the family; the split recurs on every typescript-eslint release. typescript-eslint-8.76.0-bump.json on main covers #571's bump, not this configuration change."
+  },
+  "verification": {
+    "commands_run": [
+      "git diff origin/main (4a94445c) -- packages/client: empty. The branch merged main in after #569-#572 landed; no force-push.",
+      ".github/dependabot.yml parsed with yaml.safe_load after the edit: updates[0].groups == {'typescript-eslint': {'patterns': ['@typescript-eslint/*']}}; ignore list unchanged at 10 entries.",
+      "Lockfile on main enumerated as data: all node_modules/**/@typescript-eslint/* entries are 8.76.0; zero nested copies; 406 entries.",
+      "Not verified, and not verifiable before merge: that Dependabot honours the group. That is only observable on its next weekly run (Mondays).",
+      "py -3.11 scripts/ci/check_cbsp21_patch_input.py --base origin/main and scripts/ci/check_cbsp21_gate.py --changed-files <PR files> run locally before push."
+    ]
+  },
+  "files": [
+    {
+      "path": ".github/dependabot.yml",
+      "intent": "Group @typescript-eslint/* so the lockstep family arrives as one Dependabot PR.",
+      "risk": "low",
+      "behavior_change": "Future @typescript-eslint minor/patch updates open one grouped PR. No effect on installed code."
+    },
+    {
+      "path": ".cbsp21/patches/dependabot-group-typescript-eslint.json",
+      "intent": "Per-PR CBSP21 patch manifest.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-22-DEPENDABOT-GROUP-TYPESCRIPT-ESLINT",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Dependabot configuration only; no architectural surface, no runtime or gate change."
+  }
+}
