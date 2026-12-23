@@ -316,6 +316,7 @@ describe("saved J-45 body on the Body stage", () => {
       style: "j45",
       scale: 1,
       include_svg: true,
+      include_mould_review: true,
       project_id: "J",
     });
     expect(wrapper.find(".pbp-label").text()).toBe("Brunel v5 drawing");
