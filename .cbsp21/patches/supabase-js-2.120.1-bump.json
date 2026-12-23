@@ -1,0 +1,70 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "SUPABASE_JS_2_120_1_BUMP",
+  "title": "build(deps): bump @supabase/supabase-js from 2.119.2 to 2.120.1 in /packages/client",
+  "intent": "Auth-client currency, no advisory. 2.120.0 / 2.120.1 (2026-12-15). @supabase/supabase-js is a production dependency on the live sign-in path (auth/supabase.ts -> stores/useAuthStore.ts, views/auth/CallbackView.vue). The client uses only supabase.auth: getSession, onAuthStateChange, signInWithOAuth, signInWithPassword, signUp, signOut.",
+  "change_type": "chore",
+  "behavior_change": "Lockfile vs origin/main 7f7ff223 (the merge base; main's two client package files are unchanged since): 406 entries before and after, zero added, zero removed, SIX version-changed entries, all 2.119.2 -> 2.120.1 in lockstep (exact pins from supabase-js): @supabase/supabase-js, auth-js, functions-js, postgrest-js, realtime-js, storage-js. @supabase/phoenix and @supabase/tracing do not move. Root differs only in dependencies.@supabase/supabase-js ^2.119.2 -> ^2.120.1. Dependabot's head also flipped the `peer` flag on 15 unchanged-version entries; that npm-version churn is not part of this bump and was reverted to main's values. Source diff of the published tarballs (src/, 2.119.2 vs 2.120.1), every non-comment change: auth-js -- (1) decodeJWT wraps the header/payload JSON.parse and throws AuthInvalidJwtError instead of a raw SyntaxError for a malformed token; (2) the Solana sign-in message line 'Resources' becomes 'Resources:' (signInWithWeb3 is not used here); everything else in auth-js is doc-comment links. _signOut, getSession, session storage and refresh are untouched (the 2.119.0 global-signOut behaviour this client's store handles is unchanged). supabase-js -- the auth client is now handed resolveFetch(global.fetch) rather than the raw option; with no custom fetch (this client passes none) and outside Cloudflare Workers that is a plain pass-through to fetch; a new optional global.clientInfo option (not set here) appends to X-Client-Info; on Cloudflare Workers only, Accept-Encoding: gzip is added. postgrest-js (Prefer header handling), realtime-js (send timeout 0), storage-js and functions-js (version string only) are not called by this client.",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/supabase-js-2.120.1-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/supabase-js-2.120.1-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "packages/client/package.json moves dependencies.@supabase/supabase-js ^2.119.2 -> ^2.120.1. package-lock.json moves the six @supabase entries to 2.120.1 plus the root range. 15 peer-flag-only entries were restored to main's values.",
+    "why_not_redundant": "Dependabot currency; this manifest exists because Dependabot cannot author one (CBSP21-NOBORROW-001). The manifest for the previous supabase-js (2.119.2) bump covers that diff, not this one."
+  },
+  "verification": {
+    "commands_run": [
+      "Lockfile enumerated as data from the git object store (every `packages` entry compared in full, base 7f7ff223 vs Dependabot head 7cf1884d), never the diff view.",
+      "package-lock.json rebuilt = origin/main 7f7ff223's lockfile with only the listed entries taken from the Dependabot head, in main's key order and keeping main's `peer` keys; self-check asserts the result equals Dependabot's lockfile on every field except `peer`. json round-trip of main's lockfile is byte-exact.",
+      "Range check over the rebuilt lockfile (every dependencies / devDependencies / non-optional peerDependencies range resolved the way node resolves it, npm's own semver): 552 ranges, 0 unmet. Control: main's lockfile 552 / 0 unmet (the broken-lock control for this checker, 9 unmet, was run on the 2026-12-22 #569-#572 batch).",
+      "Registry: integrity == `npm view <pkg>@<ver> dist.integrity` and resolved under registry.npmjs.org for every moved entry; no preinstall/install/postinstall scripts. All six published by GitHub Actions OIDC with provenance attestation (2026-12-15).",
+      "GitHub advisories (`gh api /advisories?ecosystem=npm&affects=<pkg>@<ver>`): 0 for @supabase/supabase-js old and new. Control jszip@3.6.0 returns 2.",
+      "CI on the Dependabot head 7cf1884d (before this commit): lint-build PASS -- vue-tsc 87 errors vs ceiling 87, eslint 34 errors / 6959 warnings (ceilings 34 / 6967), vitest 62 files passed / 1 skipped; both build-and-test jobs and the Railway client deploy PASS. The five sibling bump heads of this batch (#578-#582) all report the same ratchet results. The real-client sign-out spec (stores/__tests__/useAuthStore.signOut.test.ts, which drives the actual supabase client with fetch and storage substituted) is part of that vitest run and passed under 2.120.1. No live sign-in against a Supabase project was performed. CI re-runs on this commit.",
+      "py -3.11 scripts/ci/check_cbsp21_gate.py --changed-files <PR files> and scripts/ci/check_cbsp21_patch_input.py --base 7f7ff223 run locally on this commit before push."
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/package.json",
+      "intent": "Declared version range bump.",
+      "risk": "low",
+      "behavior_change": "None beyond the declared range(s)."
+    },
+    {
+      "path": "packages/client/package-lock.json",
+      "intent": "Resolved tree for the bump.",
+      "risk": "low",
+      "behavior_change": "Six @supabase entries 2.119.2 -> 2.120.1 in lockstep. Ships in the bundle (auth path). Peer-flag churn dropped."
+    },
+    {
+      "path": ".cbsp21/patches/supabase-js-2.120.1-bump.json",
+      "intent": "Per-PR CBSP21 patch manifest, hand-authored because Dependabot cannot write one.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-22B-SUPABASE-JS-2-120-1",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Auth client minor bump on the live sign-in path; six lockfile entries in lockstep; source diff shows no change to signOut/getSession/refresh; no architectural surface."
+  }
+}
