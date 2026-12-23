@@ -24,12 +24,13 @@ import os
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, FiniteFloat
 
 from app.util.tool_units import (
     ToolSourceQuarantinedError,
     ToolUnitsError,
     import_tool_rows,
+    record_units_verified,
     require_tool_source_online,
 )
 
@@ -79,13 +80,13 @@ class Tool(BaseModel):
     t: int  # Tool number (T1, T7, etc.)
     name: str
     type: str  # EM, DRILL, BALL, CHAMFER, etc.
-    dia_mm: float
-    len_mm: float
+    dia_mm: FiniteFloat
+    len_mm: FiniteFloat
     holder: Optional[str] = None
-    offset_len_mm: Optional[float] = None
-    spindle_rpm: Optional[float] = None
-    feed_mm_min: Optional[float] = None
-    plunge_mm_min: Optional[float] = None
+    offset_len_mm: Optional[FiniteFloat] = None
+    spindle_rpm: Optional[FiniteFloat] = None
+    feed_mm_min: Optional[FiniteFloat] = None
+    plunge_mm_min: Optional[FiniteFloat] = None
 
 
 # ============================================================================
@@ -224,7 +225,8 @@ def list_tools(mid: str) -> Dict[str, Any]:
 def upsert_tools(mid: str, tools: List[Tool]) -> Dict[str, Any]:
     """
     Upsert tools for a machine (merge by T number).
-    Existing tools with same T are replaced, new tools are added.
+    Unstamped tools with the same T are replaced; stamped records require
+    re-import with declared units so provenance is not lost or carried forward.
     """
     _require_tool_writes_online(mid)
     data = _load_machines()
@@ -237,6 +239,8 @@ def upsert_tools(mid: str, tools: List[Tool]) -> Dict[str, Any]:
 
     # Merge/upsert new tools
     for tool in tools:
+        if idx.get(tool.t, {}).get("units_source") is not None:
+            raise HTTPException(422, f"tool T{tool.t} has units provenance; re-import with declared units")
         idx[int(tool.t)] = tool.model_dump()
 
     # Sort by T and save
@@ -249,6 +253,7 @@ def upsert_tools(mid: str, tools: List[Tool]) -> Dict[str, Any]:
 @router.delete("/{mid}/tools/{tnum}", response_model=Dict[str, Any])
 def delete_tool(mid: str, tnum: int) -> Dict[str, Any]:
     """Delete a specific tool by T number."""
+    _require_tool_writes_online(mid)
     data = _load_machines()
     machine = _find_machine(data, mid)
     if not machine:
@@ -274,14 +279,15 @@ def export_tools_csv(mid: str) -> Response:
 
     writer.writerow([
         "t", "name", "type", "dia_mm", "len_mm", "holder",
-        "offset_len_mm", "spindle_rpm", "feed_mm_min", "plunge_mm_min"
+        "offset_len_mm", "spindle_rpm", "feed_mm_min", "plunge_mm_min", "units"
     ])
 
     for t in (machine.get("tools") or []):
         writer.writerow([
             t.get("t"), t.get("name"), t.get("type"), t.get("dia_mm"),
             t.get("len_mm"), t.get("holder"), t.get("offset_len_mm"),
-            t.get("spindle_rpm"), t.get("feed_mm_min"), t.get("plunge_mm_min")
+            t.get("spindle_rpm"), t.get("feed_mm_min"), t.get("plunge_mm_min"),
+            "mm" if record_units_verified(t) else "",
         ])
 
     return Response(
@@ -313,9 +319,8 @@ def import_tools_csv(
         raise HTTPException(404, f"Machine '{mid}' not found")
 
     raw = file.file.read()
-    text = raw.decode("utf-8", errors="ignore")
-    reader = csv.DictReader(io.StringIO(text))
     try:
+        reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig")))
         tools = import_tool_rows(
             reader,
             explicit_units=units,

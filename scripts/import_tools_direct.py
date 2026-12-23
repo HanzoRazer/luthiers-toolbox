@@ -72,9 +72,8 @@ def import_tools(
         return 1
 
     raw = Path(tools_csv).read_bytes()
-    text = raw.decode("utf-8")
-    reader = csv.DictReader(text.splitlines())
     try:
+        reader = csv.DictReader(raw.decode("utf-8-sig").splitlines())
         tools = import_tool_rows(
             reader,
             explicit_units=units,

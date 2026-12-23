@@ -12,7 +12,7 @@ from starlette.responses import JSONResponse, Response
 
 # Patch N.12 — Tool table utilities
 from .util.tool_table import tool_context
-from .util.tool_units import ToolSourceQuarantinedError, require_tool_source_online
+from .util.tool_units import ToolUnitsError, require_tool_source_online
 
 # -----------------------------
 # Config
@@ -70,20 +70,34 @@ def _expand_lines(lines: List[str] | None, tokens: Dict[str, Any]) -> List[str]:
         out.append(s)
     return out
 
+def _verified_tool_context(tokens: Dict[str, Any]) -> Dict[str, Any]:
+    mid, tool = tokens.get("machine_id"), tokens.get("TOOL")
+    require_tool_source_online(mid)
+    if not mid or tool is None:
+        return {}  # Legacy contextless NC did not request a table lookup.
+    try:
+        context = tool_context(mid, tool)
+    except ToolUnitsError:
+        raise
+    except (ValueError, TypeError, OverflowError) as exc:
+        raise ToolUnitsError("tool lookup could not resolve a valid tool") from exc
+    if not context:
+        raise ToolUnitsError(f"tool {mid} T{tool} could not be resolved")
+    return context
+
+
 def inject_header_footer(nc_text: str, post_id: str, *, tokens: Dict[str, Any]) -> str:
-    """Wrap raw NC with header/footer expanded for the given post id."""
-    require_tool_source_online(tokens.get("machine_id"))
+    """Verify any selected table tool before returning either wrapped or raw NC."""
+    return _wrap_nc(nc_text, post_id, tokens, _verified_tool_context(tokens))
+
+
+def _wrap_nc(nc_text: str, post_id: Optional[str], tokens: Dict[str, Any], tool: Dict[str, Any]) -> str:
+    """Render using the tool context already verified for this request."""
     post = _find_post(post_id)
     if not post:
         return nc_text if nc_text.endswith("\n") else (nc_text + "\n")
     
-    # Patch N.12 — Merge tool context if machine_id + TOOL present.
-    # An unverified tool record stops the post: no program, no partial tokens.
-    tc = tool_context(tokens.get("machine_id"), tokens.get("TOOL"))
-    if tc:
-        for k, v in tc.items():
-            if v is not None:
-                tokens[k] = v
+    tokens = {**tokens, **{k: v for k, v in tool.items() if v is not None}}
     
     header = _expand_lines(post.get("header"), tokens)
     footer = _expand_lines(post.get("footer"), tokens)
@@ -150,10 +164,10 @@ class PostInjectionMiddleware(BaseHTTPMiddleware):
         # Pull context (router sets it) and decide post & mode
         ctx = _take_post_context(response)
 
-        # Refuse the explicit offline source even if post wrapping is disabled.
+        # A disabled/missing post must not bypass validation of the selected tool.
         try:
-            require_tool_source_online(ctx.get("machine_id"))
-        except ToolSourceQuarantinedError as exc:
+            tool = _verified_tool_context(ctx)
+        except ToolUnitsError as exc:
             return JSONResponse({"detail": str(exc)}, status_code=422)
 
         # Calculate effective mode and post
@@ -197,7 +211,7 @@ class PostInjectionMiddleware(BaseHTTPMiddleware):
         except (UnicodeDecodeError, AttributeError):  # WP-1: narrowed from except Exception
             return response
 
-        wrapped = inject_header_footer(nc_text, post_id, tokens=tokens)
+        wrapped = _wrap_nc(nc_text, post_id, tokens, tool)
         new = Response(content=wrapped, media_type="text/plain; charset=utf-8", status_code=response.status_code)
 
         # Preserve a couple of helpful headers if present

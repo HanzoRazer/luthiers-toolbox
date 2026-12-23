@@ -150,7 +150,7 @@ PATCH HISTORY:
 from typing import Dict, Any, Optional
 import json, os
 
-from .tool_units import require_tool_source_online, require_verified_units
+from .tool_units import require_finite_tool_values, require_tool_source_online, require_verified_units
 
 # =============================================================================
 # CONFIGURATION
@@ -204,6 +204,7 @@ def get_tool(mid: str, tnum: int) -> Optional[Dict[str, Any]]:
     for t in (m.get("tools") or []):
         if int(t.get("t", -1)) == int(tnum):
             require_verified_units(t, mid, int(tnum))
+            require_finite_tool_values(t)
             return t
     
     return None

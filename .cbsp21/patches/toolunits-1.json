@@ -6,7 +6,7 @@
   "title": "Fail closed on unverified tool-library units and require declared importer units",
   "intent": "WO-TOOLUNITS-1 PR 1 and row 148 Stage 1 containment. A unit declaration does not verify cutter-versus-shank geometry or approve a preset. Hold IDC_WOODCRAFT offline independently of units_source; other tool records still require a units stamp. Do not import the offline crosswalk.",
   "change_type": "bugfix",
-  "behavior_change": "IDC_WOODCRAFT is refused before tool lookup or post output, even with a units stamp or a missing post/file. CAM/VCarve responses explicitly tagged IDC_WOODCRAFT return 422 without NC. The CLI importer and API CSV/upsert writes refuse the IDC table. Declared-unit conversion and posting for eligible non-IDC tools remain available.",
+  "behavior_change": "IDC_WOODCRAFT is refused before tool lookup or post output, even with a units stamp or a missing post/file. IDC imports, upserts and deletes are refused. A selected non-IDC table tool must resolve and pass validation before either raw or wrapped NC can be returned; middleware converts a tool refusal to 422 without NC. Imports reject non-finite values and invalid UTF-8 before writing. Manual upsert cannot replace a stamped record, and exports label only stamped rows as mm.",
   "risk_level": "medium",
   "risk_notes": "machines.json and tool_library.json are unchanged. Listing and exporting existing IDC evidence are unaffected. A metric re-export or a file hash alone does not release IDC. Any future promotion requires verified vendor/product identities, geometry and preset disposition, and the BCAM end-to-end pilot.",
   "base_sha": "c0c55cecaa9e23988e3d78e423ce4c854dbdbc3b",
@@ -18,7 +18,8 @@
       "services/api/app/routers/machines_consolidated_router.py",
       "services/api/app/util/tool_table.py",
       "services/api/app/util/tool_units.py",
-      "services/api/tests/test_toolunits_1.py"
+      "services/api/tests/test_toolunits_1.py",
+      "services/api/tests/test_toolunits_row148_review.py"
     ],
     "files_expected_to_change": [
       ".cbsp21/patches/toolunits-1.json",
@@ -27,11 +28,12 @@
       "services/api/app/routers/machines_consolidated_router.py",
       "services/api/app/util/tool_table.py",
       "services/api/app/util/tool_units.py",
-      "services/api/tests/test_toolunits_1.py"
+      "services/api/tests/test_toolunits_1.py",
+      "services/api/tests/test_toolunits_row148_review.py"
     ]
   },
   "diff_articulation": {
-    "what_changed": "The tool source hold is shared by the lookup, post, middleware, and import/write entry points. Regressions exercise crosswalk cases for stamped Little B (unresolved geometry) and stamped QD-18 (verified geometry, unapproved presets); a synthetic non-IDC tool still expands. Non-IDC import still requires declared units and converts inch lengths and feeds by 25.4.",
+    "what_changed": "The tool source hold is shared by lookup, post, middleware, and import/write entry points. Regressions cover stamped IDC refusal, non-IDC refusal before post fallback, finite-number and encoding validation, atomic write refusal, and a stamped CSV round trip.",
     "why_not_redundant": "On main c0c55cec, post_injection_dropin expanded IDC_WOODCRAFT T17 as TOOL_DIA 0.25 and FEED 100. Both importers copied dia_mm, feed_mm_min, and plunge_mm_min with no units declaration and no conversion."
   },
   "verification": {
@@ -40,7 +42,7 @@
       "cd services/api && python -m pytest tests/test_toolunits_1.py -q --no-cov: 17 passed",
       "cd services/api && python -m pytest -q app/tests/ --no-cov: 293 passed, 32 skipped, 1 xfailed, 1 xpassed",
       "cd services/api && python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json && python -m app.ci.check_file_sizes --baseline app/ci/file_sizes_baseline.json && python -m app.ci.check_bare_except && python -m app.ci.check_duplication --threshold 100 && python -m app.ci.fence_checker_v2",
-      "Row 148 follow-up: targeted post/CLI/API fixture tests plus the open-items suite ran together (59 passed; four full application API cases deselected in the minimal environment). Prior entries describe the original PR pass."
+      "Row 148 review follow-up: cd services/api && python -m pytest tests/test_toolunits_1.py tests/test_toolunits_row148_review.py tests/test_pocket_open_items.py tests/test_machines_consolidated_router.py -q --no-cov: 97 passed. Prior entries describe the original PR pass."
     ]
   },
   "limitations": "IDC remains offline; this PR does not approve a tool, a preset, or a machine. machines.json, tool_library.json, and pocket_open_items.json are unchanged. Row 148 remains open.",
@@ -55,35 +57,41 @@
       "path": "scripts/import_tools_direct.py",
       "intent": "Require declared units and convert inch rows to millimetres before writing machines.json.",
       "risk": "medium",
-      "behavior_change": "IDC CSV imports are refused without writing. For non-IDC imports, units are required and inch diameter, length, feed, and plunge are multiplied by 25.4."
+      "behavior_change": "IDC CSV imports are refused without writing. Non-IDC imports require declared units, finite values, and valid UTF-8."
     },
     {
       "path": "services/api/app/post_injection_dropin.py",
       "intent": "Stop the post when tool_context refuses an unverified tool record.",
       "risk": "medium",
-      "behavior_change": "Explicit IDC post requests emit no program. Middleware returns a structured 422 for IDC-tagged NC, including with wrapping disabled."
+      "behavior_change": "IDC is refused. A selected non-IDC tool is resolved and checked before early returns, and middleware returns 422 without NC on tool errors."
     },
     {
       "path": "services/api/app/routers/machines_consolidated_router.py",
       "intent": "Require declared units on CSV import and convert inch rows to millimetres.",
       "risk": "medium",
-      "behavior_change": "IDC CSV imports and tool upserts return 422 without writing. For other machines, CSV imports still require declared units."
+      "behavior_change": "IDC writes return 422 without mutating the table. Manual upsert cannot replace stamped tool records; CSV exports label stamped rows only."
     },
     {
       "path": "services/api/app/util/tool_table.py",
       "intent": "Refuse a tool record that has no verified units_source.",
       "risk": "medium",
-      "behavior_change": "IDC is refused independently of units_source, even before loading a tool table."
+      "behavior_change": "IDC is refused before lookup. Non-IDC stored records require a stamp and finite numeric tool fields."
     },
     {
       "path": "services/api/app/util/tool_units.py",
       "intent": "Define the units_source stamp, the refusal error, and inch-to-mm import conversion.",
       "risk": "medium",
-      "behavior_change": "Import conversion multiplies inch values by 25.4 and leaves millimetre values unchanged. The factor 0.0254 is never applied."
+      "behavior_change": "Import conversion checks finiteness before and after unit conversion, including overflow. The factor 0.0254 is never applied."
     },
     {
       "path": "services/api/tests/test_toolunits_1.py",
       "intent": "Invert the T17 reproduction, cover importer conversion and refusal, and witness each guard.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_toolunits_row148_review.py",
+      "intent": "Regress non-finite CSV input, write atomicity, provenance preservation, IDC delete, CSV round trip and post refusals.",
       "risk": "low",
       "behavior_change": "none"
     }

@@ -17,6 +17,7 @@ never multiplies by 0.0254.
 from __future__ import annotations
 
 import hashlib
+import math
 import re
 from typing import Any, Dict, Iterable, List, Mapping, Optional
 
@@ -90,16 +91,32 @@ def normalize_units(value: str) -> str:
     raise ToolUnitsError(f"unsupported units {value!r}; declare mm or inch")
 
 
-def convert_length(value: float, units: str) -> float:
+def _finite_number(value: Any, field: str) -> float:
+    try:
+        number = float(value)
+    except (ValueError, TypeError, OverflowError) as exc:
+        raise ToolUnitsError(f"{field} must be a finite number") from exc
+    if not math.isfinite(number):
+        raise ToolUnitsError(f"{field} must be a finite number")
+    return number
+
+
+def require_finite_tool_values(tool: Mapping[str, Any]) -> None:
+    """A legacy units stamp cannot authorize a non-finite stored tool value."""
+    for field in (*LENGTH_FIELDS, "spindle_rpm"):
+        if tool.get(field) is not None:
+            _finite_number(tool[field], field)
+
+
+def convert_length(value: Any, units: str, field: str = "length or feed") -> float:
     """Convert a declared length or feed into millimetres.
 
     Inch multiplies by 25.4. Millimetres are unchanged. The reciprocal
     factor 0.0254 is never applied.
     """
     declared = normalize_units(units)
-    if declared == "mm":
-        return float(value)
-    return float(value) * INCH_TO_MM
+    number = _finite_number(value, field)
+    return _finite_number(number if declared == "mm" else number * INCH_TO_MM, field)
 
 
 def resolve_declared_units(
@@ -130,7 +147,7 @@ def _optional_float(row: Mapping[str, Any], key: str) -> Optional[float]:
     text = str(raw).strip()
     if not text:
         return None
-    return float(text)
+    return _finite_number(text, key)
 
 
 def parse_tool_row(
@@ -145,8 +162,8 @@ def parse_tool_row(
         "t": int(row["t"]),
         "name": row["name"],
         "type": row.get("type") or "EM",
-        "dia_mm": convert_length(float(row["dia_mm"]), units),
-        "len_mm": convert_length(float(row["len_mm"]), units),
+        "dia_mm": convert_length(row["dia_mm"], units, "dia_mm"),
+        "len_mm": convert_length(row["len_mm"], units, "len_mm"),
         "units_source": units_source,
     }
     holder = row.get("holder")
@@ -155,7 +172,7 @@ def parse_tool_row(
     for key in ("offset_len_mm", "feed_mm_min", "plunge_mm_min"):
         value = _optional_float(row, key)
         if value is not None:
-            tool[key] = convert_length(value, units)
+            tool[key] = convert_length(value, units, key)
     rpm = _optional_float(row, "spindle_rpm")
     if rpm is not None:
         tool["spindle_rpm"] = rpm
