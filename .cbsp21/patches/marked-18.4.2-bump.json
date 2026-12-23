@@ -1,0 +1,70 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "MARKED_18_4_2_BUMP",
+  "title": "build(deps): bump marked from 18.2.1 to 18.4.2 in /packages/client",
+  "intent": "Markdown-parser currency, no advisory. Two minors (18.3, 18.4) and patches to 18.4.2 (2026-12-15): parser edge cases in nested lists, tables, HTML blocks and escapes. marked is declared as a production dependency but its only importer, views/RMOSCncJobDetailView.vue, is still an orphan: no file under packages/client/src references that view (not the router, not any component), so nothing from marked is reachable from main.ts.",
+  "change_type": "chore",
+  "behavior_change": "Lockfile vs origin/main eb149f2b (merged into this branch after the sibling bumps #579 supabase-js, #580 chart.js, #582 @types/node and #578 konva landed; konva sits on the line directly above marked, so the two could not merge textually): 406 entries before and after, zero added, zero removed, exactly ONE version-changed entry: node_modules/marked 18.2.1 -> 18.4.2 (no dependencies). Root differs only in dependencies.marked ^18.2.1 -> ^18.4.2. Dependabot's head also flipped the `peer` flag on 15 unchanged-version entries; that npm-version churn is not part of this bump and was reverted to main's values. No effect on the running client is expected, because the sole importer is unrouted; that rests on the import search above (`git grep RMOSCncJobDetailView` over packages/client/src on main returns no referrer), not on a dist comparison -- no A/B build was run for this bump. Standing note carried from earlier marked manifests: that orphan view pipes server markdown through marked into v-html with no sanitizer; if it is ever routed that is a stored-XSS risk. Not changed by this bump and not fixed here.",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/marked-18.4.2-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/marked-18.4.2-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "packages/client/package.json moves dependencies.marked ^18.2.1 -> ^18.4.2. package-lock.json moves node_modules/marked 18.2.1 -> 18.4.2 (version, resolved, integrity) plus the root range. 15 peer-flag-only entries were restored to main's values.",
+    "why_not_redundant": "Dependabot currency; this manifest exists because Dependabot cannot author one (CBSP21-NOBORROW-001). The manifest for the previous marked (18.2.1) bump covers that diff, not this one."
+  },
+  "verification": {
+    "commands_run": [
+      "Lockfile enumerated as data from the git object store (every `packages` entry compared in full, base 7f7ff223 vs Dependabot head, then again base eb149f2b vs this commit 46b3e894), never the diff view.",
+      "package-lock.json rebuilt = origin/main eb149f2b's lockfile with only the listed entries taken from the Dependabot head, in main's key order and keeping main's `peer` keys; self-check asserts the result equals Dependabot's lockfile on every field except `peer`. json round-trip of main's lockfile is byte-exact.",
+      "Range check over the rebuilt lockfile (every dependencies / devDependencies / non-optional peerDependencies range resolved the way node resolves it, npm's own semver): 552 ranges, 0 unmet. Control: main's lockfile 552 / 0 unmet (the broken-lock control for this checker, 9 unmet, was run on the 2026-12-22 #569-#572 batch).",
+      "Registry: integrity == `npm view <pkg>@<ver> dist.integrity` and resolved under registry.npmjs.org for every moved entry; no preinstall/install/postinstall scripts. marked published by GitHub Actions OIDC with provenance attestation (2026-12-15).",
+      "GitHub advisories (`gh api /advisories?ecosystem=npm&affects=<pkg>@<ver>`): 0 for marked old and new. Control jszip@3.6.0 returns 2.",
+      "CI on the Dependabot head 46b3e894 (before this commit): lint-build PASS -- vue-tsc 87 errors vs ceiling 87, eslint 34 errors / 6959 warnings (ceilings 34 / 6967), vitest 62 files passed / 1 skipped; both build-and-test jobs and the Railway client deploy PASS. The five sibling bump heads of this batch (#578-#582) all report the same ratchet results. CI re-runs on this commit.",
+      "py -3.11 scripts/ci/check_cbsp21_gate.py --changed-files <PR files> and scripts/ci/check_cbsp21_patch_input.py --base eb149f2b run locally on this commit before push."
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/package.json",
+      "intent": "Declared version range bump.",
+      "risk": "low",
+      "behavior_change": "None beyond the declared range(s)."
+    },
+    {
+      "path": "packages/client/package-lock.json",
+      "intent": "Resolved tree for the bump.",
+      "risk": "low",
+      "behavior_change": "node_modules/marked 18.2.1 -> 18.4.2 only. Sole importer is an unrouted view. Peer-flag churn dropped."
+    },
+    {
+      "path": ".cbsp21/patches/marked-18.4.2-bump.json",
+      "intent": "Per-PR CBSP21 patch manifest, hand-authored because Dependabot cannot write one.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-22B-MARKED-18-4-2",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Markdown parser with one orphan importer; one lockfile entry; no architectural surface."
+  }
+}
