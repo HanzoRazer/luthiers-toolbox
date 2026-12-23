@@ -145,7 +145,7 @@ class OutlinePreviewRequest(BaseModel):
     include_mould_review: bool = Field(False, description="Include the saved J-45 project mould review; no machine output")
     project_id: Optional[str] = Field(
         None,
-        description="Preview this project's stored starting geometry instead of the style's legacy outline.",
+        description="Preview this project's stored starting geometry instead of the unscoped style outline.",
     )
 
 
@@ -308,6 +308,7 @@ def preview_outline(
 
     Returns outline geometry, SVG, and acoustic properties. With project_id,
     returns that project's stored starting geometry (owner only).
+    Unscoped J-45 uses the full-size Brunel v5 drawing only.
     """
     style_enum = _validate_style(request.style)
     if request.project_id is not None:
@@ -316,8 +317,15 @@ def preview_outline(
         raise HTTPException(status_code=422, detail={
             "code": "MOULD_PROJECT_REQUIRED", "reason": "Mould review requires a saved project.",
         })
-    generator = AcousticBodyGenerator(style=style_enum, scale=request.scale)
-    outline = generator.generate_outline()
+    if style_enum is AcousticBodyStyle.J45:
+        from ....instrument_geometry.body.j45_v5 import resolve_brunel_v5
+
+        with _datum_refusal():
+            outline = AcousticBodyGenerator(
+                style=style_enum, scale=request.scale, resolved_j45=resolve_brunel_v5(),
+            ).generate_outline()
+    else:
+        outline = AcousticBodyGenerator(style=style_enum, scale=request.scale).generate_outline()
 
     result = outline.to_dict()
     result["ok"] = True

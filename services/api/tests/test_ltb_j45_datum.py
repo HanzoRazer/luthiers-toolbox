@@ -276,24 +276,43 @@ def test_scoped_soundhole_bypasses_the_bounding_box_estimate() -> None:
     assert scaled.value.code == "extra_scale"
 
 
-def test_legacy_outline_and_previews_keep_their_existing_roles(client) -> None:
+def test_legacy_outline_remains_available_to_existing_readers() -> None:
     assert get_body_outline("j45", detailed=True) == J45_BODY_OUTLINE
     dreadnought = get_body_outline("dreadnought", detailed=True)
     assert len(dreadnought) >= 10
     assert all(len(point) == 2 for point in dreadnought)
 
-    legacy = client.post(
+
+def test_unscoped_j45_preview_uses_full_size_brunel_v5(client) -> None:
+    response = client.post(
         "/api/cam/guitar/acoustic/preview",
         json={"style": "j45", "scale": 1.0, "include_svg": True},
     )
-    assert legacy.status_code == 200, legacy.text
-    legacy_body = legacy.json()
-    assert legacy_body["provisional"] is True
-    assert legacy_body["point_count"] == 30
-    assert legacy_body["soundhole"]["diameter_mm"] == pytest.approx(101.6)
-    assert any(note.startswith("PROVISIONAL:") for note in legacy_body["notes"])
-    assert "PROVISIONAL" in legacy_body["svg"]
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert (body["width_mm"], body["length_mm"]) == pytest.approx((405.31, 511.18), abs=0.01)
+    assert body["points"][0] == [0.0, 0.0]
+    assert body["point_count"] > len(J45_BODY_OUTLINE)
+    assert body["soundhole"]["center"] == {"x": 0.0, "y": 152.4}
+    assert body["soundhole"]["diameter_mm"] == pytest.approx(101.6)
+    assert body["scale_factor"] == 1.0
+    assert body["provisional"] is True
+    assert body["evidence_class"] == "drawing"
+    assert any("brunel-2009-v5" in note for note in body["notes"])
+    assert "DRAWING - NOT FOR CAM" in body["svg"]
+    assert {"project_id", "mould_review", "gcode", "toolpath"}.isdisjoint(body)
 
+
+@pytest.mark.parametrize("scale", [0.5, 2.0, 1.000001])
+def test_unscoped_j45_preview_refuses_nonunit_scale(client, scale: float) -> None:
+    response = client.post(
+        "/api/cam/guitar/acoustic/preview", json={"style": "j45", "scale": scale},
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"]["datum_code"] == "extra_scale"
+
+
+def test_dreadnought_preview_keeps_its_existing_role(client) -> None:
     current = client.post(
         "/api/cam/guitar/acoustic/preview",
         json={"style": "dreadnought", "scale": 1.0, "include_svg": True},
