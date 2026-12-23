@@ -26,6 +26,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, Field, FiniteFloat
 
+from app.util.atomic_json import write_json_atomic
 from app.util.tool_units import (
     ToolSourceQuarantinedError,
     ToolUnitsError,
@@ -124,9 +125,7 @@ def _load_machines() -> Dict[str, Any]:
 
 def _save_machines(data: Dict[str, Any]) -> None:
     """Save machines.json."""
-    os.makedirs(os.path.dirname(_MACHINES_PATH), exist_ok=True)
-    with open(_MACHINES_PATH, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
+    write_json_atomic(_MACHINES_PATH, data, indent=2, ensure_ascii=False)
 
 
 def _find_machine(data: Dict[str, Any], mid: str) -> Optional[Dict[str, Any]]:

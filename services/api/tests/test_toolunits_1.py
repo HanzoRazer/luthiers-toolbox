@@ -40,7 +40,6 @@ NO_UNITS_CSV = (
     "1,quarter endmill,EM,0.25,1.0,50,15\n"
 )
 
-
 def _posts_file(tmp_path: Path) -> Path:
     posts = tmp_path / "posts.json"
     posts.write_text(
@@ -62,7 +61,6 @@ def _posts_file(tmp_path: Path) -> Path:
     )
     return posts
 
-
 def _bind_paths(monkeypatch, machines: Path, posts: Path):
     monkeypatch.setenv("TB_MACHINES_PATH", str(machines))
     monkeypatch.setenv("TB_POSTS_PATH", str(posts))
@@ -73,13 +71,11 @@ def _bind_paths(monkeypatch, machines: Path, posts: Path):
     monkeypatch.setattr(dropin, "TB_POSTS_PATH", str(posts))
     return dropin, tool_table
 
-
 @pytest.fixture
 def live_post(tmp_path, monkeypatch):
     posts = _posts_file(tmp_path)
     dropin, tool_table = _bind_paths(monkeypatch, MACHINES, posts)
     return dropin, tool_table
-
 
 def _inject_t17(dropin):
     return dropin.inject_header_footer(
@@ -88,19 +84,16 @@ def _inject_t17(dropin):
         tokens={"machine_id": "IDC_WOODCRAFT", "TOOL": 17},
     )
 
-
 def _idc_tools():
     data = json.loads(MACHINES.read_text(encoding="utf-8"))
     machine = next(m for m in data["machines"] if m["id"] == "IDC_WOODCRAFT")
     return machine["tools"]
-
 
 def test_t17_unverified_record_is_refused(live_post):
     """Inverted reproduction: T17 must not emit TOOL_DIA 0.25 / FEED 100."""
     dropin, _ = live_post
     with pytest.raises(ToolSourceQuarantinedError, match="IDC_WOODCRAFT is offline"):
         _inject_t17(dropin)
-
 
 def test_every_idc_woodcraft_record_is_refused(live_post):
     _, tool_table = live_post
@@ -110,7 +103,6 @@ def test_every_idc_woodcraft_record_is_refused(live_post):
         with pytest.raises(ToolSourceQuarantinedError):
             tool_table.tool_context("IDC_WOODCRAFT", tool["t"])
 
-
 def _fixture_tool(**overrides):
     return {
         "t": 17, "name": "synthetic control", "dia_mm": 6.35,
@@ -118,18 +110,15 @@ def _fixture_tool(**overrides):
         "plunge_mm_min": 1397, "units_source": VERIFIED_SOURCE, **overrides,
     }
 
-
 def _bind_fixture_tool(tmp_path, monkeypatch, mid, tool):
     machines = tmp_path / "machines.json"
     machines.write_text(json.dumps({"machines": [{"id": mid, "tools": [tool]}]}), encoding="utf-8")
     return _bind_paths(monkeypatch, machines, _posts_file(tmp_path))[0]
 
-
 def _post_tool(dropin, mid, tool, post="toolunits"):
     return dropin.inject_header_footer(
         "G0 X0 Y0", post, tokens={"machine_id": mid, "TOOL": tool["t"]}
     )
-
 
 def test_stamped_little_b_unresolved_geometry_cannot_reach_post(tmp_path, monkeypatch):
     # Crosswalk: the body DC and tip radius are distinct; legacy diameter role is unresolved.
@@ -139,7 +128,6 @@ def test_stamped_little_b_unresolved_geometry_cannot_reach_post(tmp_path, monkey
     with pytest.raises(ToolSourceQuarantinedError, match="does not approve geometry or presets"):
         _post_tool(dropin, "IDC_WOODCRAFT", tool)
 
-
 def test_stamped_qd18_geometry_does_not_release_quarantined_presets(tmp_path, monkeypatch):
     # Crosswalk verifies 3.175 mm cutter / 6.35 mm shank, not the synthetic preset inputs.
     tool = _fixture_tool(t=8, name="QD-18", vendor="IDC Woodcraft", product_id="QD-18",
@@ -148,12 +136,10 @@ def test_stamped_qd18_geometry_does_not_release_quarantined_presets(tmp_path, mo
     with pytest.raises(ToolSourceQuarantinedError, match="does not approve geometry or presets"):
         _post_tool(dropin, "IDC_WOODCRAFT", tool)
 
-
 def test_missing_post_and_tool_file_do_not_release_idc(tmp_path, monkeypatch):
     dropin, _ = _bind_paths(monkeypatch, tmp_path / "missing.json", _posts_file(tmp_path))
     with pytest.raises(ToolSourceQuarantinedError, match="IDC_WOODCRAFT is offline"):
         _post_tool(dropin, "IDC_WOODCRAFT", _fixture_tool(), post="missing")
-
 
 def test_verified_non_idc_tool_still_expands(tmp_path, monkeypatch):
     tool = _fixture_tool()
@@ -164,7 +150,6 @@ def test_verified_non_idc_tool_still_expands(tmp_path, monkeypatch):
     assert "(RPM 17000)" in out
     assert "(PLUNGE 1397)" in out
     assert "G0 X0 Y0" in out
-
 
 def test_non_idc_still_requires_a_units_stamp(tmp_path, monkeypatch):
     import app.util.tool_table as tool_table
@@ -498,3 +483,18 @@ def test_idc_cli_and_api_refuse_live_writes_even_with_units(tmp_path, monkeypatc
         assert response.status_code == 422
         assert "IDC_WOODCRAFT is offline" in response.json()["detail"]
     assert machines.read_bytes() == before
+
+
+@pytest.mark.parametrize("machine_id", [None, "", "  "])
+def test_selected_tool_without_machine_is_refused(machine_id):
+    import app.post_injection_dropin as dropin
+    tokens = {"TOOL": 1}
+    if machine_id is not None:
+        tokens["machine_id"] = machine_id
+    with pytest.raises(ToolUnitsError, match="machine_id"):
+        dropin.inject_header_footer("G0 X0 Y0", "missing", tokens=tokens)
+
+
+def test_toolless_injection_does_not_require_machine():
+    import app.post_injection_dropin as dropin
+    assert dropin.inject_header_footer("G0 X0 Y0", "missing", tokens={}) == "G0 X0 Y0\n"

@@ -70,11 +70,18 @@ def _expand_lines(lines: List[str] | None, tokens: Dict[str, Any]) -> List[str]:
         out.append(s)
     return out
 
+
+def _machine_id_missing(mid: Any) -> bool:
+    return mid is None or (isinstance(mid, str) and not mid.strip())
+
+
 def _verified_tool_context(tokens: Dict[str, Any]) -> Dict[str, Any]:
     mid, tool = tokens.get("machine_id"), tokens.get("TOOL")
     require_tool_source_online(mid)
-    if not mid or tool is None:
-        return {}  # Legacy contextless NC did not request a table lookup.
+    if tool is None:
+        return {}  # Genuinely tool-less requests stay contextless.
+    if _machine_id_missing(mid):
+        raise ToolUnitsError("selected tool requires machine_id")
     try:
         context = tool_context(mid, tool)
     except ToolUnitsError:

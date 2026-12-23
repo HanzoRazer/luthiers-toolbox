@@ -21,6 +21,7 @@ _API_ROOT = Path(__file__).resolve().parents[1] / "services" / "api"
 if str(_API_ROOT) not in sys.path:
     sys.path.insert(0, str(_API_ROOT))
 
+from app.util.atomic_json import write_json_atomic  # noqa: E402
 from app.util.tool_units import (  # noqa: E402
     ToolSourceQuarantinedError,
     ToolUnitsError,
@@ -92,8 +93,7 @@ def import_tools(
 
     machine["tools"] = [existing[k] for k in sorted(existing.keys())]
 
-    with open(machines_file, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
+    write_json_atomic(machines_file, data, indent=2, ensure_ascii=False)
 
     print(f"Imported {len(tools)} tools into machine '{machine_id}'")
     print(f"Total tools in machine: {len(machine['tools'])}")
