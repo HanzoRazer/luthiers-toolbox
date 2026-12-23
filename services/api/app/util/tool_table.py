@@ -150,6 +150,8 @@ PATCH HISTORY:
 from typing import Dict, Any, Optional
 import json, os
 
+from .tool_units import require_finite_tool_values, require_tool_source_online, require_verified_units
+
 # =============================================================================
 # CONFIGURATION
 # =============================================================================
@@ -188,13 +190,21 @@ def get_tool(mid: str, tnum: int) -> Optional[Dict[str, Any]]:
     
     Returns:
         Tool dict or None if not found
+
+    Raises:
+        ToolSourceQuarantinedError: IDC is offline even with a units stamp.
+        ToolUnitsUnverifiedError: the record exists but has no verified
+        units_source.
     """
+    require_tool_source_online(mid)
     m = get_machine(mid)
     if not m:
         return None
     
     for t in (m.get("tools") or []):
         if int(t.get("t", -1)) == int(tnum):
+            require_verified_units(t, mid, int(tnum))
+            require_finite_tool_values(t)
             return t
     
     return None
@@ -231,10 +241,16 @@ def tool_context(mid: Optional[str], tnum: Optional[int]) -> Dict[str, Any]:
     
     Returns:
         Context dict with tool parameters (empty if tool not found)
+
+    Raises:
+        ToolSourceQuarantinedError: IDC is offline even with a units stamp.
+        ToolUnitsUnverifiedError: the record exists but has no verified
+        units_source.
     """
     ctx: Dict[str, Any] = {}
     
     if not mid or tnum is None:
+        require_tool_source_online(mid)
         return ctx
     
     t = get_tool(mid, int(tnum))

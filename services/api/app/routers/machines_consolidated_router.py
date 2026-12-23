@@ -23,8 +23,17 @@ import json
 import os
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, File, HTTPException, Response, UploadFile
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile
+from pydantic import BaseModel, Field, FiniteFloat
+
+from app.util.atomic_json import write_json_atomic
+from app.util.tool_units import (
+    ToolSourceQuarantinedError,
+    ToolUnitsError,
+    import_tool_rows,
+    record_units_verified,
+    require_tool_source_online,
+)
 
 
 router = APIRouter(tags=["machines"])
@@ -72,13 +81,13 @@ class Tool(BaseModel):
     t: int  # Tool number (T1, T7, etc.)
     name: str
     type: str  # EM, DRILL, BALL, CHAMFER, etc.
-    dia_mm: float
-    len_mm: float
+    dia_mm: FiniteFloat
+    len_mm: FiniteFloat
     holder: Optional[str] = None
-    offset_len_mm: Optional[float] = None
-    spindle_rpm: Optional[float] = None
-    feed_mm_min: Optional[float] = None
-    plunge_mm_min: Optional[float] = None
+    offset_len_mm: Optional[FiniteFloat] = None
+    spindle_rpm: Optional[FiniteFloat] = None
+    feed_mm_min: Optional[FiniteFloat] = None
+    plunge_mm_min: Optional[FiniteFloat] = None
 
 
 # ============================================================================
@@ -116,9 +125,7 @@ def _load_machines() -> Dict[str, Any]:
 
 def _save_machines(data: Dict[str, Any]) -> None:
     """Save machines.json."""
-    os.makedirs(os.path.dirname(_MACHINES_PATH), exist_ok=True)
-    with open(_MACHINES_PATH, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
+    write_json_atomic(_MACHINES_PATH, data, indent=2, ensure_ascii=False)
 
 
 def _find_machine(data: Dict[str, Any], mid: str) -> Optional[Dict[str, Any]]:
@@ -197,6 +204,12 @@ def clone_profile(src_id: str, new_id: str, new_title: Optional[str] = None) -> 
 # Tool Endpoints
 # ============================================================================
 
+def _require_tool_writes_online(mid: str) -> None:
+    try:
+        require_tool_source_online(mid)
+    except ToolSourceQuarantinedError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
 @router.get("/{mid}/tools", response_model=Dict[str, Any])
 def list_tools(mid: str) -> Dict[str, Any]:
     """List all tools for a specific machine."""
@@ -211,8 +224,10 @@ def list_tools(mid: str) -> Dict[str, Any]:
 def upsert_tools(mid: str, tools: List[Tool]) -> Dict[str, Any]:
     """
     Upsert tools for a machine (merge by T number).
-    Existing tools with same T are replaced, new tools are added.
+    Unstamped tools with the same T are replaced; stamped records require
+    re-import with declared units so provenance is not lost or carried forward.
     """
+    _require_tool_writes_online(mid)
     data = _load_machines()
     machine = _find_machine(data, mid)
     if not machine:
@@ -223,6 +238,8 @@ def upsert_tools(mid: str, tools: List[Tool]) -> Dict[str, Any]:
 
     # Merge/upsert new tools
     for tool in tools:
+        if idx.get(tool.t, {}).get("units_source") is not None:
+            raise HTTPException(422, f"tool T{tool.t} has units provenance; re-import with declared units")
         idx[int(tool.t)] = tool.model_dump()
 
     # Sort by T and save
@@ -235,6 +252,7 @@ def upsert_tools(mid: str, tools: List[Tool]) -> Dict[str, Any]:
 @router.delete("/{mid}/tools/{tnum}", response_model=Dict[str, Any])
 def delete_tool(mid: str, tnum: int) -> Dict[str, Any]:
     """Delete a specific tool by T number."""
+    _require_tool_writes_online(mid)
     data = _load_machines()
     machine = _find_machine(data, mid)
     if not machine:
@@ -260,14 +278,15 @@ def export_tools_csv(mid: str) -> Response:
 
     writer.writerow([
         "t", "name", "type", "dia_mm", "len_mm", "holder",
-        "offset_len_mm", "spindle_rpm", "feed_mm_min", "plunge_mm_min"
+        "offset_len_mm", "spindle_rpm", "feed_mm_min", "plunge_mm_min", "units"
     ])
 
     for t in (machine.get("tools") or []):
         writer.writerow([
             t.get("t"), t.get("name"), t.get("type"), t.get("dia_mm"),
             t.get("len_mm"), t.get("holder"), t.get("offset_len_mm"),
-            t.get("spindle_rpm"), t.get("feed_mm_min"), t.get("plunge_mm_min")
+            t.get("spindle_rpm"), t.get("feed_mm_min"), t.get("plunge_mm_min"),
+            "mm" if record_units_verified(t) else "",
         ])
 
     return Response(
@@ -278,40 +297,38 @@ def export_tools_csv(mid: str) -> Response:
 
 
 @router.post("/{mid}/tools/import_csv", response_model=Dict[str, Any])
-def import_tools_csv(mid: str, file: UploadFile = File(...)) -> Dict[str, Any]:
+def import_tools_csv(
+    mid: str,
+    file: UploadFile = File(...),
+    units: Optional[str] = Query(
+        None, description="Declared units for the file: mm or inch"
+    ),
+) -> Dict[str, Any]:
     """
     Import tool table from CSV (upsert by T number).
-    Merges with existing tools, skips invalid rows.
+
+    The file must declare units in a ``units`` column or the ``units``
+    query argument. Inch lengths and feeds are multiplied by 25.4.
+    A file with no declared units is refused.
     """
+    _require_tool_writes_online(mid)
     data = _load_machines()
     machine = _find_machine(data, mid)
     if not machine:
         raise HTTPException(404, f"Machine '{mid}' not found")
 
-    text = file.file.read().decode("utf-8", errors="ignore")
-    reader = csv.DictReader(io.StringIO(text))
+    raw = file.file.read()
+    try:
+        reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig")))
+        tools = import_tool_rows(
+            reader,
+            explicit_units=units,
+            source_name=file.filename or "upload.csv",
+            source_bytes=raw,
+        )
+    except (ToolUnitsError, KeyError, ValueError, TypeError) as exc:
+        raise HTTPException(422, str(exc)) from exc
 
-    tools = []
-    skipped = 0
-
-    for row in reader:
-        try:
-            tools.append({
-                "t": int(row["t"]),
-                "name": row["name"],
-                "type": row.get("type", "EM"),
-                "dia_mm": float(row["dia_mm"]),
-                "len_mm": float(row["len_mm"]),
-                "holder": row.get("holder") or None,
-                "offset_len_mm": float(row["offset_len_mm"]) if row.get("offset_len_mm") else None,
-                "spindle_rpm": float(row["spindle_rpm"]) if row.get("spindle_rpm") else None,
-                "feed_mm_min": float(row["feed_mm_min"]) if row.get("feed_mm_min") else None,
-                "plunge_mm_min": float(row["plunge_mm_min"]) if row.get("plunge_mm_min") else None
-            })
-        except (KeyError, ValueError, TypeError):  # WP-1: narrowed from except Exception
-            skipped += 1
-
-    # Upsert all imported tools
     idx = {int(t.get("t")): t for t in (machine.get("tools") or [])}
     for t in tools:
         idx[int(t["t"])] = t
@@ -319,7 +336,7 @@ def import_tools_csv(mid: str, file: UploadFile = File(...)) -> Dict[str, Any]:
     machine["tools"] = [idx[k] for k in sorted(idx.keys())]
     _save_machines(data)
 
-    return {"ok": True, "count": len(tools), "skipped": skipped, "tools": machine["tools"]}
+    return {"ok": True, "count": len(tools), "skipped": 0, "tools": machine["tools"]}
 
 
 # ============================================================================

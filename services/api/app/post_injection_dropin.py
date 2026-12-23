@@ -8,14 +8,11 @@ import os, json
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
 
 # Patch N.12 — Tool table utilities
-try:
-    from .util.tool_table import tool_context
-except ImportError:  # WP-1: narrowed from except Exception
-    def tool_context(mid, tnum):
-        return {}
+from .util.tool_table import tool_context
+from .util.tool_units import ToolUnitsError, require_tool_source_online
 
 # -----------------------------
 # Config
@@ -73,22 +70,41 @@ def _expand_lines(lines: List[str] | None, tokens: Dict[str, Any]) -> List[str]:
         out.append(s)
     return out
 
+
+def _machine_id_missing(mid: Any) -> bool:
+    return mid is None or (isinstance(mid, str) and not mid.strip())
+
+
+def _verified_tool_context(tokens: Dict[str, Any]) -> Dict[str, Any]:
+    mid, tool = tokens.get("machine_id"), tokens.get("TOOL")
+    require_tool_source_online(mid)
+    if tool is None:
+        return {}  # Genuinely tool-less requests stay contextless.
+    if _machine_id_missing(mid):
+        raise ToolUnitsError("selected tool requires machine_id")
+    try:
+        context = tool_context(mid, tool)
+    except ToolUnitsError:
+        raise
+    except (ValueError, TypeError, OverflowError) as exc:
+        raise ToolUnitsError("tool lookup could not resolve a valid tool") from exc
+    if not context:
+        raise ToolUnitsError(f"tool {mid} T{tool} could not be resolved")
+    return context
+
+
 def inject_header_footer(nc_text: str, post_id: str, *, tokens: Dict[str, Any]) -> str:
-    """Wrap raw NC with header/footer expanded for the given post id."""
+    """Verify any selected table tool before returning either wrapped or raw NC."""
+    return _wrap_nc(nc_text, post_id, tokens, _verified_tool_context(tokens))
+
+
+def _wrap_nc(nc_text: str, post_id: Optional[str], tokens: Dict[str, Any], tool: Dict[str, Any]) -> str:
+    """Render using the tool context already verified for this request."""
     post = _find_post(post_id)
     if not post:
         return nc_text if nc_text.endswith("\n") else (nc_text + "\n")
     
-    # Patch N.12 — Merge tool context if machine_id + TOOL present
-    try:
-        tc = tool_context(tokens.get("machine_id"), tokens.get("TOOL"))
-        if tc:
-            # Merge tool context tokens (only non-None values)
-            for k, v in tc.items():
-                if v is not None:
-                    tokens[k] = v
-    except (KeyError, TypeError, AttributeError):  # WP-1: narrowed from except Exception
-        pass
+    tokens = {**tokens, **{k: v for k, v in tool.items() if v is not None}}
     
     header = _expand_lines(post.get("header"), tokens)
     footer = _expand_lines(post.get("footer"), tokens)
@@ -118,6 +134,18 @@ def set_post_headers(response: Response, ctx: Dict[str, Any]) -> None:
     """Routers call this once per response to hint the middleware."""
     response.headers["X-TB-Post-Context"] = json.dumps(ctx)
 
+
+def _take_post_context(response: Response) -> Dict[str, Any]:
+    raw = response.headers.get("X-TB-Post-Context")
+    if raw is None:
+        return {}
+    del response.headers["X-TB-Post-Context"]
+    try:
+        ctx = json.loads(raw)
+    except ValueError:
+        return {}
+    return ctx if isinstance(ctx, dict) else {}
+
 # -----------------------------
 # Middleware (centralized)
 # -----------------------------
@@ -141,11 +169,13 @@ class PostInjectionMiddleware(BaseHTTPMiddleware):
             return response
 
         # Pull context (router sets it) and decide post & mode
-        ctx_raw = response.headers.pop("X-TB-Post-Context", None)
-        ctx: Dict[str, Any] = {}
-        if ctx_raw:
-            try: ctx = json.loads(ctx_raw)
-            except (json.JSONDecodeError, ValueError): ctx = {}  # WP-1: narrowed from except Exception
+        ctx = _take_post_context(response)
+
+        # A disabled/missing post must not bypass validation of the selected tool.
+        try:
+            tool = _verified_tool_context(ctx)
+        except ToolUnitsError as exc:
+            return JSONResponse({"detail": str(exc)}, status_code=422)
 
         # Calculate effective mode and post
         mode  = str(ctx.get("post_mode") or TB_POST_INJECTION).lower()
@@ -188,7 +218,7 @@ class PostInjectionMiddleware(BaseHTTPMiddleware):
         except (UnicodeDecodeError, AttributeError):  # WP-1: narrowed from except Exception
             return response
 
-        wrapped = inject_header_footer(nc_text, post_id, tokens=tokens)
+        wrapped = _wrap_nc(nc_text, post_id, tokens, tool)
         new = Response(content=wrapped, media_type="text/plain; charset=utf-8", status_code=response.status_code)
 
         # Preserve a couple of helpful headers if present
