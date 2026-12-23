@@ -34,7 +34,7 @@
     ]
   },
   "diff_articulation": {
-    "what_changed": "Integrated canonical fixture review on saved J-45 project previews; split the mold-review regression test into five focused tests preserving all assertions and both halves, and format only new Vue markup to eliminate its introduced warnings. Owner-authorized follow-up: two existing exact request-payload expectations each include the already-sent include_mould_review: true field; no assertion weakening or runtime change.",
+    "what_changed": "Integrated canonical fixture review on saved J-45 project previews and aligned the existing read-only request assertions. Owner-authorized test-only follow-up: pin independent J5 Section-B landmarks and v5 cavity bounds, refuse wrong owner and noncanonical cavity/revision before fixture construction, and check the full response for machine output. No runtime or geometry changes in the follow-up.",
     "why_not_redundant": "Reuse stored project geometry preview and existing j45_mould.build_half, not new geometry or G-code generator. Remove all standalone prototype files from proposed merge."
   },
   "verification": {
@@ -49,7 +49,8 @@
       "Pinned isolated source/lockfile Vitest: projects.preview.spec.ts, InstrumentHubShell.spec.ts and ProjectBodyPreview.spec.ts; before 2 failed/25 passed, after 27 passed. Both failing expectations reproduced before adding exactly one field each.",
       "ESLint JSON on five changed client files: before/after follow-up unchanged one pre-existing max-lines-per-function warning in InstrumentHubShell.spec.ts, zero errors; no added diagnostics and no baseline changes.",
       "python -m pytest scripts/ci/ -k cbsp21 -q: 36 passed (isolated pinned CI scripts).",
-      "Both pinned CBSP21 scripts against complete isolated ten-file PR diff; no manifest borrowing."
+      "Both pinned CBSP21 scripts against complete isolated ten-file PR diff; no manifest borrowing.",
+      "Test-only follow-up: cd services/api && python -m pytest tests/test_ltb_j45_v5.py tests/test_j45_cut_j5_mould.py -q --no-cov: 111 passed."
     ],
     "pending": [
       "Full final-head repository CI, including full client suite, API tests and debt/lint/typecheck; ready for review only after all applicable checks pass. Do not merge."
@@ -70,9 +71,9 @@
     },
     {
       "path": "services/api/tests/test_ltb_j45_v5.py",
-      "intent": "Cover opt-in, authority, exact zero-clearance cavity, both canonical halves and holes, no program, and existing refusal cases in focused regression tests.",
+      "intent": "Cover opt-in, independent J5/v5 landmarks, wrong project owner and wrong cavity/revision refusals, both canonical halves, and no program/toolpath/export in the complete response.",
       "risk": "low",
-      "behavior_change": "Test-only; preserve assertions and explicit two-half non-vacuity."
+      "behavior_change": "Test-only; J-D6 remains unchanged, and MLD-005/006 remain separate."
     },
     {
       "path": "packages/client/src/api/projects.ts",
