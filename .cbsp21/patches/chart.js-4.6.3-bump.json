@@ -1,0 +1,70 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "CHART_JS_4_6_3_BUMP",
+  "title": "build(deps): bump chart.js from 4.6.1 to 4.6.3 in /packages/client",
+  "intent": "Runtime charting currency, no advisory. Patch-numbered but large: 4.6.2 / 4.6.3 (2026-12-06) convert much of the library to TypeScript and carry about twenty scale, tick, legend, tooltip and bar fixes, plus a hardening fix (prototype pollution in Chart.defaults path APIs, #12268). chart.js is a production dependency and ships: SpectrumChartRenderer, TransferFunctionRenderer, WsiCurveRenderer (audio analyzer), MultiRunComparisonView, SoundholeCalculator.",
+  "change_type": "chore",
+  "behavior_change": "Lockfile vs origin/main 7f7ff223 (the merge base; main's two client package files are unchanged since): 406 entries before and after, zero added, zero removed, TWO version-changed entries -- the title names one: node_modules/chart.js 4.6.1 -> 4.6.3 and node_modules/@kurkle/color 0.3.4 -> 0.6.6. The second is FORCED: chart.js 4.6.3 declares @kurkle/color ^0.6.6 (was ^0.3.0) and chart.js is its only dependent. It is three 0.x minors in one step, so it was tested on its own (below). chart.js's engines.pnpm moves >=8 -> >=12 (this repo uses npm; node range unchanged). Root differs only in dependencies.chart.js ^4.6.1 -> ^4.6.3. Dependabot's head also flipped the `peer` flag on 15 unchanged-version entries; that npm-version churn is not part of this bump and was reverted to main's values. The shipped bundle changes. VISIBLE CHANGE FOUND, one: on a logarithmic axis the first minor ticks were mis-rounded in 4.6.1 and are correct in 4.6.3 (upstream #12390 'Fix rounding of the first logarithmic tick'). In the spectrum-chart shape with a log magnitude axis starting at 0.001, two gridlines move (from y 274.5 / 262.5 to 282.5 / 268.5 on a 400 px canvas) and the tick at 0.005 gains its label; the data curve, every other tick, the legend, tooltip and colours are unchanged. This affects the spectrum chart only when its log-scale toggle is on, and is a correction. The only other trace difference is that 4.6.3 restores the canvas text `direction` after drawing the legend and tooltip (6 or 14 extra property writes per chart; no drawing change). Colour library: all 35 colour strings used by the five chart files parse to identical rgb / hex / hsl and identical hover (saturate+darken), alpha and mix results under 0.3.4 and 0.6.6, and chart.js 4.6.3 run with the old and the new colour library produces identical traces.",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/chart.js-4.6.3-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/chart.js-4.6.3-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "packages/client/package.json moves dependencies.chart.js ^4.6.1 -> ^4.6.3. package-lock.json moves node_modules/chart.js to 4.6.3 (version, resolved, integrity, its @kurkle/color range, engines.pnpm) and node_modules/@kurkle/color to 0.6.6, plus the root range. 15 peer-flag-only entries were restored to main's values.",
+    "why_not_redundant": "Dependabot currency; this manifest exists because Dependabot cannot author one (CBSP21-NOBORROW-001). The manifest for the previous chart.js (4.6.1) bump covers that diff, not this one."
+  },
+  "verification": {
+    "commands_run": [
+      "Lockfile enumerated as data from the git object store (every `packages` entry compared in full, base 7f7ff223 vs Dependabot head 61ac7c45), never the diff view.",
+      "package-lock.json rebuilt = origin/main 7f7ff223's lockfile with only the listed entries taken from the Dependabot head, in main's key order and keeping main's `peer` keys; self-check asserts the result equals Dependabot's lockfile on every field except `peer`. json round-trip of main's lockfile is byte-exact.",
+      "Range check over the rebuilt lockfile (every dependencies / devDependencies / non-optional peerDependencies range resolved the way node resolves it, npm's own semver): 552 ranges, 0 unmet. Control: main's lockfile 552 / 0 unmet (the broken-lock control for this checker, 9 unmet, was run on the 2026-12-22 #569-#572 batch).",
+      "Registry: integrity == `npm view <pkg>@<ver> dist.integrity` and resolved under registry.npmjs.org for every moved entry; no preinstall/install/postinstall scripts. chart.js and @kurkle/color both published by GitHub Actions OIDC with provenance attestation (2026-12-06, 2026-11-19).",
+      "GitHub advisories (`gh api /advisories?ecosystem=npm&affects=<pkg>@<ver>`): 0 for chart.js old and new. Control jszip@3.6.0 returns 2.",
+      "CI on the Dependabot head 61ac7c45 (before this commit): lint-build PASS -- vue-tsc 87 errors vs ceiling 87, eslint 34 errors / 6959 warnings (ceilings 34 / 6967), vitest 62 files passed / 1 skipped; both build-and-test jobs and the Railway client deploy PASS. The five sibling bump heads of this batch (#578-#582) all report the same ratchet results. Local draw-call trace A/B (node, no DOM: chart.js BasicPlatform with a recording 2D context; each version imported from its published npm tarball with its own @kurkle/color): five charts shaped like the client's (spectrum with fill + logarithmic y + second axis, transfer function with logarithmic x, WSI curve, multi-run bar with per-bar rgba arrays, soundhole response), each drawn, hovered (active elements + tooltip), data-updated and resized. 4.6.1 vs 4.6.3: differences are exactly the log-tick correction and the `direction` restores described in behavior_change. Controls: 4.6.1 twice identical; 4.6.3 with @kurkle/color 0.3.4 vs 0.6.6 identical. Limits: synthetic data and a recording context, not the real components in a browser; pointer-event paths (4.6.3 changes when a tooltip ends as the pointer leaves the chart area, and runs onClick once per press) are not exercised by a trace. The owner's 2026-10-27 ruling for the previous chart.js bump asked for a two-chart visual smoke test in a browser; that was NOT done here -- this trace is offered in its place. The owner's 2026-12-22 instruction for this batch was to merge once checks are green; the log-tick change is reported to the owner with the merge. CI re-runs on this commit.",
+      "py -3.11 scripts/ci/check_cbsp21_gate.py --changed-files <PR files> and scripts/ci/check_cbsp21_patch_input.py --base 7f7ff223 run locally on this commit before push."
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/package.json",
+      "intent": "Declared version range bump.",
+      "risk": "low",
+      "behavior_change": "None beyond the declared range(s)."
+    },
+    {
+      "path": "packages/client/package-lock.json",
+      "intent": "Resolved tree for the bump.",
+      "risk": "low",
+      "behavior_change": "chart.js 4.6.1 -> 4.6.3 and forced @kurkle/color 0.3.4 -> 0.6.6. Ships in the bundle; one visible correction on logarithmic axes. Peer-flag churn dropped."
+    },
+    {
+      "path": ".cbsp21/patches/chart.js-4.6.3-bump.json",
+      "intent": "Per-PR CBSP21 patch manifest, hand-authored because Dependabot cannot write one.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-22B-CHART-JS-4-6-3",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Runtime charting library; two lockfile entries (one forced transitive, three 0.x minors); one visible change found and identified as an upstream tick-rounding fix; no architectural surface."
+  }
+}

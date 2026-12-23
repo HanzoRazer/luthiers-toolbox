@@ -1,0 +1,70 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "KONVA_10_14_0_BUMP",
+  "title": "build(deps): bump konva from 10.12.0 to 10.14.0 in /packages/client",
+  "intent": "Runtime canvas-library currency, no advisory. Two minor releases: 10.13.0 (2026-12-04: Text word-wrap breaks at soft hyphen / zero-width space, RegularPolygon cornerRadius stroke fix, Transformer on a loading Image) and 10.14.0 (2026-12-09: events bubble past a handler that removes its node, drag ends before destroy, tween / path-length / leak fixes, faster text layout and path parsing). konva is a production dependency and ships in the client bundle (NeckView via useKonvaCanvas; InlayWorkspaceShell via useWoodGrain).",
+  "change_type": "chore",
+  "behavior_change": "Lockfile vs origin/main 7f7ff223 (the merge base; main's two client package files are unchanged since): 406 entries before and after, zero added, zero removed, exactly ONE version-changed entry: node_modules/konva 10.12.0 -> 10.14.0 (no dependencies). Root differs only in dependencies.konva ^10.12.0 -> ^10.14.0. Dependabot's head also flipped the `peer` flag on 15 unchanged-version entries; that npm-version churn is not part of this bump and was reverted to main's values. The shipped bundle changes (Konva is in it). Draw-call trace A/B of the two live uses -- the NeckView shape set (Rect, closed Line, dashed Line, Text with align/width/offsetX, Arc, Circle; draw, stage.size + redraw, destroyChildren + redraw) and the useWoodGrain Path set (bezier/quadratic path data, fillPatternImage with offset/scale/no-repeat, fillLinearGradient halves) -- gives 2455 canvas calls under each version, byte-identical. The changed areas are not reached by this client: no Konva event handlers, no draggable nodes, no Transformer, no RegularPolygon, no Tween, no filters, no soft hyphens or zero-width spaces in any Text string (labels are generated numbers and short ASCII plus two arrows).",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/konva-10.14.0-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/konva-10.14.0-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "packages/client/package.json moves dependencies.konva ^10.12.0 -> ^10.14.0. package-lock.json moves node_modules/konva 10.12.0 -> 10.14.0 (version, resolved, integrity) plus the root range. 15 peer-flag-only entries were restored to main's values.",
+    "why_not_redundant": "Dependabot currency; this manifest exists because Dependabot cannot author one (CBSP21-NOBORROW-001). The manifest for the previous konva (10.12.0) bump covers that diff, not this one."
+  },
+  "verification": {
+    "commands_run": [
+      "Lockfile enumerated as data from the git object store (every `packages` entry compared in full, base 7f7ff223 vs Dependabot head ed3c80ad), never the diff view.",
+      "package-lock.json rebuilt = origin/main 7f7ff223's lockfile with only the listed entries taken from the Dependabot head, in main's key order and keeping main's `peer` keys; self-check asserts the result equals Dependabot's lockfile on every field except `peer`. json round-trip of main's lockfile is byte-exact.",
+      "Range check over the rebuilt lockfile (every dependencies / devDependencies / non-optional peerDependencies range resolved the way node resolves it, npm's own semver): 552 ranges, 0 unmet. Control: main's lockfile 552 / 0 unmet (the broken-lock control for this checker, 9 unmet, was run on the 2026-12-22 #569-#572 batch).",
+      "Registry: integrity == `npm view <pkg>@<ver> dist.integrity` and resolved under registry.npmjs.org for every moved entry; no preinstall/install/postinstall scripts. konva published by its sole maintainer lavrton, no provenance attestation -- the same as every earlier Konva version, not a regression.",
+      "GitHub advisories (`gh api /advisories?ecosystem=npm&affects=<pkg>@<ver>`): 0 for konva old and new. Control jszip@3.6.0 returns 2.",
+      "CI on the Dependabot head ed3c80ad (before this commit): lint-build PASS -- vue-tsc 87 errors vs ceiling 87, eslint 34 errors / 6959 warnings (ceilings 34 / 6967), vitest 62 files passed / 1 skipped; both build-and-test jobs and the Railway client deploy PASS. The five sibling bump heads of this batch (#578-#582) all report the same ratchet results. Local draw-call trace A/B (happy-dom 21.0.4 DOM + a recording 2D context, Math.random seeded because Konva hit-canvas colour keys are random; each version imported from its published npm tarball lib/index.js): 10.12.0 vs 10.14.0 identical over 2455 calls; control 10.12.0 twice identical; negative control (one Text fontSize 7 -> 7.5) differs in 260 calls. The trace uses a recording context, not a real browser raster: it proves the same drawing commands, not pixels. CI re-runs on this commit.",
+      "py -3.11 scripts/ci/check_cbsp21_gate.py --changed-files <PR files> and scripts/ci/check_cbsp21_patch_input.py --base 7f7ff223 run locally on this commit before push."
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/package.json",
+      "intent": "Declared version range bump.",
+      "risk": "low",
+      "behavior_change": "None beyond the declared range(s)."
+    },
+    {
+      "path": "packages/client/package-lock.json",
+      "intent": "Resolved tree for the bump.",
+      "risk": "low",
+      "behavior_change": "node_modules/konva 10.12.0 -> 10.14.0 only. Ships in the bundle. Peer-flag churn dropped."
+    },
+    {
+      "path": ".cbsp21/patches/konva-10.14.0-bump.json",
+      "intent": "Per-PR CBSP21 patch manifest, hand-authored because Dependabot cannot write one.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-22B-KONVA-10-14-0",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Runtime canvas library, two minor releases; one lockfile entry; draw-call trace of the live shape sets identical; no architectural surface."
+  }
+}
