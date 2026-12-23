@@ -50,6 +50,7 @@ describe("previewProjectBody", () => {
         style: "j45",
         scale: 1,
         include_svg: true,
+        include_mould_review: true,
         project_id: "proj-1",
       }),
     });

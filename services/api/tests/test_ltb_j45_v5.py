@@ -363,3 +363,129 @@ def test_project_preview_refuses_without_the_record_owner_scale_or_style(project
     assert _preview(client, project_id).status_code == 403
     who["principal"] = None
     assert _preview(client, project_id).status_code == 401
+
+
+@pytest.fixture
+def mould_review_body(projects):
+    client, _store, _who = projects
+    project_id = _create(client)
+    response = _preview(client, project_id, include_mould_review=True)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_project_mould_review_is_opt_in(projects) -> None:
+    client, _store, _who = projects
+    project_id = _create(client)
+    assert "mould_review" not in _preview(client, project_id).json()
+
+
+def test_project_mould_review_status_and_authority(mould_review_body) -> None:
+    review = mould_review_body["mould_review"]
+    assert review["status"] == "available"
+    assert review["instrument_model_id"] == "j_45"
+    assert review["operation"] == "mould_review" and review["emission_allowed"] is False
+    assert review["source_revision"] == BRUNEL_V5_REVISION
+
+
+def test_project_mould_review_cavity_matches_reference(mould_review_body) -> None:
+    review = mould_review_body["mould_review"]
+    cavity = mould_review_body["mold_cavity"]
+    assert review["clearance_mm"] == cavity["clearance_mm"] == 0
+    assert review["cavity_width_mm"] == cavity["width_mm"]
+    assert review["cavity_length_mm"] == cavity["length_mm"]
+
+
+def test_project_mould_review_reuses_the_existing_half_builder(mould_review_body) -> None:
+    from app.instrument_geometry.body.j45_mould import HOLE_DIAMETER_MM, SIDES, build_half
+
+    review = mould_review_body["mould_review"]
+    assert review["hole_diameter_mm"] == HOLE_DIAMETER_MM
+    assert len(SIDES) == len(review["halves"]) == 2
+    resolved = resolve_brunel_v5()
+    for side, half in zip(SIDES, review["halves"], strict=True):
+        canonical = build_half(resolved, side)
+        assert half["side"] == side
+        assert half["part"] == [list(p) for p in canonical.part]
+        assert half["cavity"] == [list(p) for p in canonical.cavity]
+        assert half["holes"] == [list(p) for p in canonical.holes]
+
+
+def test_project_mould_review_contains_no_program(mould_review_body) -> None:
+    pending = [mould_review_body]
+    forbidden = {"gcode", "nc", "nctext", "program", "toolpath", "toolpaths", "export", "exporturl", "downloadurl"}
+    while pending:
+        value = pending.pop()
+        if isinstance(value, dict):
+            assert forbidden.isdisjoint(key.casefold().replace("_", "").replace("-", "") for key in value)
+            assert value.get("emission_allowed", False) is False
+            pending.extend(value.values())
+        elif isinstance(value, list):
+            pending.extend(value)
+
+
+def test_project_mould_review_pins_fixture_landmarks(mould_review_body) -> None:
+    # Expected values are pinned to Brunel v5 and the recorded J5 section-B
+    # fixture, not calculated by the builder under test. Review tolerance only.
+    review = mould_review_body["mould_review"]
+    assert review["clearance_mm"] == 0
+    assert (review["cavity_width_mm"], review["cavity_length_mm"]) == pytest.approx((405.314, 511.175), abs=0.01)
+    halves = {half["side"]: half for half in review["halves"]}
+    assert len(review["halves"]) == 2 and set(halves) == {"bass", "treble"}
+    for side, sign in (("bass", 1), ("treble", -1)):
+        half = halves[side]
+        assert min(sign * x for x, _ in half["part"]) == pytest.approx(0, abs=0.001)
+        for xy in ((0, 0), (0, 511.175)):
+            assert any(point == pytest.approx(xy, abs=0.02) for point in half["cavity"])
+        assert len(half["holes"]) == 14
+        for xy in ((0, -30), (0, 541.175), (sign * 51.873, 540.362), (sign * 51.799, -27.767)):
+            assert any(point == pytest.approx(xy, abs=0.1) for point in half["holes"])
+
+
+@pytest.mark.parametrize("mismatch", [{"revision": "different-drawing"}, {"vertices_mm": []}])
+def test_mould_review_refuses_noncanonical_cavity_before_building(mismatch, monkeypatch) -> None:
+    from app.generators.acoustic_j45_adapter import mould_review_for_project
+
+    _, _, geometry = _seeded_geometry()
+    geometry.mold_cavity.update(mismatch)
+    monkeypatch.setattr("app.instrument_geometry.body.j45_mould.build_half", lambda *_: pytest.fail("unexpected build"))
+    blocked = mould_review_for_project(geometry)
+    assert blocked["status"] == "blocked" and blocked["emission_allowed"] is False
+    assert "canonical drawing" in blocked["reason"] and "halves" not in blocked
+
+
+def test_edited_project_mould_review_refuses_without_building_fixture(projects, monkeypatch) -> None:
+    client, store, _who = projects
+    project_id = _create(client)
+    _record(store, project_id)["soundhole_center_y_mm"] = 150.0
+
+    def must_not_build(*args, **kwargs):
+        pytest.fail("Edited project must not use the fixed drawing fixture")
+
+    monkeypatch.setattr("app.instrument_geometry.body.j45_mould.build_half", must_not_build)
+    response = _preview(client, project_id, include_mould_review=True)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["geometry_source"]["status"] == "edited_from_drawing"
+    assert body["mould_review"]["status"] == "blocked"
+    assert body["mould_review"]["emission_allowed"] is False
+    assert "halves" not in body["mould_review"]
+
+
+def test_mould_review_cannot_be_unscoped_or_reassigned(projects, monkeypatch) -> None:
+    from app.auth.principal import Principal
+
+    client, _store, who = projects
+    response = client.post("/api/cam/guitar/acoustic/preview",
+                           json={"style": "j45", "include_mould_review": True})
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "MOULD_PROJECT_REQUIRED"
+    project_id = _create(client)
+    assert _preview(client, project_id, include_mould_review=True, scale=0.5).status_code == 422
+    assert _preview(client, project_id, include_mould_review=True, style="om_000").status_code == 422
+    monkeypatch.setattr("app.instrument_geometry.body.j45_mould.build_half", lambda *_: pytest.fail("unexpected build"))
+    who["principal"] = Principal(user_id=str(uuid.uuid4()), roles={"user"}, email="nonowner@example.com")
+    refused = _preview(client, project_id, include_mould_review=True)
+    assert refused.status_code == 403 and "mould_review" not in refused.json()
+    who["principal"] = None
+    assert _preview(client, project_id, include_mould_review=True).status_code == 401

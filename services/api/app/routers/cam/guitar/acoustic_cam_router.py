@@ -29,7 +29,7 @@ from ....generators.acoustic_body_generator import (
     list_acoustic_styles,
 )
 from ....generators.acoustic_holding_tabs import HoldingTabLayoutError
-from ....generators.acoustic_j45_adapter import starting_geometry_for_project
+from ....generators.acoustic_j45_adapter import mould_review_for_project, starting_geometry_for_project
 
 from ....cam.planner_input_error import PlannerInputError
 from ....instrument_geometry.datum import DatumContractError
@@ -142,6 +142,7 @@ class OutlinePreviewRequest(BaseModel):
     style: str = Field("dreadnought", description="Acoustic body style")
     scale: float = Field(1.0, description="Scale factor")
     include_svg: bool = Field(True, description="Include SVG representation")
+    include_mould_review: bool = Field(False, description="Include the saved J-45 project mould review; no machine output")
     project_id: Optional[str] = Field(
         None,
         description="Preview this project's stored starting geometry instead of the style's legacy outline.",
@@ -289,6 +290,8 @@ def _project_preview(
     result = geometry.to_dict()
     result["ok"] = True
     result["project_id"] = str(project.id)
+    if request.include_mould_review:
+        result["mould_review"] = mould_review_for_project(geometry)
     if request.include_svg:
         result["svg"] = geometry.outline.to_svg(include_soundhole=True, include_centerline=True)
     return result
@@ -309,6 +312,10 @@ def preview_outline(
     style_enum = _validate_style(request.style)
     if request.project_id is not None:
         return _project_preview(request, style_enum, principal, db)
+    if request.include_mould_review:
+        raise HTTPException(status_code=422, detail={
+            "code": "MOULD_PROJECT_REQUIRED", "reason": "Mould review requires a saved project.",
+        })
     generator = AcousticBodyGenerator(style=style_enum, scale=request.scale)
     outline = generator.generate_outline()
 

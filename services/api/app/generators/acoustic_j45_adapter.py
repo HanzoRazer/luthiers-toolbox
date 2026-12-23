@@ -201,3 +201,62 @@ def starting_geometry_for_project(project: object | None) -> J45StartingGeometry
         mold_cavity=mold_cavity,
         source=source,
     )
+
+
+def mould_review_for_project(geometry: J45StartingGeometry) -> dict:
+    """Preview the same canonical J-45 fixture used by the existing mould program.
+
+    A project edit is not authorized to inherit the plan's fixture. This function
+    never makes a program, modifies the project, or admits geometry evidence.
+    """
+    blocked = {
+        "status": "blocked",
+        "operation": "mould_review",
+        "instrument_model_id": "j_45",
+        "emission_allowed": False,
+    }
+    if geometry.source.get("status") != "drawing":
+        return {**blocked, "reason": "The saved project is edited; its mould fixture requires review."}
+    from ..instrument_geometry.body.j45_mould import (
+        HOLE_DIAMETER_MM, SIDES, build_half,
+    )
+    from ..instrument_geometry.body.j45_v5 import (
+        mold_cavity_reference, resolve_brunel_v5,
+    )
+    from ..instrument_geometry.datum import DatumContractError
+
+    try:
+        resolved = resolve_brunel_v5()
+        canonical = mold_cavity_reference(resolved)
+        if (geometry.mold_cavity.get("vertices_mm") != canonical["vertices_mm"]
+                or geometry.mold_cavity.get("revision") != canonical["revision"]):
+            return {**blocked, "reason": "The saved cavity does not match the canonical drawing."}
+        halves = [build_half(resolved, side) for side in SIDES]
+    except DatumContractError as exc:
+        return {**blocked, "reason": str(exc)}
+
+    # Presentation bounds only: part geometry and hole locations come from the
+    # existing builder, not from this adapter or from the client.
+    points = [point for half in halves for point in half.part]
+    min_x, max_x = min(p[0] for p in points), max(p[0] for p in points)
+    min_y, max_y = min(p[1] for p in points), max(p[1] for p in points)
+    return {
+        "status": "available",
+        "operation": "mould_review",
+        "instrument_model_id": "j_45",
+        "source_revision": canonical["revision"],
+        "emission_allowed": False,
+        "units": "mm",
+        "datum": "neck_end_centerline; +X bass; +Y tail",
+        "clearance_mm": canonical["clearance_mm"],
+        "cavity_width_mm": canonical["width_mm"],
+        "cavity_length_mm": canonical["length_mm"],
+        "hole_diameter_mm": HOLE_DIAMETER_MM,
+        "view_box_mm": [min_x - 5, min_y - 5, max_x - min_x + 10, max_y - min_y + 10],
+        "halves": [
+            {"side": half.side, "part": half.part, "cavity": half.cavity,
+             "holes": half.holes, "width_mm": half.width_mm,
+             "length_mm": half.length_mm}
+            for half in halves
+        ],
+    }

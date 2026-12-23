@@ -72,7 +72,7 @@ describe("ProjectBodyPreview", () => {
 
     expect(mockApi).toHaveBeenCalledTimes(1);
     const sent = JSON.parse(String(mockApi.mock.calls[0][1].body));
-    expect(sent).toEqual({ style: "j45", scale: 1, include_svg: true, project_id: "A" });
+    expect(sent).toEqual({ style: "j45", scale: 1, include_svg: true, include_mould_review: true, project_id: "A" });
     expect(wrapper.find(".pbp-label").text()).toBe("Brunel v5 drawing");
     expect(wrapper.text()).toContain("152.4 mm");
     expect(wrapper.text()).toContain("30 vertices, 28 arcs");
@@ -207,5 +207,47 @@ describe("ProjectBodyPreview request isolation", () => {
     expect(mockApi).toHaveBeenCalledTimes(2);
     expect(wrapper.find(".pbp-label").text()).toBe("Edited from Brunel v5");
     expect(wrapper.text()).toContain("150.0 mm");
+  });
+});
+
+
+describe("Integrated instrument mold review", () => {
+  it("renders the existing server fixture, without generation controls", async () => {
+    const body = geometry("A", 152.4, "drawing");
+    body.mould_review = {
+      status: "available", operation: "mould_review", instrument_model_id: "j_45",
+      emission_allowed: false, units: "mm", datum: "neck_end_centerline; +X bass; +Y tail",
+      source_revision: "brunel-2009-v5", clearance_mm: 0,
+      cavity_width_mm: 405.314, cavity_length_mm: 511.175,
+      hole_diameter_mm: 6.35, view_box_mm: [-10, -10, 20, 40],
+      halves: [
+        { side: "bass", part: [[0, 0], [10, 0], [10, 20]], cavity: [[0, 0], [10, 20]],
+          holes: [[5, 5]], width_mm: 10, length_mm: 20 },
+        { side: "treble", part: [[0, 0], [-10, 0], [-10, 20]], cavity: [[0, 0], [-10, 20]],
+          holes: [[-5, 5]], width_mm: 10, length_mm: 20 },
+      ],
+    };
+    mockApi.mockResolvedValueOnce(jsonResponse(200, body));
+    const wrapper = mount(ProjectBodyPreview, { props: { projectId: "A", savedGeometry: {} } });
+    await flushPromises();
+    expect(wrapper.find(".pbp-mould").text()).toContain("0 mm clearance");
+    expect(wrapper.find(".pbp-mould").text()).toContain("no machining output");
+    expect(wrapper.findAll(".pbp-mould polygon")).toHaveLength(2);
+    expect(wrapper.findAll(".pbp-mould circle")).toHaveLength(2);
+    expect(wrapper.find(".pbp-mould button").exists()).toBe(false);
+  });
+
+  it("displays an edited-project refusal and no fixture", async () => {
+    const body = geometry("A", 150, "edited_from_drawing");
+    body.mould_review = {
+      status: "blocked", operation: "mould_review", instrument_model_id: "j_45",
+      emission_allowed: false, reason: "Edited fixture requires review.",
+    };
+    mockApi.mockResolvedValueOnce(jsonResponse(200, body));
+    const wrapper = mount(ProjectBodyPreview, { props: { projectId: "A", savedGeometry: {} } });
+    await flushPromises();
+    expect(wrapper.find(".pbp-mould").text()).toContain("Edited fixture requires review.");
+    expect(wrapper.find(".pbp-mould polygon").exists()).toBe(false);
+    expect(wrapper.find("img").exists()).toBe(true);
   });
 });

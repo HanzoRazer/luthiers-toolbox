@@ -49,6 +49,76 @@
           <dd>{{ contourText }}</dd>
         </div>
       </dl>
+      <section
+        v-if="mouldReview"
+        class="pbp-mould"
+        aria-label="Instrument mold review"
+      >
+        <h4>Instrument mold</h4>
+        <p class="pbp-status">
+          Design review only — no machining output.
+        </p>
+        <p
+          v-if="mouldReview.status === 'blocked'"
+          class="pbp-error"
+          role="alert"
+        >
+          {{ mouldReview.reason }}
+        </p>
+        <template v-else-if="availableMould">
+          <p>
+            Cavity: {{ millimetres(availableMould.cavity_width_mm) }} ×
+            {{ millimetres(availableMould.cavity_length_mm) }} mm ·
+            {{ availableMould.clearance_mm }} mm clearance
+          </p>
+          <svg
+            class="pbp-mould-figure"
+            :viewBox="availableMould.view_box_mm.join(' ')"
+            role="img"
+            aria-label="Canonical J-45 mold halves and holes"
+          >
+            <g
+              v-for="half in availableMould.halves"
+              :key="half.side"
+            >
+              <polygon
+                :points="half.part.map(p => p.join(',')).join(' ')"
+                fill="#a8bcb5"
+                stroke="#264653"
+                stroke-width="1"
+              />
+              <polyline
+                :points="half.cavity.map(p => p.join(',')).join(' ')"
+                fill="none"
+                stroke="#0f766e"
+                stroke-width="2"
+              />
+              <circle
+                v-for="(hole, i) in half.holes"
+                :key="i"
+                :cx="hole[0]"
+                :cy="hole[1]"
+                :r="availableMould.hole_diameter_mm / 2"
+                fill="white"
+                stroke="#264653"
+                stroke-width="0.7"
+              />
+            </g>
+          </svg>
+          <dl class="pbp-facts">
+            <div
+              v-for="half in availableMould.halves"
+              :key="half.side"
+            >
+              <dt>{{ half.side }} half</dt>
+              <dd>{{ half.holes.length }} holes · {{ millimetres(half.width_mm) }} × {{ millimetres(half.length_mm) }} mm</dd>
+            </div>
+          </dl>
+          <p class="pbp-status">
+            {{ availableMould.source_revision }} · {{ availableMould.datum }}
+          </p>
+        </template>
+      </section>
     </div>
   </section>
 </template>
@@ -74,6 +144,9 @@ const SOURCE_LABELS: Record<string, string> = {
 const loading = ref(true)
 const preview = ref<ProjectBodyPreviewGeometry | null>(null)
 const failure = ref<ProjectBodyPreviewError | null>(null)
+
+const mouldReview = computed(() => preview.value?.mould_review ?? null)
+const availableMould = computed(() => mouldReview.value?.status === 'available' ? mouldReview.value : null)
 
 let generation = 0
 let active = true
@@ -187,4 +260,16 @@ const contourText = computed(() => {
 .pbp-facts div { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.82rem; }
 .pbp-facts dt { color: var(--color-text-secondary); }
 .pbp-facts dd { margin: 0; font-family: var(--font-mono, monospace); }
+  .pbp-mould {
+    border-top: 1px solid currentColor;
+    padding-top: 1rem;
+    margin-top: 1rem;
+  }
+  .pbp-mould-figure {
+    display: block;
+    max-width: 100%;
+    width: min(100%, 26rem);
+    max-height: 28rem;
+    margin: 0.75rem auto;
+  }
 </style>

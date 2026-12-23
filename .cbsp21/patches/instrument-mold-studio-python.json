@@ -1,0 +1,115 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1.0,
+  "patch_id": "instrument-mold-studio-python",
+  "title": "Integrate instrument mold review with existing generator workspace",
+  "intent": "Integrated, opt-in, read-only J-45 mold review using existing project preview and canonical fixture; no standalone generator. Close the complexity/lint ratchets and the two directly affected request-contract assertions explicitly authorized by Ross.",
+  "change_type": "feature",
+  "behavior_change": "Opt-in saved J-45 project preview includes native canonical fixture; no manufacturing emission.",
+  "risk_level": "medium",
+  "risk_notes": "Read-only preview only; J-D6 nominal cavity clearance unchanged. No readiness change, CAM/toolpath/G-code emission or production authorization. MLD-002 closed by owner ruling; MLD-005 release clearance and MLD-006 legacy inset retirement are separate, not authorized here. Identity/dispatcher and broader model/CAM integration remain deferred. Final-head CI pending.",
+  "base_sha": "c0c55cecaa9e23988e3d78e423ce4c854dbdbc3b",
+  "scope": {
+    "paths_in_scope": [
+      "services/api/app/generators/acoustic_j45_adapter.py",
+      "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "services/api/tests/test_ltb_j45_v5.py",
+      "packages/client/src/api/projects.ts",
+      "packages/client/src/instrument-workspace/hub",
+      "docs/dev-orders/LTB-MOULD-INTEGRATION-001.md",
+      "packages/client/src/api/projects.preview.spec.ts",
+      "packages/client/src/instrument-workspace/hub/InstrumentHubShell.spec.ts"
+    ],
+    "files_expected_to_change": [
+      "services/api/app/generators/acoustic_j45_adapter.py",
+      "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "services/api/tests/test_ltb_j45_v5.py",
+      "packages/client/src/api/projects.ts",
+      "packages/client/src/instrument-workspace/hub/ProjectBodyPreview.vue",
+      "packages/client/src/instrument-workspace/hub/ProjectBodyPreview.spec.ts",
+      "docs/dev-orders/LTB-MOULD-INTEGRATION-001.md",
+      "packages/client/src/api/projects.preview.spec.ts",
+      "packages/client/src/instrument-workspace/hub/InstrumentHubShell.spec.ts"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "Integrated canonical fixture review on saved J-45 project previews and aligned the existing read-only request assertions. Owner-authorized test-only follow-up: pin independent J5 Section-B landmarks and v5 cavity bounds, refuse wrong owner and noncanonical cavity/revision before fixture construction, and check the full response for machine output. No runtime or geometry changes in the follow-up.",
+    "why_not_redundant": "Reuse stored project geometry preview and existing j45_mould.build_half, not new geometry or G-code generator. Remove all standalone prototype files from proposed merge."
+  },
+  "verification": {
+    "commands_run": [
+      "python -m compileall -q <changed Python files> (pass)",
+      "Earlier isolated adapter/refusal harness (mock fixture builder; no real app boot)",
+      "Pinned complexity checker with Radon 6.0.1 and existing baseline on isolated API files: prior failing test 17; revised tests and fixture max 8, threshold 15 unchanged; no isolated violations",
+      "npm ci --ignore-scripts with exact unchanged package-lock.json; ESLint JSON comparison on the three changed client files at main and PR head using the pinned config: base 0 warnings/0 errors, old head 11 warnings/0 errors, fixed head 0 warnings/0 errors. All 11 warnings were on introduced Vue markup; aggregate CI count had exceeded baseline by 3. No baseline or rules changed.",
+      "vitest run --config vitest.config.ts src/instrument-workspace/hub/ProjectBodyPreview.spec.ts against isolated pinned client sources and lockfile: 9 passed",
+      "CBSP21 gates against earlier isolated eight-file PR diff (manifest excluded by repository coverage convention).",
+      "CI at prior head afab08e6: debt, API Tests, Fence Checks, CBSP21 Patch Manifest Gate passed; lint 6959/6967 warnings, 34/34 errors, typecheck 87/87; full client tests 948 passed, 2 stale exact payload expectations failed, 17 todo.",
+      "Pinned isolated source/lockfile Vitest: projects.preview.spec.ts, InstrumentHubShell.spec.ts and ProjectBodyPreview.spec.ts; before 2 failed/25 passed, after 27 passed. Both failing expectations reproduced before adding exactly one field each.",
+      "ESLint JSON on five changed client files: before/after follow-up unchanged one pre-existing max-lines-per-function warning in InstrumentHubShell.spec.ts, zero errors; no added diagnostics and no baseline changes.",
+      "python -m pytest scripts/ci/ -k cbsp21 -q: 36 passed (isolated pinned CI scripts).",
+      "Both pinned CBSP21 scripts against complete isolated ten-file PR diff; no manifest borrowing.",
+      "Test-only follow-up: cd services/api && python -m pytest tests/test_ltb_j45_v5.py tests/test_j45_cut_j5_mould.py -q --no-cov: 111 passed."
+    ],
+    "pending": [
+      "Full final-head repository CI, including full client suite, API tests and debt/lint/typecheck; ready for review only after all applicable checks pass. Do not merge."
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/app/generators/acoustic_j45_adapter.py",
+      "intent": "Integrated preview or migration evidence: acoustic_j45_adapter.py",
+      "risk": "medium",
+      "behavior_change": "Opt-in project mold preview; no machine output"
+    },
+    {
+      "path": "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "intent": "Integrated preview or migration evidence: acoustic_cam_router.py",
+      "risk": "medium",
+      "behavior_change": "Opt-in project mold preview; no machine output"
+    },
+    {
+      "path": "services/api/tests/test_ltb_j45_v5.py",
+      "intent": "Cover opt-in, independent J5/v5 landmarks, wrong project owner and wrong cavity/revision refusals, both canonical halves, and no program/toolpath/export in the complete response.",
+      "risk": "low",
+      "behavior_change": "Test-only; J-D6 remains unchanged, and MLD-005/006 remain separate."
+    },
+    {
+      "path": "packages/client/src/api/projects.ts",
+      "intent": "Integrated preview or migration evidence: projects.ts",
+      "risk": "medium",
+      "behavior_change": "Opt-in project mold preview; no machine output"
+    },
+    {
+      "path": "packages/client/src/instrument-workspace/hub/ProjectBodyPreview.vue",
+      "intent": "Render existing non-emitting mold-review payload; format introduced markup only to remove the 11 directly introduced lint warnings.",
+      "risk": "medium",
+      "behavior_change": "Opt-in read-only review; closeout formatting has no functional change."
+    },
+    {
+      "path": "packages/client/src/instrument-workspace/hub/ProjectBodyPreview.spec.ts",
+      "intent": "Integrated preview or migration evidence: ProjectBodyPreview.spec.ts",
+      "risk": "low",
+      "behavior_change": "Opt-in project mold preview; no machine output"
+    },
+    {
+      "path": "docs/dev-orders/LTB-MOULD-INTEGRATION-001.md",
+      "intent": "Integrated preview or migration evidence: LTB-MOULD-INTEGRATION-001.md",
+      "risk": "low",
+      "behavior_change": "Document staged integration"
+    },
+    {
+      "path": "packages/client/src/api/projects.preview.spec.ts",
+      "intent": "Owner-authorized: keep the existing API preview transport exact request payload assertion aligned with the opt-in read-only review flag.",
+      "risk": "low",
+      "behavior_change": "Test-only: assert include_mould_review: true; no production change."
+    },
+    {
+      "path": "packages/client/src/instrument-workspace/hub/InstrumentHubShell.spec.ts",
+      "intent": "Owner-authorized: keep the existing Instrument Hub body-stage exact request payload assertion aligned with the opt-in read-only review flag.",
+      "risk": "low",
+      "behavior_change": "Test-only: assert include_mould_review: true; no production change."
+    }
+  ]
+}
