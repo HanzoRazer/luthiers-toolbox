@@ -21,12 +21,12 @@
     "css:audit:strict": "node scripts/audit-dead-css.mjs --fail-on-dead --verbose"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.119.2",
+    "@supabase/supabase-js": "^2.120.1",
     "axios": "^1.22.0",
-    "chart.js": "^4.6.1",
+    "chart.js": "^4.6.3",
     "html2canvas": "^1.4.1",
     "jszip": "^3.10.2",
-    "konva": "^10.12.0",
+    "konva": "^10.14.0",
     "marked": "^18.4.2",
     "pinia": "^2.1.7",
     "three": "^0.187.0",
@@ -36,7 +36,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/three": "^0.187.0",
     "@typescript-eslint/eslint-plugin": "^8.76.0",
     "@typescript-eslint/parser": "^8.76.0",

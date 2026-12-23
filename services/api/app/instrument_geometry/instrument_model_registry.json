@@ -538,9 +538,33 @@
         "soundhole_diameter": 101.6
       },
       "construction": {
-        "top_thickness_mm": 2.8,
-        "back_thickness_mm": 2.5,
-        "sides_thickness_mm": 2.2,
+        "top_thickness_mm": [
+          {
+            "value": 2.8,
+            "unit": "mm",
+            "provenance": "UNKNOWN",
+            "source": "registry om_000 construction top_thickness_mm; origin not traced",
+            "starting": false
+          }
+        ],
+        "back_thickness_mm": [
+          {
+            "value": 2.5,
+            "unit": "mm",
+            "provenance": "UNKNOWN",
+            "source": "registry om_000 construction back_thickness_mm; origin not traced",
+            "starting": false
+          }
+        ],
+        "sides_thickness_mm": [
+          {
+            "value": 2.2,
+            "unit": "mm",
+            "provenance": "UNKNOWN",
+            "source": "registry om_000 construction sides_thickness_mm; origin not traced",
+            "starting": false
+          }
+        ],
         "top_radius_ft": 25,
         "back_radius_ft": 15,
         "source": "grellier.fr CC plan (C.Grellier, 2007)"
@@ -602,6 +626,7 @@
         "depth_neck": 98.43,
         "soundhole_diameter": 101.6
       },
+      "plate_thickness_ref": "flat_top_plate_thickness",
       "assets": [
         {
           "type": "spec_json",
@@ -754,9 +779,33 @@
         "soundhole_diameter": 100.0
       },
       "construction": {
-        "top_thickness_mm": 2.8,
-        "back_thickness_mm": 2.5,
-        "sides_thickness_mm": 2.0,
+        "top_thickness_mm": [
+          {
+            "value": 2.8,
+            "unit": "mm",
+            "provenance": "UNKNOWN",
+            "source": "registry gibson_l_00 construction top_thickness_mm; origin not traced",
+            "starting": false
+          }
+        ],
+        "back_thickness_mm": [
+          {
+            "value": 2.5,
+            "unit": "mm",
+            "provenance": "UNKNOWN",
+            "source": "registry gibson_l_00 construction back_thickness_mm; origin not traced",
+            "starting": false
+          }
+        ],
+        "sides_thickness_mm": [
+          {
+            "value": 2.0,
+            "unit": "mm",
+            "provenance": "UNKNOWN",
+            "source": "registry gibson_l_00 construction sides_thickness_mm; origin not traced",
+            "starting": false
+          }
+        ],
         "top_radius_ft": 28,
         "back_radius_ft": 15,
         "bracing_pattern": "ladder",

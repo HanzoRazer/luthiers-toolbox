@@ -27,11 +27,35 @@
     "body_width_mm": 356.0,
     "contour": "round_shoulder",
     "top_wood": "adirondack_spruce",
-    "top_thickness_mm": 2.8,
+    "top_thickness_mm": [
+      {
+        "value": 2.8,
+        "unit": "mm",
+        "provenance": "UNKNOWN",
+        "source": "specs/gibson_l00.json body top_thickness_mm; origin not traced",
+        "starting": false
+      }
+    ],
     "back_wood": "mahogany",
-    "back_thickness_mm": 2.5,
+    "back_thickness_mm": [
+      {
+        "value": 2.5,
+        "unit": "mm",
+        "provenance": "UNKNOWN",
+        "source": "specs/gibson_l00.json body back_thickness_mm; origin not traced",
+        "starting": false
+      }
+    ],
     "sides_wood": "mahogany",
-    "sides_thickness_mm": 2.0,
+    "sides_thickness_mm": [
+      {
+        "value": 2.0,
+        "unit": "mm",
+        "provenance": "UNKNOWN",
+        "source": "specs/gibson_l00.json body sides_thickness_mm; origin not traced",
+        "starting": false
+      }
+    ],
     "binding_material": "plastic",
     "binding_thickness_mm": 1.5,
     "purfling": "plastic_single_line"
@@ -40,11 +64,35 @@
   "construction": {
     "source": "grellier.fr Creative Commons plan (2008)",
     "wood_thicknesses": {
-      "top_mm": 2.8,
+      "top_mm": [
+        {
+          "value": 2.8,
+          "unit": "mm",
+          "provenance": "UNKNOWN",
+          "source": "specs/gibson_l00.json construction wood_thicknesses top_mm; origin not traced",
+          "starting": false
+        }
+      ],
       "top_note": "Adirondack spruce top 28mm (likely typo for 2.8mm)",
-      "back_mm": 2.5,
+      "back_mm": [
+        {
+          "value": 2.5,
+          "unit": "mm",
+          "provenance": "UNKNOWN",
+          "source": "specs/gibson_l00.json construction wood_thicknesses back_mm; origin not traced",
+          "starting": false
+        }
+      ],
       "back_wood": "mahogany",
-      "sides_mm": 2.0,
+      "sides_mm": [
+        {
+          "value": 2.0,
+          "unit": "mm",
+          "provenance": "UNKNOWN",
+          "source": "specs/gibson_l00.json construction wood_thicknesses sides_mm; origin not traced",
+          "starting": false
+        }
+      ],
       "sides_wood": "mahogany",
       "binding_mm": 3.0,
       "binding_note": "Plastic binding 1/16in / 3mm thick"

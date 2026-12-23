@@ -9,9 +9,15 @@ Specifications:
 - Strings: 6
 - Radius: 16" (406.4mm)
 - Category: Acoustic Guitar
+
+Body width and length are placeholders. They are listed, never seeded:
+neither is a starting variant.
 """
 
+from ..dimension_variant import variant
 from ..neck.neck_profiles import InstrumentSpec
+
+_PLACEHOLDER = "guitars/dreadnought.py stub body size; not a measured dreadnought"
 
 MODEL_INFO = {
     "id": "dreadnought",
@@ -22,8 +28,13 @@ MODEL_INFO = {
     "fret_count": 20,
     "string_count": 6,
     "nut_width_mm": 44.5,
-    "body_width_mm": 400.0,
-    "body_length_mm": 510.0,
+    "body_width_mm": [
+        variant(400.0, "mm", "PLACEHOLDER", _PLACEHOLDER, False),
+    ],
+    "body_length_mm": [
+        variant(510.0, "mm", "PLACEHOLDER", _PLACEHOLDER, False),
+    ],
+    "body_size_flag": "PLACEHOLDER",
     "radius_mm": 406.4,
     "category": "acoustic_guitar",
 }
