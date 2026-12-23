@@ -1,11 +1,12 @@
 """Tool-library units record and inch-to-millimetre import conversion.
 
-A tool record is usable only when it carries ``units_source``:
+A non-quarantined tool record must carry ``units_source``:
 
     "<source name> sha256:<16 lowercase hex>"
 
 The 16 hex digits are the first 16 characters of the SHA-256 of the import
-file bytes. ``get_tool`` / ``tool_context`` refuse any other record.
+file bytes. This records unit provenance, not cutter geometry or preset approval.
+The IDC table remains offline regardless of the stamp.
 
 Importers accept declared units ``mm`` or ``inch`` (aliases: millimeter,
 millimetre, in, inches) from a ``units`` column or an explicit units
@@ -34,6 +35,18 @@ _INCH_ALIASES = {"inch", "in", "inches"}
 
 class ToolUnitsError(ValueError):
     """Import or declaration error for tool-library units."""
+
+
+class ToolSourceQuarantinedError(ToolUnitsError):
+    """The tool source is offline and cannot be imported or posted."""
+
+
+def require_tool_source_online(mid: Optional[str]) -> None:
+    """Row 148 holds the IDC namespace independently of record or file contents."""
+    if isinstance(mid, str) and mid.strip().casefold() == "idc_woodcraft":
+        raise ToolSourceQuarantinedError(
+            "IDC_WOODCRAFT is offline (row 148); a units stamp does not approve geometry or presets"
+        )
 
 
 class ToolUnitsUnverifiedError(ToolUnitsError):

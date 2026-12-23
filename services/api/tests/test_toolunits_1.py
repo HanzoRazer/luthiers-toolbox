@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from app.util.tool_units import (
+    ToolSourceQuarantinedError,
     ToolUnitsError,
     ToolUnitsUnverifiedError,
     convert_length,
@@ -24,6 +25,7 @@ from app.util.tool_units import (
 REPO = Path(__file__).resolve().parents[3]
 MACHINES = Path(__file__).resolve().parents[1] / "app" / "data" / "machines.json"
 VERIFIED_SOURCE = "fixture.csv sha256:0123456789abcdef"
+TEST_MACHINE = "verified-non-idc"
 
 INCH_CSV = (
     "t,name,type,dia_mm,len_mm,feed_mm_min,plunge_mm_min,units\n"
@@ -50,6 +52,7 @@ def _posts_file(tmp_path: Path) -> Path:
                         "(TOOL_DIA {TOOL_DIA})",
                         "(FEED {FEED})",
                         "(RPM {RPM})",
+                        "(PLUNGE {PLUNGE})",
                     ],
                     "footer": ["M30"],
                 }
@@ -95,7 +98,7 @@ def _idc_tools():
 def test_t17_unverified_record_is_refused(live_post):
     """Inverted reproduction: T17 must not emit TOOL_DIA 0.25 / FEED 100."""
     dropin, _ = live_post
-    with pytest.raises(ToolUnitsUnverifiedError, match="IDC_WOODCRAFT T17"):
+    with pytest.raises(ToolSourceQuarantinedError, match="IDC_WOODCRAFT is offline"):
         _inject_t17(dropin)
 
 
@@ -104,57 +107,99 @@ def test_every_idc_woodcraft_record_is_refused(live_post):
     tools = _idc_tools()
     assert len(tools) == 184
     for tool in tools:
-        with pytest.raises(ToolUnitsUnverifiedError):
+        with pytest.raises(ToolSourceQuarantinedError):
             tool_table.tool_context("IDC_WOODCRAFT", tool["t"])
 
 
-def test_verified_tool_still_expands(tmp_path, monkeypatch):
+def _fixture_tool(**overrides):
+    return {
+        "t": 17, "name": "synthetic control", "dia_mm": 6.35,
+        "len_mm": 25.4, "spindle_rpm": 17000, "feed_mm_min": 2540,
+        "plunge_mm_min": 1397, "units_source": VERIFIED_SOURCE, **overrides,
+    }
+
+
+def _bind_fixture_tool(tmp_path, monkeypatch, mid, tool):
     machines = tmp_path / "machines.json"
-    machines.write_text(
-        json.dumps(
-            {
-                "machines": [
-                    {
-                        "id": "IDC_WOODCRAFT",
-                        "tools": [
-                            {
-                                "t": 17,
-                                "name": "verified ballnose",
-                                "dia_mm": 6.35,
-                                "len_mm": 25.4,
-                                "spindle_rpm": 17000,
-                                "feed_mm_min": 2540,
-                                "plunge_mm_min": 1397,
-                                "units_source": VERIFIED_SOURCE,
-                            }
-                        ],
-                    }
-                ]
-            }
-        ),
-        encoding="utf-8",
+    machines.write_text(json.dumps({"machines": [{"id": mid, "tools": [tool]}]}), encoding="utf-8")
+    return _bind_paths(monkeypatch, machines, _posts_file(tmp_path))[0]
+
+
+def _post_tool(dropin, mid, tool, post="toolunits"):
+    return dropin.inject_header_footer(
+        "G0 X0 Y0", post, tokens={"machine_id": mid, "TOOL": tool["t"]}
     )
-    dropin, _ = _bind_paths(monkeypatch, machines, _posts_file(tmp_path))
-    out = _inject_t17(dropin)
+
+
+def test_stamped_little_b_unresolved_geometry_cannot_reach_post(tmp_path, monkeypatch):
+    # Crosswalk: the body DC and tip radius are distinct; legacy diameter role is unresolved.
+    tool = _fixture_tool(t=53, name="Little B", vendor="Cadence Manufacturing and Design",
+                         product_id="8675309-LB", dia_mm=6.35, tip_radius_mm=1.5875)
+    dropin = _bind_fixture_tool(tmp_path, monkeypatch, "IDC_WOODCRAFT", tool)
+    with pytest.raises(ToolSourceQuarantinedError, match="does not approve geometry or presets"):
+        _post_tool(dropin, "IDC_WOODCRAFT", tool)
+
+
+def test_stamped_qd18_geometry_does_not_release_quarantined_presets(tmp_path, monkeypatch):
+    # Crosswalk verifies 3.175 mm cutter / 6.35 mm shank, not the synthetic preset inputs.
+    tool = _fixture_tool(t=8, name="QD-18", vendor="IDC Woodcraft", product_id="QD-18",
+                         dia_mm=3.175, shank_mm=6.35)
+    dropin = _bind_fixture_tool(tmp_path, monkeypatch, "IDC_WOODCRAFT", tool)
+    with pytest.raises(ToolSourceQuarantinedError, match="does not approve geometry or presets"):
+        _post_tool(dropin, "IDC_WOODCRAFT", tool)
+
+
+def test_missing_post_and_tool_file_do_not_release_idc(tmp_path, monkeypatch):
+    dropin, _ = _bind_paths(monkeypatch, tmp_path / "missing.json", _posts_file(tmp_path))
+    with pytest.raises(ToolSourceQuarantinedError, match="IDC_WOODCRAFT is offline"):
+        _post_tool(dropin, "IDC_WOODCRAFT", _fixture_tool(), post="missing")
+
+
+def test_verified_non_idc_tool_still_expands(tmp_path, monkeypatch):
+    tool = _fixture_tool()
+    dropin = _bind_fixture_tool(tmp_path, monkeypatch, TEST_MACHINE, tool)
+    out = _post_tool(dropin, TEST_MACHINE, tool)
     assert "(TOOL_DIA 6.35)" in out
     assert "(FEED 2540)" in out
+    assert "(RPM 17000)" in out
+    assert "(PLUNGE 1397)" in out
     assert "G0 X0 Y0" in out
 
 
-def test_witness_units_guard_removed_lets_t17_through(live_post, monkeypatch):
-    """If the units guard is removed, the inverted T17 refusal no longer holds."""
-    dropin, tool_table = live_post
+def test_non_idc_still_requires_a_units_stamp(tmp_path, monkeypatch):
+    import app.util.tool_table as tool_table
+
+    tool = _fixture_tool(units_source=None)
+    dropin = _bind_fixture_tool(tmp_path, monkeypatch, TEST_MACHINE, tool)
+    with pytest.raises(ToolUnitsUnverifiedError):
+        _post_tool(dropin, TEST_MACHINE, tool)
+
     monkeypatch.setattr(tool_table, "require_verified_units", lambda *a, **k: None)
-    out = _inject_t17(dropin)
-    assert "(TOOL_DIA 0.25)" in out
-    assert "(FEED 100.0)" in out or "(FEED 100)" in out
-    # The inverted refusal test would fail with the guard removed:
-    refused = False
-    try:
-        _inject_t17(dropin)
-    except ToolUnitsUnverifiedError:
-        refused = True
-    assert refused is False
+    assert "(TOOL_DIA 6.35)" in _post_tool(dropin, TEST_MACHINE, tool)
+
+
+@pytest.mark.parametrize("mode", ["auto", "off"])
+@pytest.mark.allow_missing_request_id
+def test_idc_middleware_refuses_without_returning_nc(mode):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from starlette.responses import PlainTextResponse
+
+    from app.post_injection_dropin import install_post_middleware, set_post_headers
+
+    api = FastAPI()
+    install_post_middleware(api)
+
+    @api.get("/api/cam/fixture")
+    def emit_fixture():
+        response = PlainTextResponse("G0 X0 Y0")
+        set_post_headers(response, {"machine_id": "IDC_WOODCRAFT", "TOOL": 8, "post_mode": mode})
+        return response
+
+    response = TestClient(api).get("/api/cam/fixture")
+    assert response.status_code == 422
+    assert "IDC_WOODCRAFT is offline" in response.json()["detail"]
+    assert "G0 X0 Y0" not in response.text
 
 
 def _rows(text: str):
@@ -278,9 +323,9 @@ def test_witness_units_declaration_guard_removed_accepts_bare_file(monkeypatch):
     assert refused is False
 
 
-def _write_machine_fixture(path: Path) -> None:
+def _write_machine_fixture(path: Path, mid=TEST_MACHINE) -> None:
     path.write_text(
-        json.dumps({"machines": [{"id": "IDC_WOODCRAFT", "tools": []}]}),
+        json.dumps({"machines": [{"id": mid, "tools": []}]}),
         encoding="utf-8",
     )
 
@@ -298,7 +343,7 @@ def test_direct_importer_refuses_csv_without_units(tmp_path):
     rc = importer.import_tools(
         machines_file=str(machines),
         tools_csv=str(csv_path),
-        machine_id="IDC_WOODCRAFT",
+        machine_id=TEST_MACHINE,
         units=None,
     )
     assert rc == 1
@@ -316,7 +361,7 @@ def test_direct_importer_converts_inch_row(tmp_path):
     rc = importer.import_tools(
         machines_file=str(machines),
         tools_csv=str(csv_path),
-        machine_id="IDC_WOODCRAFT",
+        machine_id=TEST_MACHINE,
         units=None,
     )
     assert rc == 0
@@ -338,7 +383,7 @@ def test_api_importer_refuses_csv_without_units(tmp_path, monkeypatch):
     monkeypatch.setattr(router, "_MACHINES_PATH", str(machines))
     client = TestClient(app)
     response = client.post(
-        "/api/machines/IDC_WOODCRAFT/tools/import_csv",
+        f"/api/machines/{TEST_MACHINE}/tools/import_csv",
         files={"file": ("tools.csv", NO_UNITS_CSV, "text/csv")},
     )
     assert response.status_code == 422
@@ -359,7 +404,7 @@ def test_api_importer_inch_row_and_metric_row(tmp_path, monkeypatch):
     client = TestClient(app)
 
     inch = client.post(
-        "/api/machines/IDC_WOODCRAFT/tools/import_csv",
+        f"/api/machines/{TEST_MACHINE}/tools/import_csv",
         files={"file": ("inch.csv", INCH_CSV, "text/csv")},
     )
     assert inch.status_code == 200, inch.text
@@ -368,7 +413,7 @@ def test_api_importer_inch_row_and_metric_row(tmp_path, monkeypatch):
     assert tool["feed_mm_min"] == pytest.approx(1270.0)
 
     metric = client.post(
-        "/api/machines/IDC_WOODCRAFT/tools/import_csv",
+        f"/api/machines/{TEST_MACHINE}/tools/import_csv",
         files={"file": ("metric.csv", METRIC_CSV, "text/csv")},
     )
     assert metric.status_code == 200, metric.text
@@ -388,7 +433,7 @@ def test_api_importer_explicit_units_query(tmp_path, monkeypatch):
     monkeypatch.setattr(router, "_MACHINES_PATH", str(machines))
     client = TestClient(app)
     response = client.post(
-        "/api/machines/IDC_WOODCRAFT/tools/import_csv",
+        f"/api/machines/{TEST_MACHINE}/tools/import_csv",
         params={"units": "inch"},
         files={"file": ("tools.csv", NO_UNITS_CSV, "text/csv")},
     )
@@ -417,8 +462,39 @@ def test_witness_api_units_guard_removed_accepts_bare_file(tmp_path, monkeypatch
     )
     client = TestClient(app)
     response = client.post(
-        "/api/machines/IDC_WOODCRAFT/tools/import_csv",
+        f"/api/machines/{TEST_MACHINE}/tools/import_csv",
         files={"file": ("tools.csv", NO_UNITS_CSV, "text/csv")},
     )
     assert response.status_code == 200, response.text
     assert response.json()["tools"][0]["dia_mm"] == pytest.approx(0.25)
+
+
+@pytest.mark.allow_missing_request_id
+def test_idc_cli_and_api_refuse_live_writes_even_with_units(tmp_path, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    import app.routers.machines_consolidated_router as router
+
+    sys.path.insert(0, str(REPO / "scripts"))
+    import import_tools_direct as importer
+
+    mid = "IDC_WOODCRAFT"
+    machines = tmp_path / "machines.json"
+    _write_machine_fixture(machines, mid)
+    before = machines.read_bytes()
+    csv_path = tmp_path / "tools.csv"
+    csv_path.write_text(METRIC_CSV, encoding="utf-8")
+    assert importer.import_tools(str(machines), str(csv_path), machine_id=mid, units="mm") == 1
+
+    monkeypatch.setattr(router, "_MACHINES_PATH", str(machines))
+    api = FastAPI()
+    api.include_router(router.router)
+    client = TestClient(api)
+    url = f"{router.router.prefix}/{mid}/tools"
+    upload = client.post(f"{url}/import_csv", files={"file": ("tools.csv", METRIC_CSV, "text/csv")})
+    upsert = client.put(url, json=[_fixture_tool(type="EM")])
+    for response in (upload, upsert):
+        assert response.status_code == 422
+        assert "IDC_WOODCRAFT is offline" in response.json()["detail"]
+    assert machines.read_bytes() == before

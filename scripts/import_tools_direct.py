@@ -3,10 +3,10 @@ Import tool library directly into machines.json
 
 Bypasses the API and directly merges tools into the machine profile.
 Requires declared units: a units column, or --units mm|inch.
+IDC_WOODCRAFT is offline; this importer is for non-IDC machines only.
 
 Usage:
-  python scripts/import_tools_direct.py --units inch
-  python scripts/import_tools_direct.py --csv tools.csv --units mm
+  python scripts/import_tools_direct.py --machine-id example --csv tools.csv --units mm
 """
 from __future__ import annotations
 
@@ -21,7 +21,12 @@ _API_ROOT = Path(__file__).resolve().parents[1] / "services" / "api"
 if str(_API_ROOT) not in sys.path:
     sys.path.insert(0, str(_API_ROOT))
 
-from app.util.tool_units import ToolUnitsError, import_tool_rows  # noqa: E402
+from app.util.tool_units import (  # noqa: E402
+    ToolSourceQuarantinedError,
+    ToolUnitsError,
+    import_tool_rows,
+    require_tool_source_online,
+)
 
 MACHINES_FILE = "services/api/app/data/machines.json"
 TOOLS_CSV = "IDC-Woodcraft-Vectric-Tools-MACHINE.csv"
@@ -35,6 +40,12 @@ def import_tools(
     units: str | None = None,
 ) -> int:
     """Import tools from CSV directly into machines.json. Returns exit code."""
+
+    try:
+        require_tool_source_online(machine_id)
+    except ToolSourceQuarantinedError as exc:
+        print(f"Refusing tool CSV: {exc}")
+        return 1
 
     if not os.path.exists(machines_file):
         print(f"Machines file not found: {machines_file}")

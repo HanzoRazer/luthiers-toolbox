@@ -8,10 +8,11 @@ import os, json
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
 
 # Patch N.12 — Tool table utilities
 from .util.tool_table import tool_context
+from .util.tool_units import ToolSourceQuarantinedError, require_tool_source_online
 
 # -----------------------------
 # Config
@@ -71,6 +72,7 @@ def _expand_lines(lines: List[str] | None, tokens: Dict[str, Any]) -> List[str]:
 
 def inject_header_footer(nc_text: str, post_id: str, *, tokens: Dict[str, Any]) -> str:
     """Wrap raw NC with header/footer expanded for the given post id."""
+    require_tool_source_online(tokens.get("machine_id"))
     post = _find_post(post_id)
     if not post:
         return nc_text if nc_text.endswith("\n") else (nc_text + "\n")
@@ -111,6 +113,18 @@ def set_post_headers(response: Response, ctx: Dict[str, Any]) -> None:
     """Routers call this once per response to hint the middleware."""
     response.headers["X-TB-Post-Context"] = json.dumps(ctx)
 
+
+def _take_post_context(response: Response) -> Dict[str, Any]:
+    raw = response.headers.get("X-TB-Post-Context")
+    if raw is None:
+        return {}
+    del response.headers["X-TB-Post-Context"]
+    try:
+        ctx = json.loads(raw)
+    except ValueError:
+        return {}
+    return ctx if isinstance(ctx, dict) else {}
+
 # -----------------------------
 # Middleware (centralized)
 # -----------------------------
@@ -134,11 +148,13 @@ class PostInjectionMiddleware(BaseHTTPMiddleware):
             return response
 
         # Pull context (router sets it) and decide post & mode
-        ctx_raw = response.headers.pop("X-TB-Post-Context", None)
-        ctx: Dict[str, Any] = {}
-        if ctx_raw:
-            try: ctx = json.loads(ctx_raw)
-            except (json.JSONDecodeError, ValueError): ctx = {}  # WP-1: narrowed from except Exception
+        ctx = _take_post_context(response)
+
+        # Refuse the explicit offline source even if post wrapping is disabled.
+        try:
+            require_tool_source_online(ctx.get("machine_id"))
+        except ToolSourceQuarantinedError as exc:
+            return JSONResponse({"detail": str(exc)}, status_code=422)
 
         # Calculate effective mode and post
         mode  = str(ctx.get("post_mode") or TB_POST_INJECTION).lower()

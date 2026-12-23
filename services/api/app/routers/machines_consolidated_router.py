@@ -26,7 +26,12 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, Field
 
-from app.util.tool_units import ToolUnitsError, import_tool_rows
+from app.util.tool_units import (
+    ToolSourceQuarantinedError,
+    ToolUnitsError,
+    import_tool_rows,
+    require_tool_source_online,
+)
 
 
 router = APIRouter(tags=["machines"])
@@ -199,6 +204,12 @@ def clone_profile(src_id: str, new_id: str, new_title: Optional[str] = None) -> 
 # Tool Endpoints
 # ============================================================================
 
+def _require_tool_writes_online(mid: str) -> None:
+    try:
+        require_tool_source_online(mid)
+    except ToolSourceQuarantinedError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
 @router.get("/{mid}/tools", response_model=Dict[str, Any])
 def list_tools(mid: str) -> Dict[str, Any]:
     """List all tools for a specific machine."""
@@ -215,6 +226,7 @@ def upsert_tools(mid: str, tools: List[Tool]) -> Dict[str, Any]:
     Upsert tools for a machine (merge by T number).
     Existing tools with same T are replaced, new tools are added.
     """
+    _require_tool_writes_online(mid)
     data = _load_machines()
     machine = _find_machine(data, mid)
     if not machine:
@@ -294,6 +306,7 @@ def import_tools_csv(
     query argument. Inch lengths and feeds are multiplied by 25.4.
     A file with no declared units is refused.
     """
+    _require_tool_writes_online(mid)
     data = _load_machines()
     machine = _find_machine(data, mid)
     if not machine:
