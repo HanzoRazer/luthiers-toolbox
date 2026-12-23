@@ -23,7 +23,7 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
     "axios": "^1.22.0",
-    "chart.js": "^4.6.1",
+    "chart.js": "^4.6.3",
     "html2canvas": "^1.4.1",
     "jszip": "^3.10.2",
     "konva": "^10.12.0",
