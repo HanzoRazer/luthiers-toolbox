@@ -1,0 +1,90 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1.0,
+  "patch_id": "toolunits-1",
+  "title": "Fail closed on unverified tool-library units and require declared importer units",
+  "intent": "WO-TOOLUNITS-1 PR 1. IDC_WOODCRAFT tool records in machines.json mix inch figures into millimetre fields. A tool record is usable only with units_source. tool_context and get_tool refuse an unverified record. post_injection stops on that refusal. Both importers require declared units and convert inch to mm by multiplying by 25.4. machines.json values are not edited.",
+  "change_type": "bugfix",
+  "behavior_change": "Every IDC_WOODCRAFT tool record is unverified today, so get_tool, tool_context, and post_injection refuse all 184 of them. A post that names IDC_WOODCRAFT and a tool number no longer expands TOOL_DIA, FEED, RPM, or PLUNGE from those records. CSV import refuses a file with no units column and no explicit units argument. Inch rows are stored as millimetres.",
+  "risk_level": "medium",
+  "risk_notes": "machines.json is unchanged. Listing and exporting tools still returns the stored records. PUT /tools can still write a record without units_source; that record is refused at use. PR 2 regenerates IDC_WOODCRAFT from a metric Vectric re-export. Duplicate pairs T53/T55, T109/T111, and T137/T139 wait for Ross to choose the kept tool number.",
+  "base_sha": "c0c55cecaa9e23988e3d78e423ce4c854dbdbc3b",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/toolunits-1.json",
+      "scripts/import_tools_direct.py",
+      "services/api/app/post_injection_dropin.py",
+      "services/api/app/routers/machines_consolidated_router.py",
+      "services/api/app/util/tool_table.py",
+      "services/api/app/util/tool_units.py",
+      "services/api/tests/test_toolunits_1.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/toolunits-1.json",
+      "scripts/import_tools_direct.py",
+      "services/api/app/post_injection_dropin.py",
+      "services/api/app/routers/machines_consolidated_router.py",
+      "services/api/app/util/tool_table.py",
+      "services/api/app/util/tool_units.py",
+      "services/api/tests/test_toolunits_1.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "tool_units.py defines units_source as '<name> sha256:<16 hex>' and converts declared inch lengths and feeds by 25.4. get_tool refuses a record without that stamp. inject_header_footer no longer swallows tool_context errors. Both importers require a units column or an explicit units argument and stamp units_source from the file hash. Tests cover the inverted T17 reproduction, refusal of all 184 IDC_WOODCRAFT records, inch and metric import, refusal of a file with no units, the T111 x0.0254 case, and witnesses that fail when each guard is removed.",
+    "why_not_redundant": "On main c0c55cec, post_injection_dropin expanded IDC_WOODCRAFT T17 as TOOL_DIA 0.25 and FEED 100. Both importers copied dia_mm, feed_mm_min, and plunge_mm_min with no units declaration and no conversion."
+  },
+  "verification": {
+    "commands_run": [
+      "On main c0c55cec, tests/test_toolunits_1.py::test_t17_inch_figures_reach_post_output passed: TOOL_DIA 0.25 and FEED 100 reached the post.",
+      "cd services/api && python -m pytest tests/test_toolunits_1.py -q --no-cov: 17 passed",
+      "cd services/api && python -m pytest -q app/tests/ --no-cov: 293 passed, 32 skipped, 1 xfailed, 1 xpassed",
+      "cd services/api && python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json && python -m app.ci.check_file_sizes --baseline app/ci/file_sizes_baseline.json && python -m app.ci.check_bare_except && python -m app.ci.check_duplication --threshold 100 && python -m app.ci.fence_checker_v2"
+    ]
+  },
+  "limitations": "machines.json values stay as stored. Every IDC_WOODCRAFT record remains unverified until PR 2. pocket_open_items.json is not edited. PUT /tools does not stamp units_source.",
+  "files": [
+    {
+      "path": ".cbsp21/patches/toolunits-1.json",
+      "intent": "Declare this patch.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "scripts/import_tools_direct.py",
+      "intent": "Require declared units and convert inch rows to millimetres before writing machines.json.",
+      "risk": "medium",
+      "behavior_change": "A CSV with no units column and no --units argument is refused and machines.json is left unchanged. Inch dia, length, feed, and plunge are multiplied by 25.4."
+    },
+    {
+      "path": "services/api/app/post_injection_dropin.py",
+      "intent": "Stop the post when tool_context refuses an unverified tool record.",
+      "risk": "medium",
+      "behavior_change": "inject_header_footer raises ToolUnitsUnverifiedError instead of swallowing tool-context errors. No header or footer is returned for that call."
+    },
+    {
+      "path": "services/api/app/routers/machines_consolidated_router.py",
+      "intent": "Require declared units on CSV import and convert inch rows to millimetres.",
+      "risk": "medium",
+      "behavior_change": "POST /machines/{mid}/tools/import_csv returns 422 when units are not declared. Inch rows are stored as millimetres with units_source."
+    },
+    {
+      "path": "services/api/app/util/tool_table.py",
+      "intent": "Refuse a tool record that has no verified units_source.",
+      "risk": "medium",
+      "behavior_change": "get_tool and tool_context raise ToolUnitsUnverifiedError for an unverified record. Every current IDC_WOODCRAFT record is refused."
+    },
+    {
+      "path": "services/api/app/util/tool_units.py",
+      "intent": "Define the units_source stamp, the refusal error, and inch-to-mm import conversion.",
+      "risk": "medium",
+      "behavior_change": "Import conversion multiplies inch values by 25.4 and leaves millimetre values unchanged. The factor 0.0254 is never applied."
+    },
+    {
+      "path": "services/api/tests/test_toolunits_1.py",
+      "intent": "Invert the T17 reproduction, cover importer conversion and refusal, and witness each guard.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}

@@ -11,11 +11,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 # Patch N.12 — Tool table utilities
-try:
-    from .util.tool_table import tool_context
-except ImportError:  # WP-1: narrowed from except Exception
-    def tool_context(mid, tnum):
-        return {}
+from .util.tool_table import tool_context
 
 # -----------------------------
 # Config
@@ -79,16 +75,13 @@ def inject_header_footer(nc_text: str, post_id: str, *, tokens: Dict[str, Any]) 
     if not post:
         return nc_text if nc_text.endswith("\n") else (nc_text + "\n")
     
-    # Patch N.12 — Merge tool context if machine_id + TOOL present
-    try:
-        tc = tool_context(tokens.get("machine_id"), tokens.get("TOOL"))
-        if tc:
-            # Merge tool context tokens (only non-None values)
-            for k, v in tc.items():
-                if v is not None:
-                    tokens[k] = v
-    except (KeyError, TypeError, AttributeError):  # WP-1: narrowed from except Exception
-        pass
+    # Patch N.12 — Merge tool context if machine_id + TOOL present.
+    # An unverified tool record stops the post: no program, no partial tokens.
+    tc = tool_context(tokens.get("machine_id"), tokens.get("TOOL"))
+    if tc:
+        for k, v in tc.items():
+            if v is not None:
+                tokens[k] = v
     
     header = _expand_lines(post.get("header"), tokens)
     footer = _expand_lines(post.get("footer"), tokens)

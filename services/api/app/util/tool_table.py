@@ -150,6 +150,8 @@ PATCH HISTORY:
 from typing import Dict, Any, Optional
 import json, os
 
+from .tool_units import require_verified_units
+
 # =============================================================================
 # CONFIGURATION
 # =============================================================================
@@ -188,6 +190,10 @@ def get_tool(mid: str, tnum: int) -> Optional[Dict[str, Any]]:
     
     Returns:
         Tool dict or None if not found
+
+    Raises:
+        ToolUnitsUnverifiedError: the record exists but has no verified
+        units_source. A tool is usable only with that stamp.
     """
     m = get_machine(mid)
     if not m:
@@ -195,6 +201,7 @@ def get_tool(mid: str, tnum: int) -> Optional[Dict[str, Any]]:
     
     for t in (m.get("tools") or []):
         if int(t.get("t", -1)) == int(tnum):
+            require_verified_units(t, mid, int(tnum))
             return t
     
     return None
@@ -231,6 +238,10 @@ def tool_context(mid: Optional[str], tnum: Optional[int]) -> Dict[str, Any]:
     
     Returns:
         Context dict with tool parameters (empty if tool not found)
+
+    Raises:
+        ToolUnitsUnverifiedError: the record exists but has no verified
+        units_source.
     """
     ctx: Dict[str, Any] = {}
     
