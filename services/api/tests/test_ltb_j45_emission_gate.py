@@ -135,7 +135,7 @@ def test_scoped_synthetic_status_reaches_dict_and_svg() -> None:
     assert 'data-evidence="synthetic"' in result.to_svg()
 
 
-@pytest.mark.parametrize(("style", "evidence"), [("j45", "provisional"), ("dreadnought", None)])
+@pytest.mark.parametrize(("style", "evidence"), [("j45", "drawing"), ("dreadnought", None)])
 def test_preview_route_reports_evidence_class(client, style: str, evidence) -> None:
     response = client.post("/api/cam/guitar/acoustic/preview", json={"style": style, "scale": 1.0})
     assert response.status_code == 200, response.text

@@ -188,16 +188,6 @@ def test_drawing_v5_still_refuses_gcode() -> None:
     assert caught.value.code == "provisional_evidence"
 
 
-def test_legacy_unscoped_preview_is_still_the_chord_outline(client) -> None:
-    legacy = client.post("/api/cam/guitar/acoustic/preview", json={"style": "j45", "scale": 1.0})
-    assert legacy.status_code == 200, legacy.text
-    body = legacy.json()
-    assert body["point_count"] == 30
-    assert body["provisional"] is True
-    assert "vertex_count" not in body
-    assert body["soundhole"]["diameter_mm"] == pytest.approx(101.6)
-
-
 # --- the project-aware preview reads the stored record back ---------------------
 
 import json
@@ -279,12 +269,15 @@ def test_a_created_and_reloaded_j45_project_previews_the_v5_contour(projects) ->
     assert "<svg" in body["svg"]
 
 
-def test_the_project_preview_is_not_the_legacy_chord_outline(projects) -> None:
+def test_unedited_project_and_unscoped_preview_match_without_project_metadata(projects) -> None:
     client, _store, _who = projects
     body = _preview(client, _create(client)).json()
-    legacy = client.post("/api/cam/guitar/acoustic/preview", json={"style": "j45"}).json()
-    assert "vertex_count" not in legacy and legacy["points"] != body["points"]
-    assert legacy["soundhole"]["center"] != body["soundhole"]["center"]
+    preview = client.post("/api/cam/guitar/acoustic/preview", json={"style": "j45"})
+    assert preview.status_code == 200, preview.text
+    unscoped = preview.json()
+    assert {"vertex_count", "project_id", "mould_review"}.isdisjoint(unscoped)
+    assert unscoped["points"] == body["points"]
+    assert unscoped["soundhole"] == body["soundhole"]
 
 
 def test_an_edited_project_is_not_labelled_drawing_evidence(projects) -> None:

@@ -1,0 +1,63 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1.0,
+  "patch_id": "mld-006-b1-j45-unscoped-preview",
+  "title": "Use Brunel v5 for the full-size unscoped J-45 preview",
+  "intent": "MLD-006 B1 only: the unscoped acoustic J-45 preview shows the canonical finished Brunel v5 drawing at scale 1. Non-unit scales refuse through the existing J-45 datum contract. Do not change saved-project preview, binding, legacy evidence, J-D6, or machining authority.",
+  "change_type": "bugfix",
+  "behavior_change": "unscoped-j45-preview-uses-v5-at-unit-scale",
+  "risk_level": "low",
+  "risk_notes": "Unscoped J-45 callers see a changed contour and soundhole center, and receive 422 instead of a scaled drawing for non-unit scale. The drawing remains provisional, with no machine output or machining authorization. Binding migration and removal of legacy sources are deferred.",
+  "base_sha": "da1aa9bdbc65a934966b0e90b22ffee05081932e",
+  "scope": {
+    "paths_in_scope": [
+      "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "services/api/tests/test_ltb_j45_datum.py",
+      "services/api/tests/test_ltb_j45_emission_gate.py",
+      "services/api/tests/test_ltb_j45_v5.py"
+    ],
+    "files_expected_to_change": [
+      "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "services/api/tests/test_ltb_j45_datum.py",
+      "services/api/tests/test_ltb_j45_emission_gate.py",
+      "services/api/tests/test_ltb_j45_v5.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "Only the unscoped J-45 preview supplies resolve_brunel_v5() to the existing acoustic outline generator. The scoped outline path requires scale 1.0; the router maps refusal to DATUM_CONTRACT_REFUSED/extra_scale. Saved projects and the mould-review project guard retain precedence. Other styles retain the old path. J-D6 stays at 0.0 mm, MLD-005 remains closed, MLD-006 remains open, and machining authorization remains closed.",
+    "why_not_redundant": "The unscoped preview constructed a J-45 generator without resolved geometry despite v5 already being available for saved-project design. It therefore served the legacy chord inset and bounding-box soundhole, and applied arbitrary preview scale."
+  },
+  "verification": {
+    "commands_run": [
+      "cd services/api && python -m pytest tests/test_ltb_j45_datum.py -k unscoped_j45_preview --no-cov -q (baseline: four expected failures)",
+      "cd services/api && python -m pytest tests/test_ltb_j45_datum.py tests/test_ltb_j45_v5.py tests/test_ltb_j45_emission_gate.py tests/test_generator_readiness_routes.py -k 'not gate_is_scoped_to_j45_and_dreadnought_still_emits' --no-cov -q"
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/app/routers/cam/guitar/acoustic_cam_router.py",
+      "intent": "Use the existing v5 preview geometry and datum refusal only for unscoped J-45; leave emitters unchanged.",
+      "risk": "low",
+      "behavior_change": "unscoped-j45-preview-uses-v5-at-unit-scale"
+    },
+    {
+      "path": "services/api/tests/test_ltb_j45_datum.py",
+      "intent": "Pin v5 dimensions, soundhole, read-only evidence label, strict scale refusal, and unaffected legacy reader and dreadnought controls.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_ltb_j45_emission_gate.py",
+      "intent": "Expect drawing evidence in the preview response; keep emission refusal assertions intact.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_ltb_j45_v5.py",
+      "intent": "Verify unedited project and unscoped drawing geometry agree without leaking project metadata; preserve saved-project tests.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}
