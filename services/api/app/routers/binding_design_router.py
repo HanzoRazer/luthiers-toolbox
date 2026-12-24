@@ -12,12 +12,17 @@ Orchestrates the complete binding design workflow:
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
+
+from app.routers.binding_outline_resolver import (
+    BODY_STYLE_ALIASES,
+    closed_j45_v5_binding_outline_or_refuse,
+    load_body_outlines,
+    resolve_body_outline,
+)
 
 from app.calculators.binding_geometry import (
     BindingMaterial,
@@ -41,133 +46,6 @@ from app.cam.binding import calculate_corner_miters
 router = APIRouter()
 
 Pt2D = Tuple[float, float]
-
-
-# =============================================================================
-# BODY OUTLINE RESOLVER
-# =============================================================================
-
-# Path to body outlines JSON
-BODY_OUTLINES_PATH = Path(__file__).parent.parent / "instrument_geometry" / "body" / "body_outlines.json"
-
-# Mapping of common body style aliases to canonical keys
-BODY_STYLE_ALIASES: Dict[str, str] = {
-    "om": "om_000",
-    "om-000": "om_000",
-    "om000": "om_000",
-    "000": "om_000",
-    "triple-o": "om_000",
-    "strat": "stratocaster",
-    "stratocaster": "stratocaster",
-    "lp": "les_paul",
-    "lespaul": "les_paul",
-    "les-paul": "les_paul",
-    "les_paul": "les_paul",
-    "j45": "j45",
-    "j-45": "j45",
-    "dreadnought": "dreadnought",
-    "dread": "dreadnought",
-    "classical": "classical",
-    "jumbo": "jumbo",
-    "sg": "gibson_sg",
-    "gibson-sg": "gibson_sg",
-}
-
-
-def _load_body_outlines() -> Dict[str, List[List[float]]]:
-    """Load body outlines from JSON file."""
-    if not BODY_OUTLINES_PATH.exists():
-        raise RuntimeError(f"Body outlines file not found: {BODY_OUTLINES_PATH}")
-
-    with open(BODY_OUTLINES_PATH, "r", encoding="utf-8") as f:
-        return json.load(f)
-
-
-def _closed_j45_v5_binding_outline() -> List[Pt2D]:
-    """Sample Brunel v5 at the preview chord error and close the ring once.
-
-    Binding design and style-mode strip-length share this polyline. A resolve
-    failure is a structured refusal; the legacy 30-point inset is not a fallback.
-    """
-    from app.instrument_geometry.body.j45_datum import sample_perimeter
-    from app.instrument_geometry.body.j45_output import PREVIEW_CHORD_ERROR_MM
-    from app.instrument_geometry.body.j45_v5 import resolve_brunel_v5
-    from app.instrument_geometry.datum import DatumContractError
-
-    try:
-        resolved = resolve_brunel_v5()
-        sampled = sample_perimeter(resolved.perimeter, PREVIEW_CHORD_ERROR_MM)
-        points: List[Pt2D] = [(float(x), float(y)) for x, y in sampled]
-        if len(points) < 3:
-            raise DatumContractError("open_profile", "J-45 v5 sample has too few points")
-        if points[0] != points[-1]:
-            points.append(points[0])
-        return points
-    except DatumContractError as exc:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "code": "DATUM_CONTRACT_REFUSED",
-                "datum_code": exc.code,
-                "reason": str(exc),
-            },
-        ) from exc
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "code": "J45_CANONICAL_GEOMETRY_UNAVAILABLE",
-                "reason": str(exc),
-            },
-        ) from exc
-
-
-def resolve_body_outline(body_style: str) -> Tuple[str, List[Pt2D]]:
-    """
-    Resolve body_style to canonical outline polyline.
-
-    Args:
-        body_style: Body style name or alias (e.g., "om", "stratocaster")
-
-    Returns:
-        Tuple of (canonical_style_id, outline_points)
-
-    Raises:
-        HTTPException 404 if style not found
-        HTTPException 422 if J-45 canonical geometry cannot be resolved
-    """
-    # Normalize input
-    style_key = body_style.lower().strip().replace(" ", "_")
-
-    # Try alias first
-    canonical_key = BODY_STYLE_ALIASES.get(style_key, style_key)
-
-    if canonical_key == "j45":
-        return canonical_key, _closed_j45_v5_binding_outline()
-
-    # Load outlines
-    outlines = _load_body_outlines()
-
-    if canonical_key not in outlines:
-        available = list(outlines.keys())
-        raise HTTPException(
-            status_code=404,
-            detail={
-                "error": f"Body style '{body_style}' not found",
-                "resolved_key": canonical_key,
-                "available_styles": available[:10],  # First 10
-                "total_available": len(available),
-            }
-        )
-
-    raw_points = outlines[canonical_key]
-
-    # Convert to tuple format
-    points: List[Pt2D] = [(float(p[0]), float(p[1])) for p in raw_points]
-
-    return canonical_key, points
 
 
 # =============================================================================
@@ -386,13 +264,13 @@ def design_binding(req: BindingDesignRequest) -> BindingDesignResponse:
 @router.get("/styles")
 def list_body_styles() -> Dict[str, Any]:
     """List available body styles for binding design."""
-    outlines = _load_body_outlines()
+    outlines = load_body_outlines()
 
     styles = []
     for key in sorted(outlines.keys()):
         points = outlines[key]
         point_count = (
-            len(_closed_j45_v5_binding_outline()) if key == "j45" else len(points)
+            len(closed_j45_v5_binding_outline_or_refuse()) if key == "j45" else len(points)
         )
         styles.append({
             "id": key,
