@@ -83,6 +83,47 @@ def _load_body_outlines() -> Dict[str, List[List[float]]]:
         return json.load(f)
 
 
+def _closed_j45_v5_binding_outline() -> List[Pt2D]:
+    """Sample Brunel v5 at the preview chord error and close the ring once.
+
+    Binding design and style-mode strip-length share this polyline. A resolve
+    failure is a structured refusal; the legacy 30-point inset is not a fallback.
+    """
+    from app.instrument_geometry.body.j45_datum import sample_perimeter
+    from app.instrument_geometry.body.j45_output import PREVIEW_CHORD_ERROR_MM
+    from app.instrument_geometry.body.j45_v5 import resolve_brunel_v5
+    from app.instrument_geometry.datum import DatumContractError
+
+    try:
+        resolved = resolve_brunel_v5()
+        sampled = sample_perimeter(resolved.perimeter, PREVIEW_CHORD_ERROR_MM)
+        points: List[Pt2D] = [(float(x), float(y)) for x, y in sampled]
+        if len(points) < 3:
+            raise DatumContractError("open_profile", "J-45 v5 sample has too few points")
+        if points[0] != points[-1]:
+            points.append(points[0])
+        return points
+    except DatumContractError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "DATUM_CONTRACT_REFUSED",
+                "datum_code": exc.code,
+                "reason": str(exc),
+            },
+        ) from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "J45_CANONICAL_GEOMETRY_UNAVAILABLE",
+                "reason": str(exc),
+            },
+        ) from exc
+
+
 def resolve_body_outline(body_style: str) -> Tuple[str, List[Pt2D]]:
     """
     Resolve body_style to canonical outline polyline.
@@ -95,12 +136,16 @@ def resolve_body_outline(body_style: str) -> Tuple[str, List[Pt2D]]:
 
     Raises:
         HTTPException 404 if style not found
+        HTTPException 422 if J-45 canonical geometry cannot be resolved
     """
     # Normalize input
     style_key = body_style.lower().strip().replace(" ", "_")
 
     # Try alias first
     canonical_key = BODY_STYLE_ALIASES.get(style_key, style_key)
+
+    if canonical_key == "j45":
+        return canonical_key, _closed_j45_v5_binding_outline()
 
     # Load outlines
     outlines = _load_body_outlines()
@@ -346,9 +391,12 @@ def list_body_styles() -> Dict[str, Any]:
     styles = []
     for key in sorted(outlines.keys()):
         points = outlines[key]
+        point_count = (
+            len(_closed_j45_v5_binding_outline()) if key == "j45" else len(points)
+        )
         styles.append({
             "id": key,
-            "point_count": len(points),
+            "point_count": point_count,
             "aliases": [alias for alias, canonical in BODY_STYLE_ALIASES.items() if canonical == key],
         })
 
