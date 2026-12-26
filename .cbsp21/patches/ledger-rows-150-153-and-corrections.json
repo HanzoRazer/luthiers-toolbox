@@ -1,0 +1,36 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1.0,
+  "patch_id": "ledger-rows-150-153-and-corrections",
+  "title": "Ledger rows 150-153; corrections to rows 145 and 148",
+  "intent": "Ledger only. Records four findings left alone during maintenance verification (census guard, body dispatcher identity, tool word across generators, machines.json default paths) and corrects two rows that overstated their evidence (145: drawn line spacing, not a stated thickness; 148: reach was read, not run).",
+  "change_type": "docs",
+  "behavior_change": "none",
+  "risk_level": "low",
+  "risk_notes": "No route, generator or program changes. All new rows are open and due by sprint close, so the pocket readiness gate is unchanged. Rows 145 and 148 keep id, status, due_by, added_in and closed; row 148 keeps closes_in.",
+  "base_sha": "683ae2f2",
+  "scope": {
+    "paths_in_scope": ["services/api/tests/pocket_open_items.json"],
+    "files_expected_to_change": ["services/api/tests/pocket_open_items.json"]
+  },
+  "diff_articulation": {
+    "what_changed": "services/api/tests/pocket_open_items.json only. Rows 150-153 added after 149. Row 145: item reworded (0.094 in is drawn line spacing in a derived DXF with no dimension text, the same for every plate) and closes_in changed to require a stated source before any rename. Row 148: dated correction appended (reach read, not run; deployed server returned {}; refused since #585). Row 149: trailing comma only.",
+    "why_not_redundant": "On main 683ae2f2 none of rows 150-153 exists, row 145 says the drawn spacing 'matches the top plate thickness', and row 148 says the values reach G-code."
+  },
+  "verification": {
+    "commands_run": [
+      "cd services/api && python -m pytest tests/test_pocket_open_items.py -q --no-cov",
+      "python scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD",
+      "python scripts/ci/check_cbsp21_gate.py --changed-files $(git diff --name-only origin/main HEAD)"
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "Add rows 150-153; reword row 145 item and closes_in; append a correction to row 148 item.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}
