@@ -49,9 +49,11 @@ class AlignmentTransform:
 
 
 def load_body_outlines() -> dict:
-    """Load body outline waypoints from JSON."""
+    """Load reference waypoints, excluding the archived J-45 inset."""
     with open(BODY_OUTLINES_PATH) as f:
-        return json.load(f)
+        outlines = json.load(f)
+    outlines.pop("j45", None)
+    return outlines
 
 
 def mirror_waypoints(waypoints: List[Tuple[float, float]]) -> List[Tuple[float, float]]:

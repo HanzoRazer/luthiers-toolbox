@@ -23,7 +23,12 @@ def scoped_j45_result(generator: "AcousticBodyGenerator") -> "AcousticBodyResult
     """Use a resolved finished edge. Do not scale it or infer its soundhole."""
     from .acoustic_body_generator import AcousticBodyResult
 
-    payload = scoped_outline_payload(generator.resolved_j45, generator.style.value, generator.scale)
+    resolved = generator.resolved_j45
+    if resolved is None:
+        from ..instrument_geometry.body.j45_v5 import resolve_brunel_v5
+
+        resolved = resolve_brunel_v5()
+    payload = scoped_outline_payload(resolved, generator.style.value, generator.scale)
     ref_specs = generator._get_reference_specs()
     return AcousticBodyResult(
         style=generator.style.value,

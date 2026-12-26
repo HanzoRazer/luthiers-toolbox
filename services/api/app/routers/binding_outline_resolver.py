@@ -6,13 +6,13 @@ outlines. A J-45 resolve failure is a structured 422 with no legacy fallback.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Dict, List, Tuple
 
 from fastapi import HTTPException
 
 from app.instrument_geometry.body.j45_binding_outline import closed_j45_v5_binding_outline
+from app.instrument_geometry.body.detailed_outlines import load_active_outline_rows
 from app.instrument_geometry.datum import DatumContractError
 
 Pt2D = Tuple[float, float]
@@ -43,12 +43,11 @@ BODY_STYLE_ALIASES: Dict[str, str] = {
 
 
 def load_body_outlines() -> Dict[str, List[List[float]]]:
-    """Load body outlines from JSON file."""
+    """Load ordinary binding outlines, never the archived J-45 row."""
     if not BODY_OUTLINES_PATH.exists():
         raise RuntimeError(f"Body outlines file not found: {BODY_OUTLINES_PATH}")
 
-    with open(BODY_OUTLINES_PATH, "r", encoding="utf-8") as f:
-        return json.load(f)
+    return load_active_outline_rows(BODY_OUTLINES_PATH)
 
 
 def closed_j45_v5_binding_outline_or_refuse() -> List[Pt2D]:

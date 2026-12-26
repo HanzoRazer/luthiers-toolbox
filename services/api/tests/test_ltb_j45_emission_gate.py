@@ -114,7 +114,7 @@ def test_synthetic_scoped_j45_refuses_direct_gcode(method: str) -> None:
 
 
 @pytest.mark.parametrize("method", GCODE_METHODS)
-def test_legacy_provisional_j45_refuses_direct_gcode(method: str) -> None:
+def test_default_drawing_j45_refuses_direct_gcode(method: str) -> None:
     generator = AcousticBodyGenerator.from_style("j45", spindle_rpm=12000)
     with pytest.raises(DatumContractError) as refused:
         _legal_call(generator, method)
@@ -124,9 +124,9 @@ def test_legacy_provisional_j45_refuses_direct_gcode(method: str) -> None:
 def test_refused_j45_keeps_its_preview_with_evidence_status() -> None:
     scoped = AcousticBodyGenerator.from_style("j45", resolved_j45=_resolved()).generate_outline()
     assert (scoped.provisional, scoped.evidence_class) == (True, "synthetic")
-    legacy = AcousticBodyGenerator.from_style("j45").generate_outline()
-    assert (legacy.provisional, legacy.evidence_class) == (True, "provisional")
-    assert legacy.point_count == 30
+    drawing = AcousticBodyGenerator.from_style("j45").generate_outline()
+    assert (drawing.provisional, drawing.evidence_class) == (True, "drawing")
+    assert drawing.point_count > 30
 
 
 def test_scoped_synthetic_status_reaches_dict_and_svg() -> None:

@@ -14,19 +14,13 @@ from typing import List, Tuple, Optional, Dict, Any
 from pathlib import Path
 
 from ..models import InstrumentModelId
+from ..datum import DatumContractError
 
 # Import detailed outlines extracted from DXF files
 try:
     from .detailed_outlines import BODY_OUTLINES as _DETAILED_OUTLINES
 except ImportError:
     _DETAILED_OUTLINES = {}
-
-# Import J45 bulge data for arc-accurate toolpaths
-try:
-    from .j45_bulge import J45_BODY_OUTLINE
-except ImportError:
-    J45_BODY_OUTLINE = None
-
 
 # Body outline metadata (dimensions extracted from DXF sources)
 _BODY_METADATA: Dict[str, Dict[str, Any]] = {
@@ -86,12 +80,14 @@ def get_body_outline(
     
     # Normalize key (handle variations)
     key_normalized = key.lower().replace("-", "_").replace(" ", "_")
+    if key_normalized in {"j45", "j_45", "gibson_j45"}:
+        raise DatumContractError(
+            "j45_outline_requires_datum", "Use the datum-aware J-45 preview or binding resolver",
+        )
     
     # Try detailed outlines first
     if detailed and key_normalized in _DETAILED_OUTLINES:
         outline = _DETAILED_OUTLINES[key_normalized]
-    elif detailed and key_normalized in ["j45", "j_45", "gibson_j45"] and J45_BODY_OUTLINE:
-        outline = J45_BODY_OUTLINE
     elif key_normalized in _PLACEHOLDER_OUTLINES:
         outline = _PLACEHOLDER_OUTLINES[key_normalized]
     elif key_normalized in _BODY_METADATA:
@@ -110,7 +106,7 @@ def get_body_outline(
 
 
 def get_j45_arc_source():
-    """Stored J-45 arc candidate. Legacy callers keep ``get_body_outline``."""
+    """Historical J-45 inset candidate. This is not an active outline."""
     from .j45_bulge import J45_BODY_OUTLINE_WITH_BULGE, J45_BULGE_SEGMENT
 
     return J45_BODY_OUTLINE_WITH_BULGE, J45_BULGE_SEGMENT

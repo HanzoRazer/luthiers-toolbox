@@ -16,19 +16,18 @@ from app.instrument_geometry.body.j45_bulge import (
     J45_BODY_OUTLINE,
     J45_BODY_OUTLINE_WITH_BULGE,
 )
-from app.instrument_geometry.body.outlines import get_body_outline
+from app.instrument_geometry.body.detailed_outlines import load_historical_j45_outline
 
 APP = Path(__file__).resolve().parents[1] / "app"
 SPEC = APP / "instrument_geometry" / "specs" / "gibson_j45.json"
 
 
-def test_j45_export_outline_drops_the_stored_bulge() -> None:
-    exported = get_body_outline("j45", detailed=True)
-    assert exported == J45_BODY_OUTLINE
-    assert all(len(point) == 2 for point in exported)
+def test_archived_j45_xy_outline_matches_the_stored_bulge_vertices() -> None:
+    historical = load_historical_j45_outline()
+    assert historical == J45_BODY_OUTLINE
+    assert historical == [row[:2] for row in J45_BODY_OUTLINE_WITH_BULGE]
+    assert all(len(point) == 2 for point in historical)
     assert all(len(point) == 5 for point in J45_BODY_OUTLINE_WITH_BULGE)
-    generator = (APP / "generators" / "acoustic_body_generator.py").read_text(encoding="utf-8")
-    assert "get_body_outline(style_str, scale=self.scale, detailed=True)" in generator
 
 
 def test_j45_soundhole_sources_disagree_and_have_no_drawing_center() -> None:
