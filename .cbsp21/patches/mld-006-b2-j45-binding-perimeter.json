@@ -1,0 +1,75 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1.0,
+  "patch_id": "mld-006-b2-j45-binding-perimeter",
+  "title": "Use the closed Brunel v5 perimeter for new J-45 binding readers",
+  "intent": "MLD-006 B2 only: new J-45 binding designs and style-based strip-length estimates share the closed Brunel v5 perimeter. Previously recorded lengths stay historical. Do not retire the legacy outline, migrate saved projects, change mould geometry, or open machining.",
+  "change_type": "bugfix",
+  "behavior_change": "j45-binding-readers-use-closed-brunel-v5-perimeter",
+  "risk_level": "low",
+  "risk_notes": "New j45 and j-45 binding requests now measure the sampled v5 ring instead of the 30-point inset. Style-mode strip-length for those aliases now includes the closing edge. Canonical resolve failure returns 422 and does not fall back to the inset. Other styles, explicit perimeter_mm, saved lengths, J-D6 at 0.0 mm, and machining refusal are unchanged. Legacy JSON and Python outline readers remain for B3.",
+  "base_sha": "4385632f69b95fe398785fc2a11d85759fddc95f",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/mld-006-b2-j45-binding-perimeter.json",
+      "services/api/app/instrument_geometry/body/j45_binding_outline.py",
+      "services/api/app/routers/binding_design_router.py",
+      "services/api/app/routers/binding_outline_resolver.py",
+      "services/api/tests/test_mld006_b2_j45_binding_perimeter.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/mld-006-b2-j45-binding-perimeter.json",
+      "services/api/app/instrument_geometry/body/j45_binding_outline.py",
+      "services/api/app/routers/binding_design_router.py",
+      "services/api/app/routers/binding_outline_resolver.py",
+      "services/api/tests/test_mld006_b2_j45_binding_perimeter.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "For the existing j45 and j-45 aliases, the binding resolver samples resolve_brunel_v5() with sample_perimeter at PREVIEW_CHORD_ERROR_MM (0.05 mm) and closes the ring once. Design, style-mode strip-length, and the J-45 styles listing use that served geometry. A v5 resolve failure returns 422 DATUM_CONTRACT_REFUSED or J45_CANONICAL_GEOMETRY_UNAVAILABLE with no inset, rectangle, or other-model fallback. Other styles keep the JSON outline and the existing polyline_length path. Explicit perimeter_mm requests keep the caller length. The outline resolver moved out of binding_design_router.py so that file stays at or below its 589-line size baseline. Historical 1510.86 mm design and 1485.52 mm strip-length figures remain observations of the legacy inset, not v5 outputs. The new closed sampled perimeter is 1540.803889098558 mm; design reports 1540.80 mm at two-decimal rounding, and strip-length reports the unrounded closed length. J-D6 stays 0.0 mm, MLD-005 stays closed, and machining authorization stays closed.",
+    "why_not_redundant": "Binding still read the 30-point JSON inset after B1 moved the unscoped preview to Brunel v5. Design closed that inset at 1510.86 mm while style-mode strip-length omitted the closing edge at 1485.52 mm. Both new readers now share one closed v5 ring."
+  },
+  "verification": {
+    "commands_run": [
+      "cd services/api && python -m pytest tests/test_mld006_b2_j45_binding_perimeter.py -q --no-cov (starting head 4385632f: 8 failed, 8 passed; after fix: 16 passed)",
+      "cd services/api && python -m pytest tests/test_mld006_b2_j45_binding_perimeter.py tests/test_binding_design_router_smoke.py tests/test_binding_design_smoke.py tests/test_binding_strip_length.py app/tests/calculators/test_binding_geometry.py tests/test_ltb_j45_datum.py tests/test_ltb_j45_v5.py tests/test_ltb_j45_emission_gate.py tests/test_generator_readiness_routes.py -q --no-cov (203 passed)",
+      "python ci/file_size_gate.py",
+      "python scripts/ci/check_cbsp21_gate.py --changed-files ...",
+      "python3 scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD",
+      "git diff --check"
+    ]
+  },
+  "files": [
+    {
+      "path": ".cbsp21/patches/mld-006-b2-j45-binding-perimeter.json",
+      "intent": "Declare the B2 paths, compatibility impact, and test evidence.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/app/instrument_geometry/body/j45_binding_outline.py",
+      "intent": "Sample Brunel v5 at the preview chord error and close the ring once for binding readers.",
+      "risk": "low",
+      "behavior_change": "j45-binding-readers-use-closed-brunel-v5-perimeter"
+    },
+    {
+      "path": "services/api/app/routers/binding_outline_resolver.py",
+      "intent": "Hold body-style resolution and the structured J-45 refusal so the binding router stays within its size baseline.",
+      "risk": "low",
+      "behavior_change": "j45-binding-readers-use-closed-brunel-v5-perimeter"
+    },
+    {
+      "path": "services/api/app/routers/binding_design_router.py",
+      "intent": "Serve the closed Brunel v5 sample to J-45 binding design, style-mode strip-length, and the J-45 styles listing; refuse without a legacy fallback.",
+      "risk": "low",
+      "behavior_change": "j45-binding-readers-use-closed-brunel-v5-perimeter"
+    },
+    {
+      "path": "services/api/tests/test_mld006_b2_j45_binding_perimeter.py",
+      "intent": "Pin closed v5 agreement, refusal without fallback, unchanged explicit and dreadnought behavior, listing point count, and intact historical sources and gates.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}
