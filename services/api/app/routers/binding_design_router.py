@@ -267,10 +267,9 @@ def list_body_styles() -> Dict[str, Any]:
     outlines = load_body_outlines()
 
     styles = []
-    for key in sorted(outlines.keys()):
-        points = outlines[key]
+    for key in sorted(outlines.keys() | {"j45"}):
         point_count = (
-            len(closed_j45_v5_binding_outline_or_refuse()) if key == "j45" else len(points)
+            len(closed_j45_v5_binding_outline_or_refuse()) if key == "j45" else len(outlines[key])
         )
         styles.append({
             "id": key,

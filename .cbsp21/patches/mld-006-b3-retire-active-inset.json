@@ -1,0 +1,119 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1,
+  "patch_id": "mld-006-b3-retire-active-inset",
+  "title": "Retire active J-45 inset fallback readers",
+  "intent": "MLD-006 B3 only. Keep legacy XY, bulges and DXFs as historical evidence; retire active selection without widening machining authorization.",
+  "change_type": "bugfix",
+  "behavior_change": "retire-active-j45-inset-fallbacks",
+  "risk_level": "medium",
+  "risk_notes": "Generic J-45 outline lookup and the reference bridge refuse instead of substituting an inset or rectangle. Direct acoustic J-45 preview uses the existing datum-aware Brunel v5 result at unit scale. B1/B2 and non-J-45 behavior remain covered. Catalog scalar dimensions, saved projects and legacy evidence are unchanged.",
+  "base_sha": "683ae2f2388be786e569dd1d169a271c959b6f08",
+  "scope": {
+    "paths_in_scope": [
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/app/generators/acoustic_j45_adapter.py",
+      "services/api/app/instrument_geometry/body/detailed_outlines.py",
+      "services/api/app/instrument_geometry/body/ibg/reference_outline_bridge.py",
+      "services/api/app/instrument_geometry/body/outlines.py",
+      "services/api/app/routers/binding_design_router.py",
+      "services/api/app/routers/binding_outline_resolver.py",
+      "services/api/tests/test_ltb_datum_001_baseline.py",
+      "services/api/tests/test_ltb_j45_datum.py",
+      "services/api/tests/test_ltb_j45_emission_gate.py",
+      "services/api/tests/test_mld006_b3_active_inset.py"
+    ],
+    "files_expected_to_change": [
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/app/generators/acoustic_j45_adapter.py",
+      "services/api/app/instrument_geometry/body/detailed_outlines.py",
+      "services/api/app/instrument_geometry/body/ibg/reference_outline_bridge.py",
+      "services/api/app/instrument_geometry/body/outlines.py",
+      "services/api/app/routers/binding_design_router.py",
+      "services/api/app/routers/binding_outline_resolver.py",
+      "services/api/tests/test_ltb_datum_001_baseline.py",
+      "services/api/tests/test_ltb_j45_datum.py",
+      "services/api/tests/test_ltb_j45_emission_gate.py",
+      "services/api/tests/test_mld006_b3_active_inset.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "Active outline JSON maps discard the historical J-45 row; generic selection refuses all existing J-45 aliases before fallback, and active acoustic J-45 selection uses the v5 adapter. The historical JSON and arc accessors and inset_substitution regression are retained. Binding listing no longer depends on the archived row. J-D6 remains 0.0 mm; MLD-005 and machining authorization stay closed.",
+    "why_not_redundant": "B1 and B2 migrated mounted J-45 preview and binding, but the ordinary outline accessor still selected either legacy XY copy and the reconstruction bridge still exposed the historical JSON row."
+  },
+  "verification": {
+    "commands_run": [
+      "Baseline: python -m pytest -q --no-cov tests/test_mld006_b3_active_inset.py with initial B3 regressions (19 failed, 1 positive control passed).",
+      "Focused suite from services/api: python -m pytest --no-cov -q tests/test_mld006_b3_active_inset.py tests/test_ltb_datum_001_baseline.py tests/test_ltb_j45_datum.py tests/test_ltb_j45_v5.py tests/test_ltb_j45_emission_gate.py tests/test_mld006_b2_j45_binding_perimeter.py tests/test_generator_readiness_routes.py -k 'not gate_is_scoped_to_j45_and_dreadnought_still_emits' (156 passed, 3 non-J-45 output controls deselected)"
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/app/generators/acoustic_body_generator.py",
+      "intent": "Route direct J-45 acoustic geometry to the scoped adapter",
+      "risk": "low",
+      "behavior_change": "retire-active-j45-inset-fallbacks"
+    },
+    {
+      "path": "services/api/app/generators/acoustic_j45_adapter.py",
+      "intent": "Use canonical v5 when a direct J-45 acoustic caller has no resolved geometry",
+      "risk": "low",
+      "behavior_change": "retire-active-j45-inset-fallbacks"
+    },
+    {
+      "path": "services/api/app/instrument_geometry/body/detailed_outlines.py",
+      "intent": "Separate active outline rows from explicitly historical J-45 XY access",
+      "risk": "low",
+      "behavior_change": "retire-active-j45-inset-fallbacks"
+    },
+    {
+      "path": "services/api/app/instrument_geometry/body/ibg/reference_outline_bridge.py",
+      "intent": "Exclude the archived J-45 inset from standalone and packaged reference bridging",
+      "risk": "low",
+      "behavior_change": "retire-active-j45-inset-fallbacks"
+    },
+    {
+      "path": "services/api/app/instrument_geometry/body/outlines.py",
+      "intent": "Reject generic J-45 selection before either fallback; retain arc evidence",
+      "risk": "low",
+      "behavior_change": "refuse-generic-j45-before-fallback"
+    },
+    {
+      "path": "services/api/app/routers/binding_design_router.py",
+      "intent": "List the canonical J-45 binding entry independently of the archive",
+      "risk": "low",
+      "behavior_change": "retire-active-j45-inset-fallbacks"
+    },
+    {
+      "path": "services/api/app/routers/binding_outline_resolver.py",
+      "intent": "Load only active non-J-45 rows through the binding catalog fallback",
+      "risk": "low",
+      "behavior_change": "retire-active-j45-inset-fallbacks"
+    },
+    {
+      "path": "services/api/tests/test_ltb_datum_001_baseline.py",
+      "intent": "Preserve the archived XY and bulge equality regression",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_ltb_j45_datum.py",
+      "intent": "Keep the non-J-45 catalog control and existing datum/refusal tests",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_ltb_j45_emission_gate.py",
+      "intent": "Retain direct emission refusals using the default drawing instead of the inset",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/test_mld006_b3_active_inset.py",
+      "intent": "Prove active readers avoid both inset copies and rectangle fall-through",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}

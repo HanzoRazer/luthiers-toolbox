@@ -276,8 +276,7 @@ def test_scoped_soundhole_bypasses_the_bounding_box_estimate() -> None:
     assert scaled.value.code == "extra_scale"
 
 
-def test_legacy_outline_remains_available_to_existing_readers() -> None:
-    assert get_body_outline("j45", detailed=True) == J45_BODY_OUTLINE
+def test_dreadnought_catalog_outline_remains_available() -> None:
     dreadnought = get_body_outline("dreadnought", detailed=True)
     assert len(dreadnought) >= 10
     assert all(len(point) == 2 for point in dreadnought)

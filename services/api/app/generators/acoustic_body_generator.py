@@ -227,12 +227,12 @@ class AcousticBodyGenerator:
 
     def generate_outline(self) -> AcousticBodyResult:
         """Generate acoustic body outline."""
-        if self.resolved_j45 is not None:
+        if self.style is AcousticBodyStyle.J45 or self.resolved_j45 is not None:
             return self._outline_from_scoped_j45()
         return self._legacy_outline()
 
     def _legacy_outline(self) -> AcousticBodyResult:
-        """Existing chord outline. J-45 stays provisional until a fixture is resolved."""
+        """Existing catalog outline for styles without scoped geometry."""
         style_str = self.style.value
         fallback_note = None
 
