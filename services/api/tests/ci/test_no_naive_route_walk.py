@@ -18,7 +18,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[4]
 SCAN_DIRS = ("services/api/app/ci", "scripts", "services/api/scripts")
 APP_NAMES = frozenset({"app", "fastapi_app", "application"})
-WALKERS = frozenset({"walk_live", "iter_route_contexts"})
+WALKERS = frozenset({"walk_live", "walk_mounts", "mounted_schemas", "iter_route_contexts"})
 
 # path -> why its use of the raw route table is accepted. An entry whose file
 # no longer uses the raw table fails as stale.

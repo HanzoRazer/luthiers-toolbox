@@ -21,7 +21,7 @@ from app.ci.manufacturing_output_classify import (
     ROW_FIELDS,
     classify_route,
 )
-from app.ci.manufacturing_output_walk import naive_walk, reconcile, walk_live
+from app.ci.manufacturing_output_walk import mounted_schemas, naive_walk, reconcile, walk_live
 
 __all__ = ["BASE_SHA", "build_document", "check_inventory", "main"]
 
@@ -250,10 +250,11 @@ def _population_problems(app) -> tuple[list, list[str]]:
     live, unresolved = walk_live(app.routes)
     problems: list[str] = []
     if unresolved:
-        problems.append(f"unresolved route objects: {len(unresolved)}")
+        where = ", ".join(f"{u.type_name} at '{u.prefix}'" for u in unresolved[:3])
+        problems.append(f"unresolved route objects: {len(unresolved)} ({where})")
     if not live or not app.openapi().get("paths"):
         problems.append("empty route population")
-    problems.extend(reconcile(live, app.openapi()))
+    problems.extend(reconcile(live, app.openapi(), mounted_schemas(app.routes)))
     return live, problems
 
 
