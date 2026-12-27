@@ -99,6 +99,29 @@ def check_router_imports(verbose: bool = False) -> CheckResult:
     return result
 
 
+def live_route_table(app: Any) -> Tuple[List[Any], List[str]]:
+    """Live routes through nested routers, plus reasons the table is not trustworthy.
+
+    F001: a plain loop over ``app.routes`` sees only top-level objects (10 of
+    1,157 on FastAPI 0.137). A non-empty problem list fails the gate: an empty
+    table, a node the walk cannot descend, or an operation OpenAPI documents
+    that the walk did not find.
+    """
+    from app.ci.manufacturing_output_walk import openapi_operations, walk_live
+
+    live, unresolved = walk_live(app.routes)
+    problems: List[str] = []
+    if not live:
+        problems.append("route walk found 0 routes: nothing was verified")
+    if unresolved:
+        problems.append(f"route walk could not descend {len(unresolved)} node(s): {unresolved[:3]}")
+    seen = {(r.method, r.path) for r in live}
+    missed = sorted(openapi_operations(app.openapi()) - seen)
+    if missed:
+        problems.append(f"{len(missed)} OpenAPI operation(s) not found by the route walk, e.g. {missed[:3]}")
+    return live, problems
+
+
 def check_app_startup(verbose: bool = False) -> Tuple[CheckResult, Any]:
     """Check that the FastAPI app starts without errors."""
     result = CheckResult(
@@ -115,8 +138,11 @@ def check_app_startup(verbose: bool = False) -> Tuple[CheckResult, Any]:
         result.message = "FastAPI app created successfully"
 
         # Count routes
-        route_count = len([r for r in app.routes if hasattr(r, 'methods')])
-        result.details.append(f"Total routes registered: {route_count}")
+        live, problems = live_route_table(app)
+        result.details.append(f"Total routes registered: {len(live)}")
+        if problems:
+            result.passed = False
+            result.message = "Route table could not be verified: " + "; ".join(problems)
 
     except Exception as e:
         result.passed = False
@@ -307,16 +333,18 @@ def check_no_import_errors_in_routes(app: Any, verbose: bool = False) -> CheckRe
         from fastapi.testclient import TestClient
         client = TestClient(app, raise_server_exceptions=False)
 
-        # Get all GET routes from OpenAPI
-        schema = app.openapi()
-        paths = schema.get("paths", {})
+        # Every live GET route, in mount order (F001: not only the documented ones)
+        live, problems = live_route_table(app)
+        if problems:
+            result.passed = False
+            result.message = "Route table could not be verified: " + "; ".join(problems)
+            return result
+        get_paths = list(dict.fromkeys(r.path for r in live if r.method == "GET"))
 
         checked = 0
         errors = []
 
-        for path, methods in paths.items():
-            if "get" not in methods:
-                continue
+        for path in get_paths:
 
             # Skip paths with complex parameters
             if "{" in path and "}" in path:
@@ -407,7 +435,7 @@ def run_verification(verbose: bool = False) -> WiringReport:
 
     # Gather stats
     if app:
-        report.total_routes = len([r for r in app.routes if hasattr(r, 'methods')])
+        report.total_routes = len(live_route_table(app)[0])
         try:
             from app.router_registry.manifest import ROUTER_MANIFEST
             report.total_routers = len(ROUTER_MANIFEST)
