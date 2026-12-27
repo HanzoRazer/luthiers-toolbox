@@ -1,7 +1,7 @@
 {
   "schema": "j45_plate_design_v1",
   "order": "J45-PLATES-001",
-  "phase": 1,
+  "phase": 2,
   "revision": "brunel-2009-v5",
   "status": "partial",
   "complete": false,
@@ -21,15 +21,24 @@
     "outline": "finished_perimeter",
     "aperture": "v5_soundhole",
     "registration": "v5_top_soundhole_and_neck_end",
+    "registration_check": {
+      "source_file": null,
+      "source_sha256": null,
+      "hypothesis": "v5 B_SIZE transform",
+      "verified": false,
+      "mirrored": null,
+      "residuals_mm": null,
+      "reason": "I45_B_SIZE_DXF.dxf and B SIZE DWG.dwg were not recovered"
+    },
     "members": [
-      {"id": "TB-1", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "reason": "B_SIZE centerline not traced; raw sheet not located"},
-      {"id": "TB-2", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "reason": "B_SIZE centerline not traced; raw sheet not located"},
-      {"id": "TB-3", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "reason": "B_SIZE centerline not traced; raw sheet not located"},
-      {"id": "TB-4", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "reason": "B_SIZE centerline not traced; raw sheet not located"},
-      {"id": "TB-5", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "reason": "B_SIZE centerline not traced; raw sheet not located"},
-      {"id": "TB-6", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "reason": "B_SIZE centerline not traced; raw sheet not located"},
-      {"id": "TB-7", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "reason": "B_SIZE centerline not traced; raw sheet not located"},
-      {"id": "TB-8", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "reason": "B_SIZE centerline not traced; raw sheet not located"}
+      {"id": "TB-1", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "source_sha256": null, "reason": "B_SIZE sheet not recovered; centerline not traced"},
+      {"id": "TB-2", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "source_sha256": null, "reason": "B_SIZE sheet not recovered; centerline not traced"},
+      {"id": "TB-3", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "source_sha256": null, "reason": "B_SIZE sheet not recovered; centerline not traced"},
+      {"id": "TB-4", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "source_sha256": null, "reason": "B_SIZE sheet not recovered; centerline not traced"},
+      {"id": "TB-5", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "source_sha256": null, "reason": "B_SIZE sheet not recovered; centerline not traced"},
+      {"id": "TB-6", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "source_sha256": null, "reason": "B_SIZE sheet not recovered; centerline not traced"},
+      {"id": "TB-7", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "source_sha256": null, "reason": "B_SIZE sheet not recovered; centerline not traced"},
+      {"id": "TB-8", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "source_sha256": null, "reason": "B_SIZE sheet not recovered; centerline not traced"}
     ],
     "bridge_plate_mm": null,
     "thickness_mm": null,
@@ -46,11 +55,20 @@
     "aperture": null,
     "registration": "unresolved_back_view",
     "back_view_compared": false,
+    "registration_check": {
+      "source_file": null,
+      "source_sha256": null,
+      "hypothesis": null,
+      "verified": false,
+      "mirrored": null,
+      "residuals_mm": null,
+      "reason": "back bracing sheet not recovered; top transform and soundhole were not reused"
+    },
     "members": [
-      {"id": "BB-1", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "station_mm": null, "evidence_locator": null, "reason": "back plan not located; legacy endpin station is an unverified lead"},
-      {"id": "BB-2", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "station_mm": null, "evidence_locator": null, "reason": "back plan not located; legacy endpin station is an unverified lead"},
-      {"id": "BB-3", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "station_mm": null, "evidence_locator": null, "reason": "back plan not located; legacy endpin station is an unverified lead"},
-      {"id": "BB-4", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "station_mm": null, "evidence_locator": null, "reason": "back plan not located; legacy endpin station is an unverified lead"}
+      {"id": "BB-1", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "station_mm": null, "evidence_locator": null, "source_sha256": null, "reason": "back plan not recovered; legacy endpin station is an unverified lead"},
+      {"id": "BB-2", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "station_mm": null, "evidence_locator": null, "source_sha256": null, "reason": "back plan not recovered; legacy endpin station is an unverified lead"},
+      {"id": "BB-3", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "station_mm": null, "evidence_locator": null, "source_sha256": null, "reason": "back plan not recovered; legacy endpin station is an unverified lead"},
+      {"id": "BB-4", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "station_mm": null, "evidence_locator": null, "source_sha256": null, "reason": "back plan not recovered; legacy endpin station is an unverified lead"}
     ],
     "excluded_reference": "legacy 396.87 mm endpin line is not a fifth brace",
     "seam_reinforcement": null,

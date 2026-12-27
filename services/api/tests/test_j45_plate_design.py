@@ -1,8 +1,8 @@
-"""J45-PLATES-001 phase 1: separate top and back outlines from Brunel v5.
+"""J45-PLATES-001 phase 2: top and back outlines stay separate from Brunel v5.
 
-Unresolved brace and plate fields stay null. Legacy stations and the
-approximate J-45 brace preset must not fill those holes. Synthetic controls
-are refusal checks, not drawing evidence.
+Brace footprints stay null until a recovered sheet is pinned. Legacy
+stations and the approximate J-45 brace preset must not fill those holes.
+Synthetic controls are refusal checks, not drawing evidence.
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ from app.instrument_geometry.body.j45_plates import (
     plate_review_record,
     refuse_clockwise_area,
     refuse_inset_role,
+    refuse_mirrored_registration,
     require_handedness,
     require_single_unit_hop,
     require_v5_revision,
@@ -94,10 +95,21 @@ def test_members_are_dispositioned_once_and_left_unset() -> None:
         assert row["footprint_mm"] is None
         assert row["section_mm"] is None
         assert row["evidence_locator"] is None
+        assert row["source_sha256"] is None
     assert all(row.get("station_mm") is None for row in pair.back.members)
     record = load_plate_design_record()
     assert "396.87" in record["back"]["excluded_reference"]
     assert "BB-5" not in BACK_MEMBER_IDS
+
+
+def test_registration_residuals_stay_unmeasured_until_sheets_are_recovered() -> None:
+    record = load_plate_design_record()
+    assert record["phase"] == 2
+    assert record["top"]["registration_check"]["verified"] is False
+    assert record["top"]["registration_check"]["residuals_mm"] is None
+    assert record["back"]["registration_check"]["verified"] is False
+    assert record["back"]["registration_check"]["residuals_mm"] is None
+    assert record["back"]["registration_check"]["hypothesis"] is None
 
 
 def _fresh_plate_record() -> dict:
@@ -161,6 +173,206 @@ def test_an_unresolved_back_does_not_disable_the_top() -> None:
     assert all(row["footprint_mm"] is None for row in pair.back.members)
 
 
+@pytest.mark.parametrize(
+    ("plate", "member_id", "locator", "source_sha256"),
+    [
+        ("top", "TB-1", None, None),
+        ("top", "TB-1", "I45_B_SIZE_DXF.dxf#handle", None),
+        ("back", "BB-1", None, "0" * 64),
+    ],
+)
+def test_a_populated_footprint_without_provenance_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+    plate: str,
+    member_id: str,
+    locator: str | None,
+    source_sha256: str | None,
+) -> None:
+    record = _fresh_plate_record()
+    row = next(item for item in record[plate]["members"] if item["id"] == member_id)
+    row["footprint_mm"] = [[0.0, 0.0], [1.0, 0.0]]
+    row["evidence_locator"] = locator
+    row["source_sha256"] = source_sha256
+    monkeypatch.setattr(
+        "app.instrument_geometry.body.j45_plates.load_plate_design_record",
+        lambda: record,
+    )
+    with pytest.raises(DatumContractError, match="missing provenance"):
+        resolve_plate_pair()
+
+
+def test_a_footprint_from_an_unpinned_source_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    record = _fresh_plate_record()
+    row = record["top"]["members"][0]
+    row["footprint_mm"] = [[0.0, 0.0], [1.0, 0.0]]
+    row["evidence_locator"] = "I45_B_SIZE_DXF.dxf#unrecovered"
+    row["source_sha256"] = "a" * 64
+    monkeypatch.setattr(
+        "app.instrument_geometry.body.j45_plates.load_plate_design_record",
+        lambda: record,
+    )
+    with pytest.raises(DatumContractError, match="source is not pinned"):
+        resolve_plate_pair()
+
+
+_TOP_RESIDUALS_MM = {
+    "neck_end_mm": 0.0,
+    "centreline_mm": 0.0,
+    "aperture_mm": 0.0,
+    "asymmetric_landmark_mm": 0.0,
+}
+_BACK_RESIDUALS_MM = {
+    "neck_mm": 0.0,
+    "tail_mm": 0.0,
+    "centreline_mm": 0.0,
+    "asymmetric_handedness_mm": 0.0,
+}
+
+
+def _documented_residuals(plate: str) -> dict:
+    source = _TOP_RESIDUALS_MM if plate == "top" else _BACK_RESIDUALS_MM
+    return dict(source)
+
+
+def _verified_registration(record: dict, plate: str, source_sha256: object) -> dict:
+    check = record[plate]["registration_check"]
+    check["verified"] = True
+    check["mirrored"] = False
+    check["residuals_mm"] = _documented_residuals(plate)
+    check["source_sha256"] = source_sha256
+    return record
+
+
+def _load_with_record(monkeypatch: pytest.MonkeyPatch, record: dict) -> None:
+    monkeypatch.setattr(
+        "app.instrument_geometry.body.j45_plates.load_plate_design_record",
+        lambda: record,
+    )
+
+
+def _pin_digest(monkeypatch: pytest.MonkeyPatch, digest: str) -> None:
+    monkeypatch.setattr(
+        "app.instrument_geometry.body.j45_plates.PINNED_BRACE_SOURCE_SHA256",
+        frozenset({digest}),
+    )
+
+
+def _malformed_residuals(plate: str, kind: str) -> object:
+    residuals = _documented_residuals(plate)
+    first = next(iter(residuals))
+    if kind == "string":
+        return "0.0"
+    if kind == "list":
+        return [0.0, 0.0]
+    if kind == "empty":
+        return {}
+    if kind == "missing_key":
+        residuals.pop(first)
+        return residuals
+    if kind == "string_value":
+        residuals[first] = "0.0"
+        return residuals
+    residuals[first] = True
+    return residuals
+
+
+@pytest.mark.parametrize("plate", ["top", "back"])
+@pytest.mark.parametrize(
+    "kind",
+    ["string", "list", "empty", "missing_key", "string_value", "bool_value"],
+)
+def test_a_verified_registration_with_malformed_residuals_is_refused(
+    monkeypatch: pytest.MonkeyPatch, plate: str, kind: str
+) -> None:
+    digest = "a" * 64
+    record = _verified_registration(_fresh_plate_record(), plate, digest)
+    record[plate]["registration_check"]["residuals_mm"] = _malformed_residuals(plate, kind)
+    _pin_digest(monkeypatch, digest)
+    _load_with_record(monkeypatch, record)
+    with pytest.raises(DatumContractError, match=rf"{plate} registration residuals_mm"):
+        resolve_plate_pair()
+
+
+@pytest.mark.parametrize("plate", ["top", "back"])
+def test_a_verified_registration_with_an_unpinned_digest_is_refused(
+    monkeypatch: pytest.MonkeyPatch, plate: str
+) -> None:
+    record = _verified_registration(_fresh_plate_record(), plate, "a" * 64)
+    _load_with_record(monkeypatch, record)
+    with pytest.raises(DatumContractError, match=rf"{plate} registration source_sha256 is not pinned"):
+        resolve_plate_pair()
+
+
+@pytest.mark.parametrize("plate", ["top", "back"])
+@pytest.mark.parametrize("source_sha256", ["not-a-digest", "a" * 63, "g" * 64, 1])
+def test_a_verified_registration_with_a_malformed_digest_is_refused(
+    monkeypatch: pytest.MonkeyPatch, plate: str, source_sha256: object
+) -> None:
+    record = _verified_registration(_fresh_plate_record(), plate, source_sha256)
+    _load_with_record(monkeypatch, record)
+    with pytest.raises(DatumContractError, match=rf"{plate} registration source_sha256 format"):
+        resolve_plate_pair()
+
+
+@pytest.mark.parametrize("plate", ["top", "back"])
+@pytest.mark.parametrize("value", ["true", 1, None])
+def test_verified_that_is_not_a_boolean_is_refused(
+    monkeypatch: pytest.MonkeyPatch, plate: str, value: object
+) -> None:
+    record = _fresh_plate_record()
+    record[plate]["registration_check"]["verified"] = value
+    _load_with_record(monkeypatch, record)
+    with pytest.raises(DatumContractError, match=rf"{plate} registration verified is not a boolean"):
+        resolve_plate_pair()
+
+
+@pytest.mark.parametrize("plate", ["top", "back"])
+@pytest.mark.parametrize("value", ["true", 1])
+def test_mirrored_that_is_not_a_boolean_is_refused(
+    monkeypatch: pytest.MonkeyPatch, plate: str, value: object
+) -> None:
+    record = _fresh_plate_record()
+    record[plate]["registration_check"]["mirrored"] = value
+    _load_with_record(monkeypatch, record)
+    with pytest.raises(DatumContractError, match=rf"{plate} registration mirrored is not a boolean"):
+        resolve_plate_pair()
+
+
+@pytest.mark.parametrize("plate", ["top", "back"])
+def test_a_verified_registration_with_unset_mirrored_is_refused(
+    monkeypatch: pytest.MonkeyPatch, plate: str
+) -> None:
+    record = _verified_registration(_fresh_plate_record(), plate, "a" * 64)
+    record[plate]["registration_check"]["mirrored"] = None
+    _load_with_record(monkeypatch, record)
+    with pytest.raises(DatumContractError, match=rf"{plate} registration mirrored is not a boolean"):
+        resolve_plate_pair()
+
+
+@pytest.mark.parametrize("plate", ["top", "back"])
+def test_a_mirrored_registration_is_refused(
+    monkeypatch: pytest.MonkeyPatch, plate: str
+) -> None:
+    with pytest.raises(DatumContractError, match="mirrored"):
+        refuse_mirrored_registration(True)
+    record = _fresh_plate_record()
+    record[plate]["registration_check"]["mirrored"] = True
+    _load_with_record(monkeypatch, record)
+    with pytest.raises(DatumContractError, match="mirrored"):
+        resolve_plate_pair()
+
+
+def test_the_unchanged_unverified_record_still_loads() -> None:
+    pair = resolve_plate_pair()
+    record = load_plate_design_record()
+    assert record["top"]["registration_check"]["verified"] is False
+    assert record["back"]["registration_check"]["verified"] is False
+    assert pair.top.complete is False
+    assert pair.back.complete is False
+
+
 @pytest.mark.parametrize("revision", ["brunel-2009-v4", "j45", "brunel-2009-v5-inset"])
 def test_a_wrong_revision_is_refused(revision: str) -> None:
     with pytest.raises(DatumContractError, match="brunel-2009-v5"):
@@ -197,5 +409,7 @@ def test_design_review_overlays_keep_the_banner_and_omit_back_cutouts() -> None:
     assert "<circle" not in back_svg
     assert "TB-1" in top_svg
     assert "BB-1" in back_svg
+    assert "source unrecovered" in top_svg
+    assert "source unrecovered" in back_svg
     assert (_REVIEW / "top-design-review.svg").read_text(encoding="utf-8") == top_svg
     assert (_REVIEW / "back-design-review.svg").read_text(encoding="utf-8") == back_svg
