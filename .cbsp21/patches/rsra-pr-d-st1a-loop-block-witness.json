@@ -46,7 +46,8 @@
       "Witness can fail for the right reason only: while the AI stub patched the wrong object, the four AI cases FAILED (AttributeError) instead of xfailing, because raises=LoopBlocked. A first version using a share of request time as the upload limit failed once in six runs; replaced with a fixed limit of 1.2 s against 3.75 s blocked and 0.46 s healthy.",
       "Single-sample probe (Appendix A as written) measured 0.010 s on sim/upload in one run because /health was sampled while the upload body was still being read; the self-check now proves that miss on a planted handler and that the sampling probe catches it.",
       "Detector controls: planted async handler with time.sleep and one that awaits only file.read() are found through a nested router; one that awaits asyncio.sleep and a plain def are not. CLI: baseline minus one entry -> rc 2 'NEW'; baseline plus a bogus entry -> rc 2 'STALE'.",
-      "Debt gates from services/api: check_file_sizes OK; check_complexity OK; check_bare_except OK; fence_checker_v2 exit 0; manufacturing_output_inventory --check 'OK candidates=242 live=1157 naive=10'. ci/file_size_gate.py OK; ci/router_count_gate.py 1228 = baseline."
+      "Debt gates from services/api: check_file_sizes OK; check_complexity OK; check_bare_except OK; fence_checker_v2 exit 0; manufacturing_output_inventory --check 'OK candidates=242 live=1157 naive=10'. ci/file_size_gate.py OK; ci/router_count_gate.py 1228 = baseline.",
+      "Follow-up after hosted CI: on the hosted runner the 800,000-line upload finished in 2.3994 s against a 2.4 s floor (seen on the stacked PR #599 run 52168323448; this PR's own run passed). Upload raised to 1,600,000 lines with a 1.8 s floor; control floor lowered from 1.0 to 0.5 s, control size unchanged (doubling it made the healthy route's wait reach 1.28 s, because JSON body parsing runs on the loop). Witness file after the change: 2 passed, 5 xfailed on 4 of 4 runs."
     ]
   },
   "files": [
