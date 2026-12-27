@@ -116,6 +116,11 @@ class BodyGenerator:
         model_id = _extract_model_id(project)
         normalized = _normalize_model_id(model_id)
 
+        if normalized == "j_45":
+            from .acoustic_j45_adapter import canonical_j45_project_generator
+
+            return cls(canonical_j45_project_generator(project), "j_45")
+
         if normalized in {"stratocaster", "strat"}:
             from .stratocaster_body_generator import StratocasterBodyGenerator
             delegate = StratocasterBodyGenerator.from_project(project, machine=machine)
@@ -242,10 +247,9 @@ class BodyGenerator:
 def _extract_model_id(project: "InstrumentProjectData") -> str:
     """Extract model_id from project data."""
     if hasattr(project, "spec") and project.spec:
-        if hasattr(project.spec, "model_id"):
-            return str(project.spec.model_id)
-        if hasattr(project.spec, "model"):
-            return str(project.spec.model)
+        model = getattr(project.spec, "model_id", None) or getattr(project.spec, "model", None)
+        if model:
+            return str(model)
     raise ValueError("Project has no spec.model_id")
 
 

@@ -1,0 +1,80 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1,
+  "patch_id": "j45-project-body-binding",
+  "title": "Bind saved J-45 projects to the canonical body delegate",
+  "intent": "Clear the J-45 identity handoff from project seed/save/reload to the existing body dispatcher without mounting an output path.",
+  "change_type": "bugfix",
+  "behavior_change": "Bind new J-45 projects to the existing canonical body delegate",
+  "risk_level": "medium",
+  "risk_notes": "Adds an optional typed field; no migration of saved projects. Existing legacy and edited preview remains unchanged. No machine authorization, source geometry or IDC changes.",
+  "base_sha": "206afaa6122e6e93cf37267b92a5111848fabe1f",
+  "scope": {
+    "paths_in_scope": [
+      "packages/client/src/api/projects.ts",
+      "services/api/app/generators/acoustic_j45_adapter.py",
+      "services/api/app/generators/body_generator.py",
+      "services/api/app/projects/model_seeding.py",
+      "services/api/app/schemas/instrument_project.py",
+      "services/api/tests/test_j45_project_body_binding.py"
+    ],
+    "files_expected_to_change": [
+      "packages/client/src/api/projects.ts",
+      "services/api/app/generators/acoustic_j45_adapter.py",
+      "services/api/app/generators/body_generator.py",
+      "services/api/app/projects/model_seeding.py",
+      "services/api/app/schemas/instrument_project.py",
+      "services/api/tests/test_j45_project_body_binding.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "New projects retain the existing j_45 registry slug through persistence. The dispatcher refuses inconsistent or edited J-45 geometry instead of guessing a delegate. Existing preview is not rerouted.",
+    "why_not_redundant": "The v5 preview and binding migrations did not persist model identity or bridge the registered slug to project dispatch."
+  },
+  "verification": {
+    "commands_run": [
+      "python -m pytest --no-cov -q -o log_cli=false tests/test_j45_project_body_binding.py tests/test_ltb_j45_v5.py tests/test_mld006_b3_active_inset.py tests/test_mld006_b2_j45_binding_perimeter.py tests/test_ltb_j45_emission_gate.py tests/test_toolunits_row148_review.py tests/projects -k 'not gate_is_scoped_to_j45_and_dreadnought_still_emits' (200 passed, 3 deselected)",
+      "python ci/file_size_gate.py",
+      "python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json"
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/src/api/projects.ts",
+      "intent": "Type new optional identity in the existing project API",
+      "risk": "low",
+      "behavior_change": "j45-project-body-binding"
+    },
+    {
+      "path": "services/api/app/generators/acoustic_j45_adapter.py",
+      "intent": "Validate that the project matches the unchanged v5 drawing before binding",
+      "risk": "low",
+      "behavior_change": "j45-project-body-binding"
+    },
+    {
+      "path": "services/api/app/generators/body_generator.py",
+      "intent": "Dispatch the canonical J-45 slug explicitly without fallback",
+      "risk": "medium",
+      "behavior_change": "j45-project-body-binding"
+    },
+    {
+      "path": "services/api/app/projects/model_seeding.py",
+      "intent": "Seed the exact registry slug on new J-45 projects only",
+      "risk": "low",
+      "behavior_change": "j45-project-body-binding"
+    },
+    {
+      "path": "services/api/app/schemas/instrument_project.py",
+      "intent": "Persist the optional typed J-45 identity",
+      "risk": "medium",
+      "behavior_change": "j45-project-body-binding"
+    },
+    {
+      "path": "services/api/tests/test_j45_project_body_binding.py",
+      "intent": "Verify persistence, drawing parity, mismatch refusal, and closed emission",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}

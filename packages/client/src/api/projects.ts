@@ -41,6 +41,7 @@ export type BlueprintSource = 'photo' | 'dxf' | 'manual'
 export type BodySymmetry = 'symmetric' | 'asymmetric' | 'offset' | 'unknown'
 
 export interface InstrumentSpec {
+  model_id?: 'j_45' | null
   scale_length_mm: number
   fret_count: number
   string_count: number
