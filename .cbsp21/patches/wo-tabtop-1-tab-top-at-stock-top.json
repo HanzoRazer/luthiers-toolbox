@@ -1,0 +1,84 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1.0,
+  "patch_id": "wo-tabtop-1-tab-top-at-stock-top",
+  "title": "WO-TABTOP-1: refuse a holding tab whose top reaches the stock top (ledger row 142)",
+  "intent": "Refuse, before any line is written, a perimeter job whose tab height is at or above the total cut depth (tab top at or above Z0), in the three emitters where it reproduced: the J5 mould half, the acoustic body perimeter and the Les Paul body perimeter.",
+  "change_type": "fix",
+  "behavior_change": "Inputs that put a tab top at or above Z0 are now refused: J5 mould stock + 0.5 mm breakthrough <= 3.0 mm tab (PlannerInputError); acoustic body perimeter tab_height_mm >= total_depth_mm (PlannerInputError); Les Paul perimeter tab_height_in >= stock thickness (ValueError). Equality is refused, and so are a tab height of zero or less and NaN or an infinity in either value (uncheckable is not a pass), and a bool or a non-number in either value is refused with the emitter's own error type (before, True passed as 1 with 'True' printed in the header, and a string raised a bare TypeError); a tab is accepted only when both values are finite and 0 < tab height < total depth. An infinite acoustic depth and a non-finite Les Paul stock, which before raised OverflowError or a ValueError from math.ceil, now get the guard's own refusal. Accepted programs are unchanged (sha256 equal to main 206afaa6 for each emitter's normal case).",
+  "risk_level": "low",
+  "risk_notes": "One comparison per emitter, made before any line is written, through one shared function (app/cam/holding_tab_top.py) that raises the emitter's existing refusal type. No change to tab width, spans, pecks, feeds or any accepted program. The profiling path's own guard (app/cam/profiling/feasibility.py L140) is left as is.",
+  "base_sha": "206afaa6",
+  "scope": {
+    "paths_in_scope": [
+      "services/api/app/cam/holding_tab_top.py",
+      "services/api/app/generators/acoustic_j45_mould.py",
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/app/generators/lespaul_gcode/perimeter.py",
+      "services/api/tests/test_wo_tabtop_1.py",
+      "services/api/tests/pocket_open_items.json"
+    ],
+    "files_expected_to_change": [
+      "services/api/app/cam/holding_tab_top.py",
+      "services/api/app/generators/acoustic_j45_mould.py",
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/app/generators/lespaul_gcode/perimeter.py",
+      "services/api/tests/test_wo_tabtop_1.py",
+      "services/api/tests/pocket_open_items.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "New app/cam/holding_tab_top.py: refuse_tab_top_at_stock_top(tab_height, total_depth, units, error) raises error unless both values are finite and 0 < tab_height < total_depth. Called in acoustic_j45_mould._job (TAB_HEIGHT_MM vs stock + BREAKTHROUGH_MM, PlannerInputError), at the top of AcousticBodyGenerator.generate_perimeter_gcode (PlannerInputError) and in PerimeterOperationMixin.generate_body_perimeter before its pass arithmetic and first line (inches, ValueError). New tests/test_wo_tabtop_1.py. Ledger row 142 closed.",
+    "why_not_redundant": "On main 206afaa6 all three emitters accept such inputs and write G1 moves at or above Z0: J5 stock 2.5 and 2.0 mm (7 each), acoustic dreadnought depth 3.0 and 2.0 mm with a 3.0 mm tab (8 each), Les Paul stock 0.125 and 0.1 in with a 0.125 in tab (12 each)."
+  },
+  "verification": {
+    "commands_run": [
+      "cd services/api && python -m pytest tests/test_wo_tabtop_1.py -q (29 passed; with the three calls removed: the refusal tests fail; the 2 NaN tests fail on the >= helper of 6976780b; the 9 zero/negative/infinite tests fail on 05464a59; the 6 bool/non-number tests fail on f0121d6a)",
+      "cd services/api && python -m pytest <20 test files that drive these emitters> tests/test_wo_tabtop_1.py -q",
+      "cd services/api && python -m pytest tests/test_pocket_open_items.py -q",
+      "cd services/api && python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json",
+      "python ci/file_size_gate.py (acoustic_body_generator.py held at its 732-line baseline; baseline not edited)",
+      "python scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD",
+      "python scripts/ci/check_cbsp21_gate.py --changed-files $(git diff --name-only origin/main...HEAD)"
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/app/cam/holding_tab_top.py",
+      "intent": "The one rule: both values finite and 0 < tab height < total cut depth.",
+      "risk": "low",
+      "behavior_change": "New module."
+    },
+    {
+      "path": "services/api/app/generators/acoustic_j45_mould.py",
+      "intent": "Refuse stock + breakthrough <= tab height in _job, before any line.",
+      "risk": "low",
+      "behavior_change": "Stock of 2.5 mm or less is refused."
+    },
+    {
+      "path": "services/api/app/generators/acoustic_body_generator.py",
+      "intent": "Refuse tab_height_mm >= total_depth_mm at the top of generate_perimeter_gcode.",
+      "risk": "low",
+      "behavior_change": "Such perimeter requests are refused by the generator. The route (POST /{style}/body/gcode) is BLOCKED by its readiness record today and refuses first; if that is lifted, _datum_refusal already maps PlannerInputError to 422."
+    },
+    {
+      "path": "services/api/app/generators/lespaul_gcode/perimeter.py",
+      "intent": "Refuse tab_height_in >= stock thickness before the operation's first line.",
+      "risk": "low",
+      "behavior_change": "Such perimeter operations raise ValueError."
+    },
+    {
+      "path": "services/api/tests/test_wo_tabtop_1.py",
+      "intent": "Pre-registered tests: refusals, accepted boundary below Z0, byte-identical normal cases.",
+      "risk": "low",
+      "behavior_change": "None."
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "Close row 142.",
+      "risk": "low",
+      "behavior_change": "None."
+    }
+  ]
+}

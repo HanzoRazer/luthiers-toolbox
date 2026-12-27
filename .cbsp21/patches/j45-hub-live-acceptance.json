@@ -1,0 +1,39 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1,
+  "patch_id": "j45-hub-live-acceptance",
+  "title": "Record blocked J-45 Hub live acceptance",
+  "intent": "File the redacted signed-in Hub acceptance result after PR 590 without changing application behavior.",
+  "change_type": "docs",
+  "behavior_change": "none",
+  "risk_level": "low",
+  "risk_notes": "Documentation only. No auth, database, geometry, emission, IDC, or machining change.",
+  "base_sha": "8ae3f049f4f7acaacc5baf25fbfbf396958533cb",
+  "scope": {
+    "paths_in_scope": [
+      "docs/dev-orders/J45_HUB_LIVE_ACCEPTANCE_RESULT.md"
+    ],
+    "files_expected_to_change": [
+      "docs/dev-orders/J45_HUB_LIVE_ACCEPTANCE_RESULT.md"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "Adds the blocked live-acceptance record for the saved J-45 Hub walkthrough.",
+    "why_not_redundant": "PR 590 recorded API test-client evidence. This order required a signed-in browser result or an environment block."
+  },
+  "verification": {
+    "commands_run": [
+      "python -m pytest -q --no-cov tests/test_j45_project_body_binding.py tests/test_ltb_j45_v5.py tests/test_ltb_j45_emission_gate.py tests/test_mld006_b2_j45_binding_perimeter.py tests/test_toolunits_row148_review.py (147 passed)",
+      "npm test -- src/api/projects.preview.spec.ts src/instrument-workspace/hub/InstrumentHubShell.spec.ts src/instrument-workspace/hub/ProjectBodyPreview.spec.ts src/router/index.spec.ts (38 passed)"
+    ]
+  },
+  "files": [
+    {
+      "path": "docs/dev-orders/J45_HUB_LIVE_ACCEPTANCE_RESULT.md",
+      "intent": "Record the pinned SHA, environment block, observed refusals, and unchanged holds",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}
