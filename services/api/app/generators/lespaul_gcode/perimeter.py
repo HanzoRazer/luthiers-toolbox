@@ -4,6 +4,8 @@ from __future__ import annotations
 import math
 from typing import Dict, List, Optional, TYPE_CHECKING
 
+from ...cam.holding_tab_top import refuse_tab_top_at_stock_top
+
 if TYPE_CHECKING:
     from ..lespaul_config import MachineConfig, ToolConfig
     from ..lespaul_dxf_reader import LesPaulDXFReader
@@ -48,6 +50,8 @@ class PerimeterOperationMixin:
         total_depth = self.stock_thickness
         num_passes = max(1, math.ceil(total_depth / doc))
         tab_z = -total_depth + tab_height_in
+        # WO-TABTOP-1: refused before this operation writes a line.
+        refuse_tab_top_at_stock_top(tab_height_in, total_depth, units="in", error=ValueError)
 
         self._emit("")
         self._emit("( ============================================ )")
