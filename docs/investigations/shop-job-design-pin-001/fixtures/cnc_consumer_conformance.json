@@ -1,11 +1,11 @@
 {
   "artifact_content_digests": [],
   "canonical_snapshot_file": "golden_snapshot.json",
-  "canonical_snapshot_sha256": "4e25cd1876ad6ae2873ea3b0045579d9c6dd354801a99ea7d93071de738abc55",
+  "canonical_snapshot_sha256": "1416adb90c2fc7c66b69dfe6776b95b003effa3f0e3bf38a5f07df6c9834fe31",
   "cnc_note": "CncJobQuoteManifestV1 and CncJobQuoteManifestV2 do not contain project_id or a design snapshot. This fixture is not a CNC manifest and does not modify CNC-Production-Shop.",
-  "design_payload_digest": "f35324c276d931e53da0c38d068031206e96fac95a5be8f058b16737e2e54e23",
+  "design_payload_digest": "0527ea1c2cd5407149bb8e12c1a6fe2723353dd6be449d388a145fa0d1c337af",
   "design_payload_file": "baseline_acoustic_guitar_design_state.json",
-  "design_payload_file_sha256": "f35324c276d931e53da0c38d068031206e96fac95a5be8f058b16737e2e54e23",
+  "design_payload_file_sha256": "0527ea1c2cd5407149bb8e12c1a6fe2723353dd6be449d388a145fa0d1c337af",
   "design_snapshot_id": "dsn-synth-0001",
   "external_job": {
     "job_id": "JOB-SYNTH-0001",
@@ -16,7 +16,7 @@
   "generator_output_digests": [],
   "project_id": "project-synth-0001",
   "project_schema_id": null,
-  "project_schema_version": "1.1",
-  "snapshot_digest": "6915d01d67419c3f3d7eccbd8603cb8d2193a0a1c84ccb91fc407ee0e36f574c",
+  "project_schema_version": "1.2",
+  "snapshot_digest": "8ee8959981848a4ebf1a623fe23232f907df1b2697193ce843dcf46d5744e444",
   "statement": "Matching these digests proves the bytes of one synthetic LTB design snapshot. It does not prove design correctness, evidence sufficiency, CAM readiness, or manufacturing authorization."
 }

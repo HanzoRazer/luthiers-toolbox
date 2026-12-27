@@ -17,7 +17,11 @@
       "services/api/app/generators/body_generator.py",
       "services/api/app/projects/model_seeding.py",
       "services/api/app/schemas/instrument_project.py",
-      "services/api/tests/test_j45_project_body_binding.py"
+      "services/api/tests/test_j45_project_body_binding.py",
+      "services/api/tests/design_snapshots/test_contracts.py",
+      "docs/investigations/shop-job-design-pin-001/fixtures/baseline_acoustic_guitar_design_state.json",
+      "docs/investigations/shop-job-design-pin-001/fixtures/golden_snapshot.json",
+      "docs/investigations/shop-job-design-pin-001/fixtures/cnc_consumer_conformance.json"
     ],
     "files_expected_to_change": [
       "packages/client/src/api/projects.ts",
@@ -25,7 +29,11 @@
       "services/api/app/generators/body_generator.py",
       "services/api/app/projects/model_seeding.py",
       "services/api/app/schemas/instrument_project.py",
-      "services/api/tests/test_j45_project_body_binding.py"
+      "services/api/tests/test_j45_project_body_binding.py",
+      "services/api/tests/design_snapshots/test_contracts.py",
+      "docs/investigations/shop-job-design-pin-001/fixtures/baseline_acoustic_guitar_design_state.json",
+      "docs/investigations/shop-job-design-pin-001/fixtures/golden_snapshot.json",
+      "docs/investigations/shop-job-design-pin-001/fixtures/cnc_consumer_conformance.json"
     ]
   },
   "diff_articulation": {
@@ -73,6 +81,30 @@
     {
       "path": "services/api/tests/test_j45_project_body_binding.py",
       "intent": "Verify persistence, drawing parity, mismatch refusal, and closed emission",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/tests/design_snapshots/test_contracts.py",
+      "intent": "Follow the additive schema bump from 1.1 to 1.2 on the snapshot witness",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "docs/investigations/shop-job-design-pin-001/fixtures/baseline_acoustic_guitar_design_state.json",
+      "intent": "Refresh the frozen serializer witness for schema 1.2 and optional spec.model_id",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "docs/investigations/shop-job-design-pin-001/fixtures/golden_snapshot.json",
+      "intent": "Refresh the canonical snapshot bytes for the updated baseline design",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "docs/investigations/shop-job-design-pin-001/fixtures/cnc_consumer_conformance.json",
+      "intent": "Refresh conformance digests to match the updated golden snapshot",
       "risk": "low",
       "behavior_change": "none"
     }
