@@ -21,7 +21,8 @@
       "services/api/tests/design_snapshots/test_contracts.py",
       "docs/investigations/shop-job-design-pin-001/fixtures/baseline_acoustic_guitar_design_state.json",
       "docs/investigations/shop-job-design-pin-001/fixtures/golden_snapshot.json",
-      "docs/investigations/shop-job-design-pin-001/fixtures/cnc_consumer_conformance.json"
+      "docs/investigations/shop-job-design-pin-001/fixtures/cnc_consumer_conformance.json",
+      "docs/dev-orders/J45_MOULD_DXF_COMPARISON.md"
     ],
     "files_expected_to_change": [
       "packages/client/src/api/projects.ts",
@@ -33,7 +34,8 @@
       "services/api/tests/design_snapshots/test_contracts.py",
       "docs/investigations/shop-job-design-pin-001/fixtures/baseline_acoustic_guitar_design_state.json",
       "docs/investigations/shop-job-design-pin-001/fixtures/golden_snapshot.json",
-      "docs/investigations/shop-job-design-pin-001/fixtures/cnc_consumer_conformance.json"
+      "docs/investigations/shop-job-design-pin-001/fixtures/cnc_consumer_conformance.json",
+      "docs/dev-orders/J45_MOULD_DXF_COMPARISON.md"
     ]
   },
   "diff_articulation": {
@@ -105,6 +107,12 @@
     {
       "path": "docs/investigations/shop-job-design-pin-001/fixtures/cnc_consumer_conformance.json",
       "intent": "Refresh conformance digests to match the updated golden snapshot",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "docs/dev-orders/J45_MOULD_DXF_COMPARISON.md",
+      "intent": "File the design-only Library DXF comparison beside the mould design record",
       "risk": "low",
       "behavior_change": "none"
     }
