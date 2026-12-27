@@ -11,6 +11,7 @@ clearance stays 0.0 mm on the unchanged mould reference.
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,6 +40,19 @@ _SPEC_NAME = "j45_brunel_v5_plate_design.json"
 PINNED_BRACE_SOURCE_SHA256: frozenset[str] = frozenset()
 # hashlib.sha256(...).hexdigest() and the repository digest grammar.
 _SHA256_DIGEST = re.compile(r"^[0-9a-f]{64}$")
+# Documented registration residuals. Top uses the aperture; the back does not.
+TOP_RESIDUAL_KEYS = (
+    "neck_end_mm",
+    "centreline_mm",
+    "aperture_mm",
+    "asymmetric_landmark_mm",
+)
+BACK_RESIDUAL_KEYS = (
+    "neck_mm",
+    "tail_mm",
+    "centreline_mm",
+    "asymmetric_handedness_mm",
+)
 
 
 @dataclass(frozen=True)
@@ -111,6 +125,25 @@ def _require_sha256(value: object, plate: str) -> str:
     return value
 
 
+def _is_numeric_residual(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _require_residuals(value: object, plate: str) -> None:
+    if value is None:
+        raise DatumContractError("bad_variant", f"{plate} registration residuals missing")
+    if not isinstance(value, dict):
+        raise DatumContractError("bad_variant", f"{plate} registration residuals_mm is not a mapping")
+    expected = TOP_RESIDUAL_KEYS if plate == "top" else BACK_RESIDUAL_KEYS
+    if set(value) != set(expected):
+        raise DatumContractError("bad_variant", f"{plate} registration residuals_mm keys")
+    for key in expected:
+        if not _is_numeric_residual(value[key]):
+            raise DatumContractError(
+                "bad_variant", f"{plate} registration residuals_mm {key} is not numeric"
+            )
+
+
 def _registration_check(block: dict, plate: str) -> None:
     check = block.get("registration_check") or {}
     verified = _require_bool_flag(check.get("verified"), plate, "verified")
@@ -121,8 +154,7 @@ def _registration_check(block: dict, plate: str) -> None:
     refuse_mirrored_registration(mirrored)
     if verified is not True:
         return
-    if check.get("residuals_mm") is None:
-        raise DatumContractError("bad_variant", f"{plate} registration residuals missing")
+    _require_residuals(check.get("residuals_mm"), plate)
     digest = _require_sha256(check.get("source_sha256"), plate)
     if digest not in PINNED_BRACE_SOURCE_SHA256:
         raise DatumContractError(

@@ -217,11 +217,30 @@ def test_a_footprint_from_an_unpinned_source_is_refused(
         resolve_plate_pair()
 
 
+_TOP_RESIDUALS_MM = {
+    "neck_end_mm": 0.0,
+    "centreline_mm": 0.0,
+    "aperture_mm": 0.0,
+    "asymmetric_landmark_mm": 0.0,
+}
+_BACK_RESIDUALS_MM = {
+    "neck_mm": 0.0,
+    "tail_mm": 0.0,
+    "centreline_mm": 0.0,
+    "asymmetric_handedness_mm": 0.0,
+}
+
+
+def _documented_residuals(plate: str) -> dict:
+    source = _TOP_RESIDUALS_MM if plate == "top" else _BACK_RESIDUALS_MM
+    return dict(source)
+
+
 def _verified_registration(record: dict, plate: str, source_sha256: object) -> dict:
     check = record[plate]["registration_check"]
     check["verified"] = True
     check["mirrored"] = False
-    check["residuals_mm"] = {"neck_mm": 0.0, "centerline_mm": 0.0}
+    check["residuals_mm"] = _documented_residuals(plate)
     check["source_sha256"] = source_sha256
     return record
 
@@ -231,6 +250,49 @@ def _load_with_record(monkeypatch: pytest.MonkeyPatch, record: dict) -> None:
         "app.instrument_geometry.body.j45_plates.load_plate_design_record",
         lambda: record,
     )
+
+
+def _pin_digest(monkeypatch: pytest.MonkeyPatch, digest: str) -> None:
+    monkeypatch.setattr(
+        "app.instrument_geometry.body.j45_plates.PINNED_BRACE_SOURCE_SHA256",
+        frozenset({digest}),
+    )
+
+
+def _malformed_residuals(plate: str, kind: str) -> object:
+    residuals = _documented_residuals(plate)
+    first = next(iter(residuals))
+    if kind == "string":
+        return "0.0"
+    if kind == "list":
+        return [0.0, 0.0]
+    if kind == "empty":
+        return {}
+    if kind == "missing_key":
+        residuals.pop(first)
+        return residuals
+    if kind == "string_value":
+        residuals[first] = "0.0"
+        return residuals
+    residuals[first] = True
+    return residuals
+
+
+@pytest.mark.parametrize("plate", ["top", "back"])
+@pytest.mark.parametrize(
+    "kind",
+    ["string", "list", "empty", "missing_key", "string_value", "bool_value"],
+)
+def test_a_verified_registration_with_malformed_residuals_is_refused(
+    monkeypatch: pytest.MonkeyPatch, plate: str, kind: str
+) -> None:
+    digest = "a" * 64
+    record = _verified_registration(_fresh_plate_record(), plate, digest)
+    record[plate]["registration_check"]["residuals_mm"] = _malformed_residuals(plate, kind)
+    _pin_digest(monkeypatch, digest)
+    _load_with_record(monkeypatch, record)
+    with pytest.raises(DatumContractError, match=rf"{plate} registration residuals_mm"):
+        resolve_plate_pair()
 
 
 @pytest.mark.parametrize("plate", ["top", "back"])
