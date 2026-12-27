@@ -18,6 +18,7 @@ from __future__ import annotations
 import math
 from typing import Sequence
 
+from ..cam.holding_tab_top import refuse_tab_top_at_stock_top
 from ..cam.planner_input_error import PlannerInputError
 from ..instrument_geometry.body.j45_mould import (
     BAND_MM,
@@ -106,6 +107,10 @@ def _job(half, thickness, diameter, rpm, direction, tolerance, profile_id) -> di
     tol = _positive("acceptance_tolerance_mm", tolerance)
     cut = require_defined_cut_direction(direction)
     spindle = _spindle_line(rpm, profile_id)
+    # WO-TABTOP-1 (row 142): stock + breakthrough must be deeper than the tab.
+    refuse_tab_top_at_stock_top(
+        TAB_HEIGHT_MM, stock + BREAKTHROUGH_MM, units="mm", error=PlannerInputError,
+    )
     return {
         "half": side,
         "stock_mm": stock,
