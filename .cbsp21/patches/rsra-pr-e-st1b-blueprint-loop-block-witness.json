@@ -1,0 +1,48 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "RSRA-PR-E-ST1B-BLUEPRINT-LOOP-BLOCK-WITNESS",
+  "title": "ST-1b: measured witness for the six blueprint and vectorizer handlers (S-03)",
+  "intent": "Measure the six shipped blueprint and vectorizer handlers with real blueprint files and record the result as a test. Two freeze the server for the whole request; two are fast; two are disabled stubs. CI only: no handler is converted.",
+  "change_type": "ci",
+  "behavior_change": "ci-loop-block-witness-blueprint-handlers",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/rsra-pr-e-st1b-blueprint-loop-block-witness.json",
+      "services/api/tests/test_st1b_blueprint_loop_block.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/rsra-pr-e-st1b-blueprint-loop-block-witness.json",
+      "services/api/tests/test_st1b_blueprint_loop_block.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "One new test file. Two strict-xfail witnesses (phase3 vectorize, photo extract), four passing speed checks (manual calibration, calibration by three methods), two checks that the stub routes answer 501, one check that all six are in the async-handler baseline.",
+    "why_not_redundant": "PR-D (#597) witnesses the AI and G-code upload handlers (S-01, S-02) only. Nothing measured these six. The handoff's PR-E requires measuring before converting; this is that measurement, kept as a test.",
+    "what_did_not_change": "No router, handler, endpoint, server setting or worker setting. The handoff's PR-E converts handlers that wait over 0.2 s; that is a runtime change and is not made. No baseline, workflow or ledger row. DEPENDENCY: uses tests/_loop_block_probe.py and app/ci/async_handlers_baseline.json from PR-D (#597), which is not merged; this branch is built on PR-D's head 5bda9208 and is held until it merges."
+  },
+  "verification": {
+    "commands_run": [
+      "Built on PR-D head 5bda9208f (base main c036c2e0). Fixtures are tracked repo files: docs/archive/instrument_references/daquisto/DAquisto-Measurements-2.jpg (70,862 bytes) and fender_stratocaster/Strat-Body-Front.pdf (35,412 bytes). services/api holds no image fixture.",
+      "Measured with worst_health_wait_during, local, Windows, py 3.11.9. request time / health wait: phase3/vectorize PDF dpi 200: 3.02/2.96, 3.41/3.37, 2.17/2.11 s (first call in a process 15.19/15.15); phase3/vectorize JPEG: 33.45/33.40, 23.67/23.63 s; vectorizer/extract default: 31.44/31.42, 15.62/15.60, 21.37/21.35, 15.27/15.25 s.",
+      "Fast: calibrate/manual 0.07 to 0.16 s request, 0.03 to 0.08 s wait; calibrate by paper, scale, body_heuristic 0.10 to 0.15 s request, 0.05 to 0.09 s wait. All under the handoff's 0.2 s conversion limit.",
+      "Stubs: vectorize-geometry answers 501 always (Phase 2 relocated to vectorizer-sandbox); to-svg answers 501 because services/blueprint-import/vectorizer.py is not in the repo. Neither does work.",
+      "pytest tests/test_st1b_blueprint_loop_block.py -q --no-cov: 8 passed, 2 xfailed, on each of 2 runs (about 55 s).",
+      "Witness detects the fix (trial only, reverted, not committed): with extract_from_photo changed from async def to def, test_photo_extract_does_not_block_health -> FAILED XPASS(strict).",
+      "Found while measuring, not fixed: POST /api/blueprint/calibrate with the default method (auto) answers 500 'cannot unpack non-iterable numpy.int32 object' on the real JPEG (calibration/scale_detector.py fret_pattern). The existing smoke tests use a tiny synthetic PNG and accept the error."
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/tests/test_st1b_blueprint_loop_block.py",
+      "intent": "New witness test for the six blueprint and vectorizer handlers; strict xfail on the two that block.",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "services/api/tests/test_st1b_blueprint_loop_block.py"
+      ]
+    }
+  ]
+}
