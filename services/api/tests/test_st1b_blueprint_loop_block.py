@@ -29,7 +29,7 @@ REFERENCES = API_ROOT.parents[1] / "docs" / "archive" / "instrument_references"
 BLUEPRINT_JPG = REFERENCES / "daquisto" / "DAquisto-Measurements-2.jpg"
 BLUEPRINT_PDF = REFERENCES / "fender_stratocaster" / "Strat-Body-Front.pdf"
 
-MIN_SLOW_S = 1.0          # a blocking case shorter than this cannot be judged
+MIN_SLOW_S = 0.5          # a blocking case shorter than this cannot be judged
 BLOCKED_SHARE = 0.5       # /health waiting for over half the request = blocked
 MAX_FAST_WAIT_S = 0.5     # fast handlers; the plan's conversion limit is 0.2 s
 NOT_RUNNABLE = (501, 503)

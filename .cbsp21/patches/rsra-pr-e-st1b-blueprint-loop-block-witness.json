@@ -31,7 +31,8 @@
       "Stubs: vectorize-geometry answers 501 always (Phase 2 relocated to vectorizer-sandbox); to-svg answers 501 because services/blueprint-import/vectorizer.py is not in the repo. Neither does work.",
       "pytest tests/test_st1b_blueprint_loop_block.py -q --no-cov: 8 passed, 2 xfailed, on each of 2 runs (about 55 s).",
       "Witness detects the fix (trial only, reverted, not committed): with extract_from_photo changed from async def to def, test_photo_extract_does_not_block_health -> FAILED XPASS(strict).",
-      "Found while measuring, not fixed: POST /api/blueprint/calibrate with the default method (auto) answers 500 'cannot unpack non-iterable numpy.int32 object' on the real JPEG (calibration/scale_detector.py fret_pattern). The existing smoke tests use a tiny synthetic PNG and accept the error."
+      "Found while measuring, not fixed: POST /api/blueprint/calibrate with the default method (auto) answers 500 'cannot unpack non-iterable numpy.int32 object' on the real JPEG (calibration/scale_detector.py fret_pattern). The existing smoke tests use a tiny synthetic PNG and accept the error.",
+      "Hosted run 52168323448 on acaffd64: phase3/vectorize witness XFAIL as intended; photo-extract witness SKIPPED ('request took 0.88 s here, under 1.0 s') because the hosted runner lacks the heavy optional packages this machine has. Judging floor lowered from 1.0 to 0.5 s so the hosted run judges it. The one failure in that run was PR-D's upload witness (2.3994 s vs a 2.4 s floor), fixed in PR-D b166d836 and merged into this branch."
     ]
   },
   "files": [
