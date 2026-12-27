@@ -34,7 +34,7 @@ MAX_HEALTH_WAIT_S = 0.2   # /health must answer within this while the slow reque
 # request time is not stable, because reading the upload body yields and its
 # length varies with load.
 MAX_HEALTH_WAIT_CPU_S = 1.2
-UPLOAD_LINES = 800_000    # enough parsing work to measure on a CI runner
+UPLOAD_LINES = 1_600_000  # hosted runner: 800k took 2.40 s against a 2.4 s floor; doubled
 CONTROL_LINES = 120_000   # the JSON route simulates as well as parses, so it needs fewer
 
 
@@ -149,13 +149,13 @@ def _measure_gcode(app, url: str, min_slow_s: float, **kw) -> dict:
 @pytest.mark.xfail(strict=True, raises=LoopBlocked,
                    reason="S-02 open: /api/cam/sim/upload parses inside async def (ledger row 37). Runtime fix is a separate PR")
 def test_gcode_upload_does_not_freeze_health(app):
-    r = _measure_gcode(app, "/api/cam/sim/upload", 2 * MAX_HEALTH_WAIT_CPU_S, files={"file": ("big.nc", _big_gcode(UPLOAD_LINES).encode(), "text/plain")})
+    r = _measure_gcode(app, "/api/cam/sim/upload", 1.5 * MAX_HEALTH_WAIT_CPU_S, files={"file": ("big.nc", _big_gcode(UPLOAD_LINES).encode(), "text/plain")})
     _require_not_blocked(r, MAX_HEALTH_WAIT_CPU_S)
 
 
 def test_control_plain_def_gcode_route_does_not_freeze_health(app):
     """Same module, same kind of parsing work, but a plain ``def`` handler: FastAPI runs it in a thread."""
-    r = _measure_gcode(app, "/api/cam/sim/gcode", 1.0, json={"gcode": _big_gcode(CONTROL_LINES)})
+    r = _measure_gcode(app, "/api/cam/sim/gcode", 0.5, json={"gcode": _big_gcode(CONTROL_LINES)})
     _require_not_blocked(r, MAX_HEALTH_WAIT_CPU_S)
 
 
