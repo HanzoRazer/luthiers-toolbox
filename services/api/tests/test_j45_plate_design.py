@@ -7,6 +7,7 @@ are refusal checks, not drawing evidence.
 
 from __future__ import annotations
 
+import copy
 from pathlib import Path
 
 import pytest
@@ -97,6 +98,44 @@ def test_members_are_dispositioned_once_and_left_unset() -> None:
     record = load_plate_design_record()
     assert "396.87" in record["back"]["excluded_reference"]
     assert "BB-5" not in BACK_MEMBER_IDS
+
+
+def _fresh_plate_record() -> dict:
+    return copy.deepcopy(load_plate_design_record())
+
+
+def test_unchanged_plate_record_keeps_bridge_blank_and_binding_null() -> None:
+    record = load_plate_design_record()
+    assert record["top"]["bridge_plate_mm"] is None
+    assert record["top"]["blank_allowance_mm"] is None
+    assert record["top"]["binding_route"] is None
+    assert record["back"]["blank_allowance_mm"] is None
+    assert record["back"]["binding_route"] is None
+    pair = resolve_plate_pair()
+    assert pair.top.complete is False
+    assert pair.back.complete is False
+    assert pair.top.machining == "closed"
+
+
+@pytest.mark.parametrize(
+    ("plate", "field", "value"),
+    [
+        ("top", "bridge_plate_mm", {"width_mm": 1.0}),
+        ("top", "blank_allowance_mm", 0.0),
+        ("back", "binding_route", "channel"),
+    ],
+)
+def test_populated_unresolved_plate_fields_are_refused(
+    monkeypatch: pytest.MonkeyPatch, plate: str, field: str, value: object
+) -> None:
+    record = _fresh_plate_record()
+    record[plate][field] = value
+    monkeypatch.setattr(
+        "app.instrument_geometry.body.j45_plates.load_plate_design_record",
+        lambda: record,
+    )
+    with pytest.raises(DatumContractError, match=field):
+        resolve_plate_pair()
 
 
 def test_unresolved_plate_inputs_are_not_filled_from_legacy_or_other_builds() -> None:

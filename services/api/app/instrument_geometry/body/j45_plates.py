@@ -103,7 +103,16 @@ def _members(block: dict, expected: tuple[str, ...]) -> tuple[dict, ...]:
 
 
 def _unset_section(block: dict, plate: str) -> None:
-    for key in ("thickness_mm", "material", "grain", "dome", "graduation"):
+    for key in (
+        "thickness_mm",
+        "material",
+        "grain",
+        "dome",
+        "graduation",
+        "bridge_plate_mm",
+        "blank_allowance_mm",
+        "binding_route",
+    ):
         if block.get(key) is not None:
             raise DatumContractError("bad_variant", f"{plate} {key} is not verified")
 
