@@ -7,11 +7,18 @@ Lighter weight than jscpd, pure Python, no npm required.
 
 Usage:
     python -m app.ci.check_duplication [--threshold N] [--min-lines N] [--json]
+                                       [--root PATH] [--max-unparseable N]
+
+The scan root is ``services/api``, found from this file's own location. It does
+not depend on the working directory (F051): a nested ``services/api`` created
+by an earlier step used to redirect the scan to an empty tree, which reported
+``OK: 0 clone groups``.
 
 Exit codes:
     0 = OK (duplicates under threshold)
     1 = Too many duplicates
-    2 = Runtime error
+    2 = The scan cannot be trusted: no ``app`` package under the root, zero
+        files scanned, or more unparseable files than ``--max-unparseable``
 """
 from __future__ import annotations
 
@@ -21,31 +28,60 @@ import hashlib
 import json
 import sys
 from collections import defaultdict
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
+
+# Directory names that are never source. Matched against whole path
+# components: a substring match on "build" used to drop 60 real files such as
+# ``app/cam/pocket_program_builder.py``.
+EXCLUDED_DIRS = frozenset({
+    "venv", ".venv", "__pycache__", ".git", "node_modules",
+    "site-packages", ".eggs", "build", "dist",
+})
+
+EXIT_UNTRUSTED = 2
 
 
-def _repo_root() -> Path:
-    """Find repo root by looking for .git or pyproject.toml."""
-    p = Path(__file__).resolve()
-    for parent in [p] + list(p.parents):
-        if (parent / ".git").exists() or (parent / "pyproject.toml").exists():
-            return parent
-    return Path.cwd()
+class ScanError(Exception):
+    """The scan cannot be trusted; ``main`` turns this into exit 2."""
 
 
-def _find_python_files(root: Path) -> List[Path]:
-    """Find all Python files under root, excluding venv/cache."""
-    files = []
-    for pyfile in root.rglob("*.py"):
-        rel = str(pyfile.relative_to(root))
-        if any(skip in rel for skip in [
-            "venv", "__pycache__", ".git", "node_modules",
-            "site-packages", ".eggs", "build", "dist"
-        ]):
+@dataclass
+class Scan:
+    root: Path
+    files: int = 0
+    excluded: int = 0
+    unparseable: List[str] = field(default_factory=list)
+    duplicates: Dict[str, List[Dict[str, Any]]] = field(default_factory=dict)
+
+
+def default_root() -> Path:
+    """``services/api``: two levels above ``app/ci``. Never the working directory."""
+    return Path(__file__).resolve().parents[2]
+
+
+def resolve_root(root: Optional[str]) -> Path:
+    path = Path(root).resolve() if root else default_root()
+    if not (path / "app").is_dir():
+        raise ScanError(f"scan root has no app/ package: {path}")
+    return path
+
+
+def _is_excluded(rel: Path) -> bool:
+    return any(part in EXCLUDED_DIRS for part in rel.parts[:-1])
+
+
+def _find_python_files(root: Path) -> Tuple[List[Path], int]:
+    """Python files under root, and how many were excluded by directory name."""
+    files: List[Path] = []
+    excluded = 0
+    for pyfile in sorted(root.rglob("*.py")):
+        if _is_excluded(pyfile.relative_to(root)):
+            excluded += 1
             continue
         files.append(pyfile)
-    return files
+    return files, excluded
 
 
 def _normalize_ast(node: ast.AST) -> str:
@@ -57,26 +93,50 @@ def _normalize_ast(node: ast.AST) -> str:
 
 
 def _extract_blocks(code: str, min_lines: int = 6) -> List[Tuple[int, int, str]]:
-    """Extract code blocks (functions, classes) from source."""
+    """Extract code blocks (functions, classes) from source. Raises SyntaxError."""
     blocks = []
-    try:
-        tree = ast.parse(code)
-        lines = code.splitlines()
+    tree = ast.parse(code)
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            start = node.lineno
+            end = getattr(node, 'end_lineno', start + 10) or start + 10
 
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                start = node.lineno
-                end = getattr(node, 'end_lineno', start + 10) or start + 10
-
-                if end - start >= min_lines:
-                    # Hash the normalized AST structure
-                    node_str = _normalize_ast(node)
-                    block_hash = hashlib.sha256(node_str.encode()).hexdigest()[:12]
-                    blocks.append((start, end, block_hash))
-    except SyntaxError:
-        pass
-
+            if end - start >= min_lines:
+                # Hash the normalized AST structure
+                node_str = _normalize_ast(node)
+                block_hash = hashlib.sha256(node_str.encode()).hexdigest()[:12]
+                blocks.append((start, end, block_hash))
     return blocks
+
+
+def scan(root: Path, min_lines: int = 6) -> Scan:
+    """Hash every block under root. Files that cannot be read or parsed are listed, not hidden."""
+    result = Scan(root=root)
+    files, result.excluded = _find_python_files(root)
+    hash_to_locations: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+
+    for pyfile in files:
+        rel_path = pyfile.relative_to(root).as_posix()
+        result.files += 1
+        try:
+            blocks = _extract_blocks(pyfile.read_text(encoding="utf-8"), min_lines)
+        except (OSError, UnicodeDecodeError, SyntaxError, ValueError):
+            result.unparseable.append(rel_path)
+            continue
+        for start, end, block_hash in blocks:
+            hash_to_locations[block_hash].append({
+                "file": rel_path,
+                "start": start,
+                "end": end,
+                "lines": end - start,
+            })
+
+    # Only duplicates (2+ occurrences)
+    result.duplicates = {
+        h: locs for h, locs in hash_to_locations.items()
+        if len(locs) >= 2
+    }
+    return result
 
 
 def find_duplicates(
@@ -88,31 +148,7 @@ def find_duplicates(
 
     Returns dict mapping hash -> list of locations.
     """
-    hash_to_locations: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
-
-    for pyfile in _find_python_files(root):
-        try:
-            code = pyfile.read_text(encoding="utf-8")
-            blocks = _extract_blocks(code, min_lines)
-
-            for start, end, block_hash in blocks:
-                rel_path = str(pyfile.relative_to(root))
-                hash_to_locations[block_hash].append({
-                    "file": rel_path,
-                    "start": start,
-                    "end": end,
-                    "lines": end - start,
-                })
-        except (OSError, UnicodeDecodeError, SyntaxError):
-            pass  # Skip files that can't be read or parsed
-
-    # Filter to only duplicates (2+ occurrences)
-    duplicates = {
-        h: locs for h, locs in hash_to_locations.items()
-        if len(locs) >= 2
-    }
-
-    return duplicates
+    return scan(root, min_lines).duplicates
 
 
 def calculate_stats(duplicates: Dict[str, List[Dict[str, Any]]]) -> Dict[str, Any]:
@@ -131,62 +167,117 @@ def calculate_stats(duplicates: Dict[str, List[Dict[str, Any]]]) -> Dict[str, An
     }
 
 
-def main():
+def summary_line(result: Scan, groups: int, threshold: int) -> str:
+    return (
+        f"root={result.root.as_posix()} files={result.files} excluded={result.excluded} "
+        f"unparseable={len(result.unparseable)} groups={groups} threshold={threshold}"
+    )
+
+
+def trust_problem(result: Scan, max_unparseable: Optional[int]) -> Optional[str]:
+    """Why this scan must not be reported as a pass, or None."""
+    if result.files == 0:
+        return f"scanned 0 files under {result.root.as_posix()}"
+    if max_unparseable is not None and len(result.unparseable) > max_unparseable:
+        return (
+            f"{len(result.unparseable)} unparseable file(s) exceeds "
+            f"--max-unparseable {max_unparseable}: {', '.join(result.unparseable)}"
+        )
+    return None
+
+
+def _fail_untrusted(message: str, as_json: bool, extra: Optional[Dict[str, Any]] = None) -> int:
+    if as_json:
+        print(json.dumps({"error": message, "passed": False, **(extra or {})}, indent=2))
+    else:
+        print(f"FAIL: {message}")
+    return EXIT_UNTRUSTED
+
+
+def _print_text(result: Scan, stats: Dict[str, Any], threshold: int, top: int) -> None:
+    print("=" * 60)
+    print("DUPLICATION ANALYSIS")
+    print("=" * 60)
+    print(summary_line(result, stats["clone_groups"], threshold))
+    print(f"Clone groups: {stats['clone_groups']}")
+    print(f"Total instances: {stats['total_instances']}")
+    print(f"Duplicate lines: {stats['duplicate_lines']}")
+    print(f"Threshold: {threshold}")
+    print()
+
+    if result.unparseable:
+        print(f"Unparseable files, not measured ({len(result.unparseable)}):")
+        for rel in result.unparseable:
+            print(f"  {rel}")
+        print()
+
+    if result.duplicates:
+        print(f"Top {top} duplicates:")
+        print("-" * 40)
+        sorted_dups = sorted(result.duplicates.items(), key=lambda x: -len(x[1]))
+        for h, locs in sorted_dups[:top]:
+            print(f"  [{h}] {len(locs)} copies:")
+            for loc in locs[:3]:
+                print(f"    {loc['file']}:{loc['start']}-{loc['end']} ({loc['lines']} lines)")
+            if len(locs) > 3:
+                print(f"    ... and {len(locs) - 3} more")
+        print()
+
+
+def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Check for code duplication")
     parser.add_argument("--threshold", type=int, default=50, help="Max allowed clone groups")
     parser.add_argument("--min-lines", type=int, default=6, help="Min lines for a block")
     parser.add_argument("--json", action="store_true", help="Output as JSON")
     parser.add_argument("--top", type=int, default=10, help="Show top N duplicates")
-    args = parser.parse_args()
+    parser.add_argument("--root", default=None, help="Scan root (default: services/api, from this file's location)")
+    parser.add_argument("--max-unparseable", type=int, default=None,
+                        help="Exit 2 when more files than this cannot be parsed (default: report only)")
+    args = parser.parse_args(argv)
 
-    root = _repo_root()
-    app_root = root / "services" / "api"
+    try:
+        root = resolve_root(args.root)
+    except ScanError as exc:
+        return _fail_untrusted(str(exc), args.json)
 
-    if not app_root.exists():
-        app_root = root
+    result = scan(root, min_lines=args.min_lines)
+    stats = calculate_stats(result.duplicates)
+    scan_info = {
+        "root": root.as_posix(),
+        "files": result.files,
+        "excluded": result.excluded,
+        "unparseable": result.unparseable,
+        "groups": stats["clone_groups"],
+    }
 
-    duplicates = find_duplicates(app_root, min_lines=args.min_lines)
-    stats = calculate_stats(duplicates)
+    problem = trust_problem(result, args.max_unparseable)
+    if problem:
+        if not args.json:
+            print(summary_line(result, stats["clone_groups"], args.threshold))
+        return _fail_untrusted(problem, args.json, scan_info)
 
+    passed = stats["clone_groups"] <= args.threshold
     if args.json:
         output = {
+            **scan_info,
             "stats": stats,
             "threshold": args.threshold,
-            "passed": stats["clone_groups"] <= args.threshold,
+            "passed": passed,
+            "group_hashes": sorted(result.duplicates),
             "duplicates": [
                 {"hash": h, "count": len(locs), "locations": locs}
-                for h, locs in sorted(duplicates.items(), key=lambda x: -len(x[1]))[:args.top]
+                for h, locs in sorted(result.duplicates.items(), key=lambda x: -len(x[1]))[:args.top]
             ]
         }
         print(json.dumps(output, indent=2))
     else:
-        print("=" * 60)
-        print("DUPLICATION ANALYSIS")
-        print("=" * 60)
-        print(f"Clone groups: {stats['clone_groups']}")
-        print(f"Total instances: {stats['total_instances']}")
-        print(f"Duplicate lines: {stats['duplicate_lines']}")
-        print(f"Threshold: {args.threshold}")
-        print()
-
-        if duplicates:
-            print(f"Top {args.top} duplicates:")
-            print("-" * 40)
-            sorted_dups = sorted(duplicates.items(), key=lambda x: -len(x[1]))
-            for h, locs in sorted_dups[:args.top]:
-                print(f"  [{h}] {len(locs)} copies:")
-                for loc in locs[:3]:
-                    print(f"    {loc['file']}:{loc['start']}-{loc['end']} ({loc['lines']} lines)")
-                if len(locs) > 3:
-                    print(f"    ... and {len(locs) - 3} more")
-            print()
-
-        if stats["clone_groups"] > args.threshold:
-            print(f"FAIL: {stats['clone_groups']} clone groups exceeds threshold {args.threshold}")
-        else:
+        _print_text(result, stats, args.threshold, args.top)
+        if passed:
             print(f"OK: {stats['clone_groups']} clone groups within threshold {args.threshold}")
+        else:
+            print(f"FAIL: {stats['clone_groups']} clone groups exceeds threshold {args.threshold}")
 
-    return 1 if stats["clone_groups"] > args.threshold else 0
+    return 0 if passed else 1
 
 
 if __name__ == "__main__":
