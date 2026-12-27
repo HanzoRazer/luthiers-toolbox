@@ -114,12 +114,13 @@ class BodyGenerator:
             ValueError: If project model is not supported or not CAM-ready
         """
         model_id = _extract_model_id(project)
-        normalized = _normalize_model_id(model_id)
 
-        if normalized == "j_45":
+        if model_id == "j_45":
             from .acoustic_j45_adapter import canonical_j45_project_generator
 
             return cls(canonical_j45_project_generator(project), "j_45")
+
+        normalized = _normalize_model_id(model_id)
 
         if normalized in {"stratocaster", "strat"}:
             from .stratocaster_body_generator import StratocasterBodyGenerator

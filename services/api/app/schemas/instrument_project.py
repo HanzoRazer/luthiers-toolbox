@@ -115,7 +115,7 @@ class InstrumentSpec(BaseModel):
     These are the canonical facts of the instrument — inputs to every
     downstream computation. Changing these invalidates all derived values.
     """
-    model_id: Optional[Literal["j_45"]] = None
+    model_id: Optional[str] = None
     scale_length_mm: float = Field(
         ...,
         gt=200,

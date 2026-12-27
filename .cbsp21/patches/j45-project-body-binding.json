@@ -8,7 +8,7 @@
   "change_type": "bugfix",
   "behavior_change": "Bind new J-45 projects to the existing canonical body delegate",
   "risk_level": "medium",
-  "risk_notes": "Adds an optional typed field; no migration of saved projects. Existing legacy and edited preview remains unchanged. No machine authorization, source geometry or IDC changes.",
+  "risk_notes": "Adds an optional string field so previously saved model IDs still load. Canonical J-45 dispatch still requires the exact persisted j_45 slug plus unchanged Brunel v5 geometry. No machine authorization, source geometry or IDC changes.",
   "base_sha": "206afaa6122e6e93cf37267b92a5111848fabe1f",
   "scope": {
     "paths_in_scope": [
@@ -39,12 +39,12 @@
     ]
   },
   "diff_articulation": {
-    "what_changed": "New projects retain the existing j_45 registry slug through persistence. The dispatcher refuses inconsistent or edited J-45 geometry instead of guessing a delegate. Existing preview is not rerouted.",
+    "what_changed": "New projects retain the existing j_45 registry slug through persistence. Shared project fields accept an optional string so older saved IDs still load. Canonical dispatch requires the exact persisted j_45 slug and refuses aliases, inconsistent geometry, or edited drawings. Existing preview is not rerouted.",
     "why_not_redundant": "The v5 preview and binding migrations did not persist model identity or bridge the registered slug to project dispatch."
   },
   "verification": {
     "commands_run": [
-      "python -m pytest --no-cov -q -o log_cli=false tests/test_j45_project_body_binding.py tests/test_ltb_j45_v5.py tests/test_mld006_b3_active_inset.py tests/test_mld006_b2_j45_binding_perimeter.py tests/test_ltb_j45_emission_gate.py tests/test_toolunits_row148_review.py tests/projects -k 'not gate_is_scoped_to_j45_and_dreadnought_still_emits' (200 passed, 3 deselected)",
+      "python -m pytest --no-cov -q tests/test_j45_project_body_binding.py tests/test_ltb_j45_v5.py tests/test_mld006_b3_active_inset.py tests/test_mld006_b2_j45_binding_perimeter.py tests/test_ltb_j45_emission_gate.py tests/test_toolunits_row148_review.py tests/projects tests/design_snapshots -k 'not gate_is_scoped_to_j45_and_dreadnought_still_emits' (232 passed, 3 deselected)",
       "python ci/file_size_gate.py",
       "python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json"
     ]
@@ -52,7 +52,7 @@
   "files": [
     {
       "path": "packages/client/src/api/projects.ts",
-      "intent": "Type new optional identity in the existing project API",
+      "intent": "Type optional spec.model_id as a string so older saved IDs still load",
       "risk": "low",
       "behavior_change": "j45-project-body-binding"
     },
@@ -76,13 +76,13 @@
     },
     {
       "path": "services/api/app/schemas/instrument_project.py",
-      "intent": "Persist the optional typed J-45 identity",
+      "intent": "Persist optional spec.model_id as a string for backward-compatible loads",
       "risk": "medium",
       "behavior_change": "j45-project-body-binding"
     },
     {
       "path": "services/api/tests/test_j45_project_body_binding.py",
-      "intent": "Verify persistence, drawing parity, mismatch refusal, and closed emission",
+      "intent": "Verify legacy ID reload, exact j_45 dispatch, alias refusal, and closed emission",
       "risk": "low",
       "behavior_change": "none"
     },

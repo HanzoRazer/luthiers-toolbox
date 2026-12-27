@@ -58,6 +58,9 @@ def canonical_j45_project_generator(project: object) -> "AcousticBodyGenerator":
 
     if getattr(project, "instrument_type", None) != InstrumentCategory.ACOUSTIC_GUITAR:
         raise DatumContractError("bad_variant", "J-45 requires an acoustic guitar project")
+    spec = getattr(project, "spec", None)
+    if getattr(spec, "model_id", None) != "j_45":
+        raise DatumContractError("bad_variant", "J-45 requires the persisted j_45 slug")
     starting = starting_geometry_for_project(project)
     if starting is None or starting.source["status"] != "drawing":
         raise DatumContractError("bad_variant", "J-45 requires unchanged Brunel v5 geometry")
