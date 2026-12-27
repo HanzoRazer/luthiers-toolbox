@@ -6,7 +6,7 @@
   "title": "WO-TABTOP-1: refuse a holding tab whose top reaches the stock top (ledger row 142)",
   "intent": "Refuse, before any line is written, a perimeter job whose tab height is at or above the total cut depth (tab top at or above Z0), in the three emitters where it reproduced: the J5 mould half, the acoustic body perimeter and the Les Paul body perimeter.",
   "change_type": "fix",
-  "behavior_change": "Inputs that put a tab top at or above Z0 are now refused: J5 mould stock + 0.5 mm breakthrough <= 3.0 mm tab (PlannerInputError); acoustic body perimeter tab_height_mm >= total_depth_mm (PlannerInputError); Les Paul perimeter tab_height_in >= stock thickness (ValueError). Equality is refused. Accepted programs are unchanged (sha256 equal to main 206afaa6 for each emitter's normal case).",
+  "behavior_change": "Inputs that put a tab top at or above Z0 are now refused: J5 mould stock + 0.5 mm breakthrough <= 3.0 mm tab (PlannerInputError); acoustic body perimeter tab_height_mm >= total_depth_mm (PlannerInputError); Les Paul perimeter tab_height_in >= stock thickness (ValueError). Equality is refused, and so is NaN in either value (uncheckable is not a pass). Accepted programs are unchanged (sha256 equal to main 206afaa6 for each emitter's normal case).",
   "risk_level": "low",
   "risk_notes": "One comparison per emitter, made before any line is written, through one shared function (app/cam/holding_tab_top.py) that raises the emitter's existing refusal type. No change to tab width, spans, pecks, feeds or any accepted program. The profiling path's own guard (app/cam/profiling/feasibility.py L140) is left as is.",
   "base_sha": "206afaa6",
@@ -29,12 +29,12 @@
     ]
   },
   "diff_articulation": {
-    "what_changed": "New app/cam/holding_tab_top.py: refuse_tab_top_at_stock_top(tab_height, total_depth, units, error) raises error when tab_height >= total_depth. Called in acoustic_j45_mould._job (TAB_HEIGHT_MM vs stock + BREAKTHROUGH_MM, PlannerInputError), at the top of AcousticBodyGenerator.generate_perimeter_gcode (PlannerInputError) and in PerimeterOperationMixin.generate_body_perimeter before its first line (inches, ValueError). New tests/test_wo_tabtop_1.py. Ledger row 142 closed.",
+    "what_changed": "New app/cam/holding_tab_top.py: refuse_tab_top_at_stock_top(tab_height, total_depth, units, error) raises error unless tab_height < total_depth, so equality and NaN are refused. Called in acoustic_j45_mould._job (TAB_HEIGHT_MM vs stock + BREAKTHROUGH_MM, PlannerInputError), at the top of AcousticBodyGenerator.generate_perimeter_gcode (PlannerInputError) and in PerimeterOperationMixin.generate_body_perimeter before its first line (inches, ValueError). New tests/test_wo_tabtop_1.py. Ledger row 142 closed.",
     "why_not_redundant": "On main 206afaa6 all three emitters accept such inputs and write G1 moves at or above Z0: J5 stock 2.5 and 2.0 mm (7 each), acoustic dreadnought depth 3.0 and 2.0 mm with a 3.0 mm tab (8 each), Les Paul stock 0.125 and 0.1 in with a 0.125 in tab (12 each)."
   },
   "verification": {
     "commands_run": [
-      "cd services/api && python -m pytest tests/test_wo_tabtop_1.py -q (12 passed; with the three calls removed: 6 failed, the 6 refusal tests)",
+      "cd services/api && python -m pytest tests/test_wo_tabtop_1.py -q (14 passed; with the three calls removed: 6 failed, the 6 refusal tests; the 2 NaN tests fail on the >= helper of 6976780b)",
       "cd services/api && python -m pytest <19 test files that drive these emitters> tests/test_wo_tabtop_1.py -q (530 passed)",
       "cd services/api && python -m pytest tests/test_pocket_open_items.py -q",
       "cd services/api && python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json",
@@ -46,7 +46,7 @@
   "files": [
     {
       "path": "services/api/app/cam/holding_tab_top.py",
-      "intent": "The one rule: tab height must be less than total cut depth.",
+      "intent": "The one rule: tab height must be less than total cut depth; NaN is refused.",
       "risk": "low",
       "behavior_change": "New module."
     },

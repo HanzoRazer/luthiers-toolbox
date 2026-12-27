@@ -113,6 +113,12 @@ def test_acoustic_a_tab_top_at_or_above_z0_is_refused(depth_mm):
         _acoustic(depth_mm)
 
 
+def test_acoustic_a_nan_tab_height_is_refused():
+    """Uncheckable is not a pass: NaN compares false both ways."""
+    with pytest.raises(PlannerInputError, match="tab height nan mm must be less than"):
+        _acoustic(10.0, tab_mm=float("nan"))
+
+
 def test_acoustic_depth_just_above_the_tab_is_accepted_below_z0():
     z_values = _g1_z(_acoustic(3.1))
     assert z_values
@@ -129,6 +135,13 @@ def test_acoustic_normal_case_is_byte_identical_to_main():
 def test_lespaul_a_tab_top_at_or_above_z0_is_refused(stock_in):
     with pytest.raises(ValueError, match="tab height 0.125 in must be less than") as caught:
         _lespaul(stock_in)
+    assert caught.type is ValueError
+
+
+def test_lespaul_a_nan_tab_height_is_refused():
+    """Uncheckable is not a pass: NaN compares false both ways."""
+    with pytest.raises(ValueError, match="tab height nan in must be less than") as caught:
+        _lespaul(1.75, tab_in=float("nan"))
     assert caught.type is ValueError
 
 
