@@ -1,10 +1,11 @@
-"""Phase 1 J-45 top and back design outlines from Brunel v5.
+"""Phase 2 J-45 top and back design outlines from Brunel v5.
 
 The finished perimeter and the top soundhole are read from
 ``resolve_brunel_v5()``. Perimeter coordinates are not copied into a second
-spec. Brace footprints, plate thickness, dome, grain, and material stay
-unset. A partial record is not a complete profile and is not machining
-output. J-D6 clearance stays 0.0 mm on the unchanged mould reference.
+spec. Brace footprints stay unset until a recovered sheet is pinned by
+SHA-256. Plate thickness, dome, grain, and material stay unset. A partial
+record is not a complete profile and is not machining output. J-D6
+clearance stays 0.0 mm on the unchanged mould reference.
 """
 
 from __future__ import annotations
@@ -32,6 +33,9 @@ BACK_MEMBER_IDS = tuple(f"BB-{index}" for index in range(1, 5))
 REVIEW_BANNER = "DESIGN REVIEW ONLY — NO MACHINING"
 REVIEW_CHORD_MM = 0.5
 _SPEC_NAME = "j45_brunel_v5_plate_design.json"
+# No bracing sheet was recovered in this checkout. A populated footprint
+# must name a pinned source hash; an empty set admits none.
+PINNED_BRACE_SOURCE_SHA256: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -87,18 +91,37 @@ def refuse_clockwise_area(signed_area: float) -> None:
         raise DatumContractError("mirrored_fixture", "winding is clockwise")
 
 
+def refuse_mirrored_registration(mirrored: object) -> None:
+    if mirrored is True:
+        raise DatumContractError("mirrored_fixture", "registration is mirrored")
+
+
+def _registration_check(block: dict, plate: str) -> None:
+    check = block.get("registration_check") or {}
+    refuse_mirrored_registration(check.get("mirrored"))
+    if check.get("verified") is True and check.get("residuals_mm") is None:
+        raise DatumContractError("bad_variant", f"{plate} registration residuals missing")
+    if check.get("verified") is True and not check.get("source_sha256"):
+        raise DatumContractError("bad_variant", f"{plate} registration missing provenance")
+
+
 def _members(block: dict, expected: tuple[str, ...]) -> tuple[dict, ...]:
     rows = tuple(block.get("members") or ())
     ids = tuple(row.get("id") for row in rows)
     if ids != expected:
         raise DatumContractError("bad_variant", "member roster")
     for row in rows:
-        if row.get("footprint_mm") is not None and not row.get("evidence_locator"):
-            raise DatumContractError("bad_variant", f"{row.get('id')} footprint has no locator")
-        if row.get("footprint_mm") is not None or row.get("section_mm") is not None:
-            raise DatumContractError("bad_variant", f"{row.get('id')} is not traced")
+        member_id = row.get("id")
+        footprint = row.get("footprint_mm")
+        if footprint is not None:
+            if not row.get("evidence_locator") or not row.get("source_sha256"):
+                raise DatumContractError("bad_variant", f"{member_id} missing provenance")
+            if row.get("source_sha256") not in PINNED_BRACE_SOURCE_SHA256:
+                raise DatumContractError("bad_variant", f"{member_id} source is not pinned")
+        if row.get("section_mm") is not None:
+            raise DatumContractError("bad_variant", f"{member_id} is not traced")
         if row.get("station_mm") is not None:
-            raise DatumContractError("bad_variant", f"{row.get('id')} station is not confirmed")
+            raise DatumContractError("bad_variant", f"{member_id} station is not confirmed")
     return rows
 
 
@@ -144,7 +167,7 @@ def resolve_plate_pair(revision: str = BRUNEL_V5_REVISION) -> PlatePair:
     record = load_plate_design_record()
     require_v5_revision(str(record.get("revision")))
     if record.get("complete") is True or record.get("status") == "complete":
-        raise DatumContractError("bad_variant", "phase 1 plate record is partial")
+        raise DatumContractError("bad_variant", "phase 2 plate record is partial")
     if record.get("includes_inset") is not False:
         raise DatumContractError("bad_variant", "plate outline is not the inset")
     if record.get("perimeter_role") != FeatureRole.FINISHED_OUTSIDE.value:
@@ -155,6 +178,8 @@ def resolve_plate_pair(revision: str = BRUNEL_V5_REVISION) -> PlatePair:
     require_handedness(resolved.perimeter.frame)
     top_block = record["top"]
     back_block = record["back"]
+    _registration_check(top_block, "top")
+    _registration_check(back_block, "back")
     _unset_section(top_block, "top")
     _unset_section(back_block, "back")
     top = _outline("top", resolved, top_block, _members(top_block, TOP_MEMBER_IDS))
@@ -236,7 +261,7 @@ def design_review_svg(plate_name: str) -> str:
         f'  <rect x="{min_x:.3f}" y="{min_y:.3f}" width="{width:.3f}" height="{height:.3f}" fill="#fff"/>\n'
         f'  <text x="{min_x + 8:.3f}" y="{min_y + 14:.3f}" font-size="8" fill="#b91c1c">{REVIEW_BANNER}</text>\n'
         f'  <text x="{min_x + 8:.3f}" y="{min_y + 26:.3f}" font-size="7" fill="#111">'
-        f'{plate.plate} · {plate.revision} · braces unset: {members}</text>\n'
+        f'{plate.plate} · {plate.revision} · braces unset, source unrecovered: {members}</text>\n'
         f'  <g transform="translate(0 {36:.3f})">\n'
         f'    <path d="{path} Z" fill="none" stroke="#111" stroke-width="0.8"/>\n'
         f'    {hole}\n'
