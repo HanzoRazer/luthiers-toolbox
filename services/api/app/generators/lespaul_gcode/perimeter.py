@@ -48,10 +48,10 @@ class PerimeterOperationMixin:
         # Calculate passes
         doc = tool.stepdown_in
         total_depth = self.stock_thickness
+        # WO-TABTOP-1: refused before the pass arithmetic and before any line.
+        refuse_tab_top_at_stock_top(tab_height_in, total_depth, units="in", error=ValueError)
         num_passes = max(1, math.ceil(total_depth / doc))
         tab_z = -total_depth + tab_height_in
-        # WO-TABTOP-1: refused before this operation writes a line.
-        refuse_tab_top_at_stock_top(tab_height_in, total_depth, units="in", error=ValueError)
 
         self._emit("")
         self._emit("( ============================================ )")

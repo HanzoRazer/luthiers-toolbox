@@ -119,6 +119,19 @@ def test_acoustic_a_nan_tab_height_is_refused():
         _acoustic(10.0, tab_mm=float("nan"))
 
 
+@pytest.mark.parametrize("tab_mm", [0.0, -2.0, float("-inf")])
+def test_acoustic_a_tab_height_of_zero_or_less_is_refused(tab_mm):
+    """A tab of no height holds nothing, though the header would still list it."""
+    with pytest.raises(PlannerInputError, match=f"tab height {tab_mm:g} mm must be less than"):
+        _acoustic(10.0, tab_mm=tab_mm)
+
+
+def test_acoustic_an_infinite_depth_is_refused_by_the_guard():
+    """Before: OverflowError from the pass count. Now the emitter's own refusal."""
+    with pytest.raises(PlannerInputError, match="total cut depth inf mm"):
+        _acoustic(float("inf"))
+
+
 def test_acoustic_depth_just_above_the_tab_is_accepted_below_z0():
     z_values = _g1_z(_acoustic(3.1))
     assert z_values
@@ -142,6 +155,22 @@ def test_lespaul_a_nan_tab_height_is_refused():
     """Uncheckable is not a pass: NaN compares false both ways."""
     with pytest.raises(ValueError, match="tab height nan in must be less than") as caught:
         _lespaul(1.75, tab_in=float("nan"))
+    assert caught.type is ValueError
+
+
+@pytest.mark.parametrize("tab_in", [0.0, -0.1, float("-inf")])
+def test_lespaul_a_tab_height_of_zero_or_less_is_refused(tab_in):
+    """A tab of no height holds nothing, though the header would still list it."""
+    with pytest.raises(ValueError, match=f"tab height {tab_in:g} in must be less than") as caught:
+        _lespaul(1.75, tab_in=tab_in)
+    assert caught.type is ValueError
+
+
+@pytest.mark.parametrize("stock_in", [float("inf"), float("nan")])
+def test_lespaul_a_non_finite_stock_is_refused_by_the_guard(stock_in):
+    """Before: OverflowError / ValueError from the pass count. Now the guard, first."""
+    with pytest.raises(ValueError, match=f"total cut depth {stock_in:g} in") as caught:
+        _lespaul(stock_in)
     assert caught.type is ValueError
 
 
