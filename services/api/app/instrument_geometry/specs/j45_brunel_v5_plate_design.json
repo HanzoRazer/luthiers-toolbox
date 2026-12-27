@@ -1,0 +1,65 @@
+{
+  "schema": "j45_plate_design_v1",
+  "order": "J45-PLATES-001",
+  "phase": 1,
+  "revision": "brunel-2009-v5",
+  "status": "partial",
+  "complete": false,
+  "machining": "closed",
+  "perimeter_locator": "app/instrument_geometry/specs/gibson_j45_brunel_v5.json#finished_perimeter",
+  "perimeter_role": "finished_outside",
+  "includes_inset": false,
+  "clearance_mm": 0.0,
+  "frame": {
+    "origin": "neck_end_on_centerline",
+    "x_axis": "+X_bass",
+    "y_axis": "+Y_tail",
+    "units": "mm"
+  },
+  "top": {
+    "plate": "top",
+    "outline": "finished_perimeter",
+    "aperture": "v5_soundhole",
+    "registration": "v5_top_soundhole_and_neck_end",
+    "members": [
+      {"id": "TB-1", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "reason": "B_SIZE centerline not traced; raw sheet not located"},
+      {"id": "TB-2", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "reason": "B_SIZE centerline not traced; raw sheet not located"},
+      {"id": "TB-3", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "reason": "B_SIZE centerline not traced; raw sheet not located"},
+      {"id": "TB-4", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "reason": "B_SIZE centerline not traced; raw sheet not located"},
+      {"id": "TB-5", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "reason": "B_SIZE centerline not traced; raw sheet not located"},
+      {"id": "TB-6", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "reason": "B_SIZE centerline not traced; raw sheet not located"},
+      {"id": "TB-7", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "reason": "B_SIZE centerline not traced; raw sheet not located"},
+      {"id": "TB-8", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "evidence_locator": null, "reason": "B_SIZE centerline not traced; raw sheet not located"}
+    ],
+    "bridge_plate_mm": null,
+    "thickness_mm": null,
+    "graduation": null,
+    "material": null,
+    "grain": null,
+    "dome": null,
+    "blank_allowance_mm": null,
+    "binding_route": null
+  },
+  "back": {
+    "plate": "back",
+    "outline": "finished_perimeter",
+    "aperture": null,
+    "registration": "unresolved_back_view",
+    "back_view_compared": false,
+    "members": [
+      {"id": "BB-1", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "station_mm": null, "evidence_locator": null, "reason": "back plan not located; legacy endpin station is an unverified lead"},
+      {"id": "BB-2", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "station_mm": null, "evidence_locator": null, "reason": "back plan not located; legacy endpin station is an unverified lead"},
+      {"id": "BB-3", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "station_mm": null, "evidence_locator": null, "reason": "back plan not located; legacy endpin station is an unverified lead"},
+      {"id": "BB-4", "roster": "v5_label", "footprint_mm": null, "section_mm": null, "station_mm": null, "evidence_locator": null, "reason": "back plan not located; legacy endpin station is an unverified lead"}
+    ],
+    "excluded_reference": "legacy 396.87 mm endpin line is not a fifth brace",
+    "seam_reinforcement": null,
+    "thickness_mm": null,
+    "graduation": null,
+    "material": null,
+    "grain": null,
+    "dome": null,
+    "blank_allowance_mm": null,
+    "binding_route": null
+  }
+}

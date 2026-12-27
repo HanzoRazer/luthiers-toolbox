@@ -1,0 +1,81 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1,
+  "patch_id": "j45-plates-001-phase1",
+  "title": "File J-45 top and back design outlines from Brunel v5",
+  "intent": "Phase 1 of J45-PLATES-001: source register, separate top and back outlines, and unset brace and plate fields.",
+  "change_type": "feature",
+  "behavior_change": "Adds a partial plate-design record that reads the v5 finished perimeter and top soundhole. Unresolved braces and plate sections stay null. No machining path is added.",
+  "risk_level": "low",
+  "risk_notes": "Read-only consumption of Brunel v5. Legacy brace presets and thickness defaults are not called. J-D6 stays 0.0 mm.",
+  "base_sha": "8ae3f049f4f7acaacc5baf25fbfbf396958533cb",
+  "scope": {
+    "paths_in_scope": [
+      "docs/dev-orders/J45_PLATES_001_SOURCE_REGISTER.md",
+      "docs/dev-orders/j45-plates-001/top-design-review.svg",
+      "docs/dev-orders/j45-plates-001/back-design-review.svg",
+      "services/api/app/instrument_geometry/specs/j45_brunel_v5_plate_design.json",
+      "services/api/app/instrument_geometry/body/j45_plates.py",
+      "services/api/tests/test_j45_plate_design.py"
+    ],
+    "files_expected_to_change": [
+      "docs/dev-orders/J45_PLATES_001_SOURCE_REGISTER.md",
+      "docs/dev-orders/j45-plates-001/top-design-review.svg",
+      "docs/dev-orders/j45-plates-001/back-design-review.svg",
+      "services/api/app/instrument_geometry/specs/j45_brunel_v5_plate_design.json",
+      "services/api/app/instrument_geometry/body/j45_plates.py",
+      "services/api/tests/test_j45_plate_design.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "Adds the phase 1 source register, a partial plate-design record, independent top and back outline resolution from Brunel v5, and design-review SVGs. Brace footprints, thickness, dome, grain, and material stay unset.",
+    "why_not_redundant": "v5 records the finished perimeter and brace roster labels. It does not publish separate top and back plate outlines or an explicit unset list for untraced members."
+  },
+  "verification": {
+    "commands_run": [
+      "cd services/api && python -m pytest -q --no-cov tests/test_j45_plate_design.py tests/test_ltb_j45_v5.py tests/test_ltb_j45_emission_gate.py tests/test_mld006_b3_active_inset.py tests/test_j45_cut_j5_mould.py tests/test_bracing_endpoint_smoke.py tests/test_toolunits_row148_review.py",
+      "cd services/api && python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json",
+      "cd services/api && python -m app.ci.check_file_sizes --baseline app/ci/file_sizes_baseline.json",
+      "python scripts/check_protected_paths.py"
+    ]
+  },
+  "files": [
+    {
+      "path": "docs/dev-orders/J45_PLATES_001_SOURCE_REGISTER.md",
+      "intent": "Register each datum, member, and missing plate input with its evidence tag",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "docs/dev-orders/j45-plates-001/top-design-review.svg",
+      "intent": "Design-review overlay of the top outline and soundhole",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "docs/dev-orders/j45-plates-001/back-design-review.svg",
+      "intent": "Design-review overlay of the back outline without top cutouts",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/app/instrument_geometry/specs/j45_brunel_v5_plate_design.json",
+      "intent": "Partial plate record that references v5 and leaves unresolved fields null",
+      "risk": "low",
+      "behavior_change": "j45-plates-001-phase1"
+    },
+    {
+      "path": "services/api/app/instrument_geometry/body/j45_plates.py",
+      "intent": "Resolve independent top and back outlines from Brunel v5 and refuse filled gaps",
+      "risk": "low",
+      "behavior_change": "j45-plates-001-phase1"
+    },
+    {
+      "path": "services/api/tests/test_j45_plate_design.py",
+      "intent": "Prove masters, separation, unset members, and fail-closed controls",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}
