@@ -389,18 +389,12 @@ class AcousticBodyGenerator:
         Returns:
             G-code string for perimeter operation
         """
-        from .acoustic_cut_direction import (
-            cut_direction_header,
-            orient_cut_travel,
-            require_defined_cut_direction,
-        )
+        from .acoustic_cut_direction import (cut_direction_header, orient_cut_travel,
+                                             require_defined_cut_direction)
         from ..cam.holding_tab_top import refuse_tab_top_at_stock_top
         from ..cam.planner_input_error import PlannerInputError
 
-        # WO-TABTOP-1: refused before a line is written.
-        refuse_tab_top_at_stock_top(
-            tab_height_mm, total_depth_mm, units="mm", error=PlannerInputError,
-        )
+        refuse_tab_top_at_stock_top(tab_height_mm, total_depth_mm, units="mm", error=PlannerInputError)
         direction = require_defined_cut_direction(cut_direction)
         spindle = self._required_spindle_line()
         outline = self._emission_outline()

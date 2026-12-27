@@ -182,3 +182,24 @@ def test_lespaul_stock_just_above_the_tab_is_accepted_below_z0():
 
 def test_lespaul_normal_case_is_byte_identical_to_main():
     assert _sha(_lespaul(1.75)) == LESPAUL_NORMAL_SHA256
+
+
+# Bools and non-numbers: True passed as 1 ("Truemm tall" in the header) and a
+# string raised a bare TypeError. Both now get the emitter's own refusal.
+@pytest.mark.parametrize(
+    ("depth_mm", "tab_mm", "named"),
+    [(10.0, True, "tab height"), (True, 0.5, "total cut depth"), (10.0, "3", "tab height")],
+)
+def test_acoustic_a_bool_or_non_number_is_refused(depth_mm, tab_mm, named):
+    with pytest.raises(PlannerInputError, match=f"{named} must be a real number"):
+        _acoustic(depth_mm, tab_mm=tab_mm)
+
+
+@pytest.mark.parametrize(
+    ("stock_in", "tab_in", "named"),
+    [(1.75, True, "tab height"), (True, 0.125, "total cut depth"), (1.75, "0.125", "tab height")],
+)
+def test_lespaul_a_bool_or_non_number_is_refused(stock_in, tab_in, named):
+    with pytest.raises(ValueError, match=f"{named} must be a real number") as caught:
+        _lespaul(stock_in, tab_in=tab_in)
+    assert caught.type is ValueError
