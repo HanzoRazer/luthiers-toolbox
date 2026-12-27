@@ -101,6 +101,7 @@ def create_design_state_from_model_id(model_id: str) -> "Optional[InstrumentProj
 
     # Build InstrumentSpec (pydantic) from model data
     spec = InstrumentSpec(
+        model_id="j_45" if model_id == "j_45" else None,
         scale_length_mm=model_spec.scale_length_mm,
         fret_count=model_spec.fret_count,
         string_count=model_spec.string_count,

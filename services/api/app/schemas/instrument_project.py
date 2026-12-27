@@ -15,7 +15,6 @@ API surface:
 Rules:
     - Only persisted fields belong here (see PERSISTED vs DERIVED below)
     - All optional fields default to None — missing fields never break existing projects
-    - schema_version must be incremented on breaking changes (field rename/removal)
     - Derived values (fret positions, break angle, string tension, toolpaths) are
       NEVER stored here — always compute on demand from engine layer
 
@@ -30,14 +29,13 @@ from typing import Any, Dict, List, Literal, Optional, Tuple
 
 from pydantic import BaseModel, Field
 
-
 # =============================================================================
 # SCHEMA VERSION
 # Increment MINOR on additive changes (new optional fields).
 # Increment MAJOR on breaking changes (field removal, rename, type change).
 # =============================================================================
 
-CURRENT_SCHEMA_VERSION = "1.1"
+CURRENT_SCHEMA_VERSION = "1.2"
 
 
 # =============================================================================
@@ -117,6 +115,7 @@ class InstrumentSpec(BaseModel):
     These are the canonical facts of the instrument — inputs to every
     downstream computation. Changing these invalidates all derived values.
     """
+    model_id: Optional[str] = None
     scale_length_mm: float = Field(
         ...,
         gt=200,

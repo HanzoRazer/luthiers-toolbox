@@ -98,7 +98,7 @@ def test_job_and_project_identity_stay_unverified_and_mutable(baseline_state):
     assert first.external_job_ref.verification_status == "UNVERIFIED_EXTERNAL_REFERENCE"
     assert first.project_ref.project_id == "project-synth-0001"
     assert first.project_ref.project_schema_id is None
-    assert first.project_ref.project_schema_version == "1.1"
+    assert first.project_ref.project_schema_version == "1.2"
     assert first.design_snapshot_id != second.design_snapshot_id
     assert first.design_payload_digest == second.design_payload_digest
     with pytest.raises(DesignSnapshotError) as verified:

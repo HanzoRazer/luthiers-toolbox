@@ -49,6 +49,24 @@ def scoped_j45_result(generator: "AcousticBodyGenerator") -> "AcousticBodyResult
     )
 
 
+def canonical_j45_project_generator(project: object) -> "AcousticBodyGenerator":
+    """Bind the canonical body delegate only to matching saved drawing geometry."""
+    from ..instrument_geometry.body.j45_v5 import resolve_brunel_v5
+    from ..instrument_geometry.datum import DatumContractError
+    from ..schemas.instrument_project import InstrumentCategory
+    from .acoustic_body_generator import AcousticBodyGenerator
+
+    if getattr(project, "instrument_type", None) != InstrumentCategory.ACOUSTIC_GUITAR:
+        raise DatumContractError("bad_variant", "J-45 requires an acoustic guitar project")
+    spec = getattr(project, "spec", None)
+    if getattr(spec, "model_id", None) != "j_45":
+        raise DatumContractError("bad_variant", "J-45 requires the persisted j_45 slug")
+    starting = starting_geometry_for_project(project)
+    if starting is None or starting.source["status"] != "drawing":
+        raise DatumContractError("bad_variant", "J-45 requires unchanged Brunel v5 geometry")
+    return AcousticBodyGenerator.from_style("j45", resolved_j45=resolve_brunel_v5())
+
+
 def emission_outline(generator: "AcousticBodyGenerator") -> "AcousticBodyResult":
     """The outline a G-code method may cut. Refuses synthetic and provisional J-45 input."""
     outline = generator.generate_outline()
@@ -163,8 +181,7 @@ def starting_geometry_for_project(project: object | None) -> J45StartingGeometry
     """Resolve a new J-45 from the perimeter stored on the project.
 
     A project with no starting-geometry record is left alone, including saved
-    projects and every other body style. The public unscoped preview still
-    uses the legacy chord outline. A malformed record raises DatumContractError.
+    projects and every other body style. A malformed record raises DatumContractError.
     """
     from ..instrument_geometry.body.j45_v5 import (
         BRUNEL_V5_REVISION,
