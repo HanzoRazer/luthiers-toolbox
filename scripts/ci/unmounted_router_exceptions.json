@@ -1,0 +1,150 @@
+{
+  "_doc": "Router modules under services/api/app that declare routes but serve no live route, each with the reason it is accepted for now. Read by scripts/ci/check_unmounted_routers.py. A module that is unmounted and not listed here fails the check. An entry whose module now serves live routes, or no longer exists, fails as stale: remove it. class is one of superseded_duplicate, disconnected_feature, intentional. A disconnected feature is not dead code. Listing a module here retires nothing and decides nothing.",
+  "exceptions": [
+    {
+      "module": "app.cam.routers.simulation.simulation_consolidated_router",
+      "class": "superseded_duplicate",
+      "reason": "Older copy. Both paths are served live by app.routers.simulation_consolidated_router; cam/routers/aggregator.py comments out its import. S-16, ledger row 51.",
+      "owner": "maintenance, on Ross's retire decision",
+      "revisit_trigger": "ledger row 51 (stage 4 cleanup)",
+      "source": "RSRA-001-LTB CLOSEOUT_HANDOFF section 2.2 #1"
+    },
+    {
+      "module": "app.cam_core.api.saw_lab_router",
+      "class": "superseded_duplicate",
+      "reason": "CONS-03. Live saw lab is /api/saw/*. Residue: 8 of 10 /saw-lab/runs/* endpoints have no live equivalent.",
+      "owner": "maintenance, on Ross's retire decision",
+      "revisit_trigger": "Ross confirms the residue endpoints are expendable",
+      "source": "RSRA-001-LTB CLOSEOUT_HANDOFF section 2.2 #2"
+    },
+    {
+      "module": "app.rmos.acoustics.router_import",
+      "class": "superseded_duplicate",
+      "reason": "/import-zip is served by rmos/runs_v2/acoustics_router, which calls this module's function. Residue: /import-path is served nowhere.",
+      "owner": "maintenance, on Ross's retire decision",
+      "revisit_trigger": "Ross confirms the residue endpoint is expendable",
+      "source": "RSRA-001-LTB CLOSEOUT_HANDOFF section 2.2 #3"
+    },
+    {
+      "module": "app.rmos.acoustics.router_ingest_audit",
+      "class": "disconnected_feature",
+      "reason": "Imported nowhere. Client view AcousticsIngestEvents.vue calls /ingest-events.",
+      "owner": "consolidation",
+      "revisit_trigger": "consolidation decision, ledger rows 90 and 96",
+      "source": "RSRA-001-LTB CLOSEOUT_HANDOFF section 2.2 #4"
+    },
+    {
+      "module": "app.rmos.acoustics.router_zip_export",
+      "class": "disconnected_feature",
+      "reason": "Imported only by the unmounted rmos/acoustics/router.py aggregator (CONS-07).",
+      "owner": "consolidation",
+      "revisit_trigger": "consolidation decision, ledger row 96",
+      "source": "RSRA-001-LTB CLOSEOUT_HANDOFF section 2.2 #5"
+    },
+    {
+      "module": "app.rmos.api.rmos_feasibility_router",
+      "class": "superseded_duplicate",
+      "reason": "HTTP surface only: /feasibility is served by app.rmos.api_routes. The module is live as a library (compute_feasibility_internal). CONS-04.",
+      "owner": "maintenance, on Ross's retire decision",
+      "revisit_trigger": "ledger row 89: split the library from the dead router",
+      "source": "RSRA-001-LTB CLOSEOUT_HANDOFF section 2.2 #6"
+    },
+    {
+      "module": "app.rmos.operations.router",
+      "class": "disconnected_feature",
+      "reason": "RMOS operation lane (execute, plan, export.zip). Client sdk/rmos/operations.ts calls /api/rmos/operations.",
+      "owner": "consolidation",
+      "revisit_trigger": "consolidation decision, ledger rows 90 and 96",
+      "source": "RSRA-001-LTB CLOSEOUT_HANDOFF section 2.2 #7"
+    },
+    {
+      "module": "app.routers.cam.cam_assist_router",
+      "class": "disconnected_feature",
+      "reason": "CAM Assist, 30 endpoints, created 2026-05-20 and never mounted. No client consumer.",
+      "owner": "consolidation",
+      "revisit_trigger": "consolidation decision, ledger row 96",
+      "source": "RSRA-001-LTB CLOSEOUT_HANDOFF section 2.2 #8"
+    },
+    {
+      "module": "app.routers.instrument.build_workflow_router",
+      "class": "superseded_duplicate",
+      "reason": "DECOMP-001 copy. 9 of 9 paths are served by routers/instrument_geometry/*.",
+      "owner": "maintenance, on Ross's retire decision",
+      "revisit_trigger": "retire decision under ledger row 84",
+      "source": "RSRA-001-LTB CLOSEOUT_HANDOFF section 2.2 #9"
+    },
+    {
+      "module": "app.routers.instrument.electronics_router",
+      "class": "superseded_duplicate",
+      "reason": "4 of 4 paths are served by instrument_geometry/electronics_router.",
+      "owner": "maintenance, on Ross's retire decision",
+      "revisit_trigger": "retire decision under ledger row 84",
+      "source": "RSRA-001-LTB CLOSEOUT_HANDOFF section 2.2 #10"
+    },
+    {
+      "module": "app.routers.instrument.fretwork_router",
+      "class": "superseded_duplicate",
+      "reason": "9 of 9 paths are served by instrument_geometry/nut_fret_router.",
+      "owner": "maintenance, on Ross's retire decision",
+      "revisit_trigger": "retire decision under ledger row 84",
+      "source": "RSRA-001-LTB CLOSEOUT_HANDOFF section 2.2 #11"
+    },
+    {
+      "module": "app.routers.instrument.materials_physics_router",
+      "class": "superseded_duplicate",
+      "reason": "6 of 7 paths are served. Residue: /side-bending/compare is served nowhere.",
+      "owner": "maintenance, on Ross's retire decision",
+      "revisit_trigger": "Ross confirms the residue endpoint is expendable",
+      "source": "RSRA-001-LTB CLOSEOUT_HANDOFF section 2.2 #12"
+    },
+    {
+      "module": "app.routers.instrument.soundhole_router",
+      "class": "superseded_duplicate",
+      "reason": "3 of 3 paths are served by instrument_geometry/soundhole_router.",
+      "owner": "maintenance, on Ross's retire decision",
+      "revisit_trigger": "retire decision under ledger row 84",
+      "source": "RSRA-001-LTB CLOSEOUT_HANDOFF section 2.2 #13"
+    },
+    {
+      "module": "app.routers.instrument_geometry_router",
+      "class": "intentional",
+      "reason": "Monolith retained for reference after the split (business_manifest.py comment). CONS-08.",
+      "owner": "maintenance",
+      "revisit_trigger": "CONS-08 parity proof, then retire",
+      "source": "RSRA-001-LTB CLOSEOUT_HANDOFF section 2.2 #14"
+    },
+    {
+      "module": "app.routers.instruments.guitar.assets_router",
+      "class": "disconnected_feature",
+      "reason": "Asset path for models with files. The routers/instruments/guitar package is not mounted.",
+      "owner": "consolidation",
+      "revisit_trigger": "consolidation decision, ledger row 96",
+      "source": "RSRA-001-LTB CLOSEOUT_HANDOFF section 2.2 #15"
+    },
+    {
+      "module": "app.routers.instruments.guitar.registry_router",
+      "class": "disconnected_feature",
+      "reason": "/{model_id}/templates is served by cam/guitar/registry_cam_router; /spec, /geometry, /info and /smart/bundle are served nowhere.",
+      "owner": "consolidation",
+      "revisit_trigger": "consolidation decision, ledger row 96",
+      "source": "RSRA-001-LTB CLOSEOUT_HANDOFF section 2.2 #16"
+    },
+    {
+      "module": "app.routers.neck.neck_profile_export",
+      "class": "disconnected_feature",
+      "reason": "Would emit G-code through cam/neck. Governance docs call it guarded and compliant although it serves nothing.",
+      "owner": "consolidation",
+      "revisit_trigger": "consolidation decision, ledger row 96; it must pass readiness before it is mounted",
+      "source": "RSRA-001-LTB CLOSEOUT_HANDOFF section 2.2 #17"
+    },
+    {
+      "module": "app.middleware.route_analytics_middleware",
+      "class": "intentional",
+      "reason": "Mounted by app/main.py only when ENABLE_ROUTE_ANALYTICS is 1, true or yes. Off by default and in CI. Not in the audit's list of 17.",
+      "owner": "maintenance",
+      "revisit_trigger": "the switch is removed or its default changes",
+      "source": "PR-G reproduction on main c036c2e0",
+      "mounted_when_env": "ENABLE_ROUTE_ANALYTICS"
+    }
+  ]
+}
