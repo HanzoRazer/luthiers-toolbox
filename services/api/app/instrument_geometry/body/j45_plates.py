@@ -11,6 +11,7 @@ clearance stays 0.0 mm on the unchanged mould reference.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -36,6 +37,8 @@ _SPEC_NAME = "j45_brunel_v5_plate_design.json"
 # No bracing sheet was recovered in this checkout. A populated footprint
 # must name a pinned source hash; an empty set admits none.
 PINNED_BRACE_SOURCE_SHA256: frozenset[str] = frozenset()
+# hashlib.sha256(...).hexdigest() and the repository digest grammar.
+_SHA256_DIGEST = re.compile(r"^[0-9a-f]{64}$")
 
 
 @dataclass(frozen=True)
@@ -96,13 +99,35 @@ def refuse_mirrored_registration(mirrored: object) -> None:
         raise DatumContractError("mirrored_fixture", "registration is mirrored")
 
 
+def _require_bool_flag(value: object, plate: str, field: str) -> bool:
+    if value is True or value is False:
+        return value
+    raise DatumContractError("bad_variant", f"{plate} registration {field} is not a boolean")
+
+
+def _require_sha256(value: object, plate: str) -> str:
+    if not isinstance(value, str) or _SHA256_DIGEST.fullmatch(value) is None:
+        raise DatumContractError("bad_variant", f"{plate} registration source_sha256 format")
+    return value
+
+
 def _registration_check(block: dict, plate: str) -> None:
     check = block.get("registration_check") or {}
-    refuse_mirrored_registration(check.get("mirrored"))
-    if check.get("verified") is True and check.get("residuals_mm") is None:
+    verified = _require_bool_flag(check.get("verified"), plate, "verified")
+    mirrored = check.get("mirrored")
+    # Unverified records leave mirrored unset. A verified claim needs a boolean.
+    if verified is True or mirrored is not None:
+        mirrored = _require_bool_flag(mirrored, plate, "mirrored")
+    refuse_mirrored_registration(mirrored)
+    if verified is not True:
+        return
+    if check.get("residuals_mm") is None:
         raise DatumContractError("bad_variant", f"{plate} registration residuals missing")
-    if check.get("verified") is True and not check.get("source_sha256"):
-        raise DatumContractError("bad_variant", f"{plate} registration missing provenance")
+    digest = _require_sha256(check.get("source_sha256"), plate)
+    if digest not in PINNED_BRACE_SOURCE_SHA256:
+        raise DatumContractError(
+            "bad_variant", f"{plate} registration source_sha256 is not pinned"
+        )
 
 
 def _members(block: dict, expected: tuple[str, ...]) -> tuple[dict, ...]:

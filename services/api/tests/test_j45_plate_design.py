@@ -217,17 +217,98 @@ def test_a_footprint_from_an_unpinned_source_is_refused(
         resolve_plate_pair()
 
 
-def test_a_mirrored_registration_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    with pytest.raises(DatumContractError, match="mirrored"):
-        refuse_mirrored_registration(True)
-    record = _fresh_plate_record()
-    record["top"]["registration_check"]["mirrored"] = True
+def _verified_registration(record: dict, plate: str, source_sha256: object) -> dict:
+    check = record[plate]["registration_check"]
+    check["verified"] = True
+    check["mirrored"] = False
+    check["residuals_mm"] = {"neck_mm": 0.0, "centerline_mm": 0.0}
+    check["source_sha256"] = source_sha256
+    return record
+
+
+def _load_with_record(monkeypatch: pytest.MonkeyPatch, record: dict) -> None:
     monkeypatch.setattr(
         "app.instrument_geometry.body.j45_plates.load_plate_design_record",
         lambda: record,
     )
+
+
+@pytest.mark.parametrize("plate", ["top", "back"])
+def test_a_verified_registration_with_an_unpinned_digest_is_refused(
+    monkeypatch: pytest.MonkeyPatch, plate: str
+) -> None:
+    record = _verified_registration(_fresh_plate_record(), plate, "a" * 64)
+    _load_with_record(monkeypatch, record)
+    with pytest.raises(DatumContractError, match=rf"{plate} registration source_sha256 is not pinned"):
+        resolve_plate_pair()
+
+
+@pytest.mark.parametrize("plate", ["top", "back"])
+@pytest.mark.parametrize("source_sha256", ["not-a-digest", "a" * 63, "g" * 64, 1])
+def test_a_verified_registration_with_a_malformed_digest_is_refused(
+    monkeypatch: pytest.MonkeyPatch, plate: str, source_sha256: object
+) -> None:
+    record = _verified_registration(_fresh_plate_record(), plate, source_sha256)
+    _load_with_record(monkeypatch, record)
+    with pytest.raises(DatumContractError, match=rf"{plate} registration source_sha256 format"):
+        resolve_plate_pair()
+
+
+@pytest.mark.parametrize("plate", ["top", "back"])
+@pytest.mark.parametrize("value", ["true", 1, None])
+def test_verified_that_is_not_a_boolean_is_refused(
+    monkeypatch: pytest.MonkeyPatch, plate: str, value: object
+) -> None:
+    record = _fresh_plate_record()
+    record[plate]["registration_check"]["verified"] = value
+    _load_with_record(monkeypatch, record)
+    with pytest.raises(DatumContractError, match=rf"{plate} registration verified is not a boolean"):
+        resolve_plate_pair()
+
+
+@pytest.mark.parametrize("plate", ["top", "back"])
+@pytest.mark.parametrize("value", ["true", 1])
+def test_mirrored_that_is_not_a_boolean_is_refused(
+    monkeypatch: pytest.MonkeyPatch, plate: str, value: object
+) -> None:
+    record = _fresh_plate_record()
+    record[plate]["registration_check"]["mirrored"] = value
+    _load_with_record(monkeypatch, record)
+    with pytest.raises(DatumContractError, match=rf"{plate} registration mirrored is not a boolean"):
+        resolve_plate_pair()
+
+
+@pytest.mark.parametrize("plate", ["top", "back"])
+def test_a_verified_registration_with_unset_mirrored_is_refused(
+    monkeypatch: pytest.MonkeyPatch, plate: str
+) -> None:
+    record = _verified_registration(_fresh_plate_record(), plate, "a" * 64)
+    record[plate]["registration_check"]["mirrored"] = None
+    _load_with_record(monkeypatch, record)
+    with pytest.raises(DatumContractError, match=rf"{plate} registration mirrored is not a boolean"):
+        resolve_plate_pair()
+
+
+@pytest.mark.parametrize("plate", ["top", "back"])
+def test_a_mirrored_registration_is_refused(
+    monkeypatch: pytest.MonkeyPatch, plate: str
+) -> None:
+    with pytest.raises(DatumContractError, match="mirrored"):
+        refuse_mirrored_registration(True)
+    record = _fresh_plate_record()
+    record[plate]["registration_check"]["mirrored"] = True
+    _load_with_record(monkeypatch, record)
     with pytest.raises(DatumContractError, match="mirrored"):
         resolve_plate_pair()
+
+
+def test_the_unchanged_unverified_record_still_loads() -> None:
+    pair = resolve_plate_pair()
+    record = load_plate_design_record()
+    assert record["top"]["registration_check"]["verified"] is False
+    assert record["back"]["registration_check"]["verified"] is False
+    assert pair.top.complete is False
+    assert pair.back.complete is False
 
 
 @pytest.mark.parametrize("revision", ["brunel-2009-v4", "j45", "brunel-2009-v5-inset"])
