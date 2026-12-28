@@ -55,6 +55,9 @@ def planted_tree(tmp_path, monkeypatch):
     import check_manifest_discipline as discipline
 
     monkeypatch.setattr(discipline, "APP_ROOT", app_root)
+    switch_source = tmp_path / "main.py"
+    switch_source.write_text('ON = os.getenv("ZZ_SWITCH", "")\n')
+    monkeypatch.setattr(chk, "SWITCH_SOURCE", switch_source)
     return app_root
 
 
@@ -122,9 +125,55 @@ def test_env_gated_exception_is_not_stale_while_its_switch_is_on(planted_tree, t
     entries = [_entry(PLANTED), _entry(PLANTED_UNDER_CAM), _entry(MOUNTED, "intentional", mounted_when_env="ZZ_SWITCH")]
     path = _write(tmp_path, entries)
     monkeypatch.setenv("ZZ_SWITCH", "1")
-    assert chk.check(_app_serving(MOUNTED), path).passed
+    on = chk.check(_app_serving(MOUNTED), path)
+    assert on.passed and on.env_mounted == [MOUNTED]
+    # every entry is counted somewhere: 2 unmounted + 1 mounted by its switch = 3 in the file
+    assert len(on.accepted) + len(on.env_mounted) == len(entries)
+    assert "2 unmounted and listed" in chk.summary(on)
+    assert "1 listed and mounted by its env switch" in chk.summary(on)
     monkeypatch.delenv("ZZ_SWITCH")
-    assert not chk.check(_app_serving(MOUNTED), path).passed
+    off = chk.check(_app_serving(MOUNTED), path)
+    assert not off.passed and off.env_mounted == []
+
+
+def test_env_switch_the_app_never_reads_is_refused(planted_tree, tmp_path, monkeypatch):
+    """A made-up switch name that happens to be set must not keep a live module's entry alive."""
+    entries = [_entry(PLANTED), _entry(PLANTED_UNDER_CAM), _entry(MOUNTED, "intentional", mounted_when_env="ZZ_NOT_READ")]
+    monkeypatch.setenv("ZZ_NOT_READ", "1")
+    out = chk.check(_app_serving(MOUNTED), _write(tmp_path, entries))
+    assert not out.passed
+    assert any("ZZ_NOT_READ" in line and "not read" in line for line in out.stale)
+
+
+def test_the_real_env_switch_is_read_by_the_app():
+    assert chk.unknown_switches(chk.load_exceptions()) == []
+
+
+def test_endpoint_behind_partial_or_decorator_counts_for_its_own_module():
+    import functools
+
+    def handler():
+        return {}
+
+    handler.__module__ = "app.routers.zz_partial_owner"
+
+    @functools.wraps(handler)
+    def decorated():
+        return handler()
+
+    decorated.__module__ = "app.somewhere.decorators"
+    app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+    app.add_api_route("/partial", functools.partial(handler), methods=["GET"])
+    app.add_api_route("/decorated", functools.partial(decorated), methods=["GET"])
+    assert chk.live_endpoint_modules(app) == {"app.routers.zz_partial_owner"}
+
+
+def test_standalone_run_reports_a_startup_failure_instead_of_a_traceback(monkeypatch, capsys):
+    monkeypatch.setitem(sys.modules, "app.main", None)  # makes ``from app.main import app`` raise ImportError
+    monkeypatch.chdir(API_ROOT)
+    assert chk.main() == 2
+    printed = capsys.readouterr().out
+    assert "could not run" in printed and "ModuleNotFoundError" in printed and "OK" not in printed.split()
 
 
 def test_an_app_with_no_endpoints_is_an_error_not_a_list_of_every_router(planted_tree, tmp_path):

@@ -17,11 +17,17 @@ with a class, reason, owner and revisit trigger. A module that is unmounted and
 not listed fails. A listed module that is now live, or no longer exists, fails
 as stale. Nothing is mounted, removed or retired by this check.
 
+Limits, by design: ownership is per module, so a module with one mounted router
+and a second router nobody included counts as mounted. The router-file walk is
+static, so routes registered without a decorator or ``add_api_route`` call in
+the file are not seen as router files.
+
 Usage (from services/api):
     python ../../scripts/ci/check_unmounted_routers.py
 """
 from __future__ import annotations
 
+import functools
 import json
 import os
 import sys
@@ -32,6 +38,8 @@ from typing import Any, Dict, Iterable, List, Set
 REPO_ROOT = Path(__file__).resolve().parents[2]
 API_ROOT = REPO_ROOT / "services" / "api"
 EXCEPTIONS_PATH = Path(__file__).resolve().parent / "unmounted_router_exceptions.json"
+# An env switch named by an exception must be one the app really reads here.
+SWITCH_SOURCE = API_ROOT / "app" / "main.py"
 
 CLASSES = frozenset({"superseded_duplicate", "disconnected_feature", "intentional"})
 REQUIRED_FIELDS = ("module", "class", "reason", "owner", "revisit_trigger")
@@ -45,6 +53,7 @@ class Outcome:
     unexpected: List[str] = field(default_factory=list)   # unmounted, not listed
     stale: List[str] = field(default_factory=list)        # listed, but live or gone
     accepted: List[str] = field(default_factory=list)     # unmounted and listed
+    env_mounted: List[str] = field(default_factory=list)  # listed, live only because its switch is on
     by_class: Dict[str, int] = field(default_factory=dict)
 
     @property
@@ -75,10 +84,14 @@ def router_modules() -> Set[str]:
 
 
 def _unwrap(fn: Any) -> Any:
+    """The function behind decorators and ``functools.partial``, whose own module is ``functools``."""
     for _ in range(10):
-        if not hasattr(fn, "__wrapped__"):
+        if hasattr(fn, "__wrapped__"):
+            fn = fn.__wrapped__
+        elif isinstance(fn, functools.partial):
+            fn = fn.func
+        else:
             break
-        fn = fn.__wrapped__
     return fn
 
 
@@ -122,6 +135,16 @@ def _env_mounts(entry: Dict[str, str]) -> bool:
     return bool(name) and os.getenv(name, "").lower() in _TRUTHY
 
 
+def unknown_switches(exceptions: List[Dict[str, str]], source: Path | None = None) -> List[str]:
+    """Entries whose ``mounted_when_env`` names a variable the app's entry point never reads."""
+    text = Path(source or SWITCH_SOURCE).read_text(encoding="utf-8")
+    return [
+        f"{entry['module']}: mounted_when_env {entry['mounted_when_env']!r} is not read in {Path(source or SWITCH_SOURCE).name}"
+        for entry in exceptions
+        if entry.get("mounted_when_env") and f'"{entry["mounted_when_env"]}"' not in text
+    ]
+
+
 def evaluate(routers: Iterable[str], live: Iterable[str], exceptions: List[Dict[str, str]]) -> Outcome:
     routers, live = set(routers), set(live)
     listed = {entry["module"]: entry for entry in exceptions}
@@ -132,7 +155,9 @@ def evaluate(routers: Iterable[str], live: Iterable[str], exceptions: List[Dict[
         if module not in routers:
             out.stale.append(f"{module}: listed, but no such router module exists now")
         elif module in live:
-            if not _env_mounts(entry):
+            if _env_mounts(entry):
+                out.env_mounted.append(module)
+            else:
                 out.stale.append(f"{module}: listed, but it now serves live routes")
         else:
             out.accepted.append(module)
@@ -141,7 +166,10 @@ def evaluate(routers: Iterable[str], live: Iterable[str], exceptions: List[Dict[
 
 
 def check(app: Any, exceptions_path: Path = EXCEPTIONS_PATH) -> Outcome:
-    return evaluate(router_modules(), live_endpoint_modules(app), load_exceptions(exceptions_path))
+    exceptions = load_exceptions(exceptions_path)
+    out = evaluate(router_modules(), live_endpoint_modules(app), exceptions)
+    out.stale += unknown_switches(exceptions)
+    return out
 
 
 def describe(out: Outcome) -> List[str]:
@@ -152,22 +180,25 @@ def describe(out: Outcome) -> List[str]:
 
 def summary(out: Outcome) -> str:
     classes = ", ".join(f"{n} {name}" for name, n in sorted(out.by_class.items())) or "none"
-    return (
+    text = (
         f"{out.router_files} router modules, {out.live_modules} modules serve live routes; "
         f"{len(out.accepted)} unmounted and listed ({classes}); "
         f"{len(out.unexpected)} unmounted and not listed; {len(out.stale)} stale"
     )
+    if out.env_mounted:
+        text += f"; {len(out.env_mounted)} listed and mounted by its env switch"
+    return text
 
 
 def main() -> int:
     _ensure_paths()
     os.chdir(API_ROOT)
-    from app.main import app
-
     try:
+        from app.main import app
+
         out = check(app)
-    except (RuntimeError, ValueError, KeyError, OSError) as exc:
-        print(f"FAIL: unmounted-router check could not run: {exc}")
+    except Exception as exc:  # startup or check failure: a check that cannot run has not passed
+        print(f"FAIL: unmounted-router check could not run: {type(exc).__name__}: {exc}")
         return 2
     print(summary(out))
     for line in describe(out):
