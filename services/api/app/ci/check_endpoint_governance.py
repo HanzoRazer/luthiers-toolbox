@@ -3,20 +3,30 @@ from __future__ import annotations
 import sys
 from typing import Dict, List, Tuple
 
-from fastapi.routing import APIRoute
-
-from app.main import app
+from app.ci.manufacturing_output_walk import LiveRoute, walk_live
 from app.governance.endpoint_registry import ENDPOINT_REGISTRY, EndpointStatus, lookup_endpoint
 
 
-def main() -> int:
-    routes: List[APIRoute] = [r for r in app.routes if isinstance(r, APIRoute)]
+def collect_actual(app) -> Dict[Tuple[str, str], LiveRoute]:
+    """(method, path) -> live route, through nested routers (F001).
 
-    # Build set of (method, path_pattern) present in actual app
-    actual: Dict[Tuple[str, str], APIRoute] = {}
-    for r in routes:
-        for m in sorted(getattr(r, "methods") or []):
-            actual[(m.upper(), r.path)] = r
+    A plain loop over ``app.routes`` sees only top-level objects: 6 of 1,157
+    on FastAPI 0.137. An empty or partly unreadable table raises, because a
+    check that saw no routes has checked nothing.
+    """
+    live, unresolved = walk_live(app.routes)
+    if unresolved:
+        raise RuntimeError(f"route walk could not descend {len(unresolved)} node(s): {unresolved[:3]}")
+    if not live:
+        raise RuntimeError("route walk found 0 routes: nothing was checked")
+    return {(r.method.upper(), r.path): r for r in live}
+
+
+def main() -> int:
+    from app.main import app
+
+    actual = collect_actual(app)
+    print(f"[check_endpoint_governance] live routes seen: {len(actual)}")
 
     failures: List[str] = []
 

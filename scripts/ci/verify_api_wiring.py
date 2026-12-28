@@ -99,6 +99,47 @@ def check_router_imports(verbose: bool = False) -> CheckResult:
     return result
 
 
+def live_route_table(app: Any) -> Tuple[List[Any], List[str]]:
+    """Live routes through nested routers, plus reasons the table is not trustworthy.
+
+    F001: a plain loop over ``app.routes`` sees only top-level objects (10 of
+    1,157 on FastAPI 0.137). A non-empty problem list fails the gate: an empty
+    table, a node the walk cannot descend, or an operation OpenAPI documents
+    that the walk did not find.
+    """
+    from app.ci.manufacturing_output_walk import mounted_schemas, normalize_path, openapi_operations, walk_live
+
+    live, unresolved = walk_live(app.routes)
+    problems: List[str] = []
+    if not live:
+        problems.append("route walk found 0 routes: nothing was verified")
+    if unresolved:
+        where = ", ".join(f"{u.type_name} at '{u.prefix}'" for u in unresolved[:3])
+        problems.append(f"route walk could not read {len(unresolved)} node(s): {where}")
+    seen = {(r.method, r.path) for r in live}
+    # Each app is checked against its own document: the parent's does not list mounted routes.
+    documents = {"": app.openapi(), **mounted_schemas(app.routes)}
+    for mount, schema in sorted(documents.items()):
+        documented = {(m, normalize_path(mount + path)) for m, path in openapi_operations(schema)}
+        missed = sorted(documented - seen)
+        if missed:
+            owner = f"mounted app '{mount}'" if mount else "the app"
+            problems.append(f"{len(missed)} OpenAPI operation(s) of {owner} not found by the route walk, e.g. {missed[:3]}")
+    return live, problems
+
+
+# The only paths this script sends requests to. Discovery covers every route;
+# probing does not: a discovered handler may write, call out, or need real ids.
+# Add a path only if a GET to it is read-only, deterministic and needs no input.
+SAFE_PROBE_PATHS: Tuple[str, ...] = ("/health", "/api/health", "/docs", "/openapi.json")
+
+
+def safe_probe_targets(live: List[Any]) -> Tuple[List[str], List[str]]:
+    """Split the allowlist into paths the app serves by GET and paths it does not."""
+    served = {r.path for r in live if r.method == "GET"}
+    return [p for p in SAFE_PROBE_PATHS if p in served], [p for p in SAFE_PROBE_PATHS if p not in served]
+
+
 def check_app_startup(verbose: bool = False) -> Tuple[CheckResult, Any]:
     """Check that the FastAPI app starts without errors."""
     result = CheckResult(
@@ -115,8 +156,11 @@ def check_app_startup(verbose: bool = False) -> Tuple[CheckResult, Any]:
         result.message = "FastAPI app created successfully"
 
         # Count routes
-        route_count = len([r for r in app.routes if hasattr(r, 'methods')])
-        result.details.append(f"Total routes registered: {route_count}")
+        live, problems = live_route_table(app)
+        result.details.append(f"Total routes registered: {len(live)}")
+        if problems:
+            result.passed = False
+            result.message = "Route table could not be verified: " + "; ".join(problems)
 
     except Exception as e:
         result.passed = False
@@ -243,12 +287,7 @@ def check_critical_endpoints(app: Any, verbose: bool = False) -> CheckResult:
         client = TestClient(app, raise_server_exceptions=False)
 
         # Critical endpoints that should always work
-        critical_endpoints = [
-            ("GET", "/health", [200]),
-            ("GET", "/api/health", [200]),
-            ("GET", "/docs", [200]),
-            ("GET", "/openapi.json", [200]),
-        ]
+        critical_endpoints = [("GET", path, [200]) for path in SAFE_PROBE_PATHS]
 
         passed_count = 0
         failed_endpoints = []
@@ -307,28 +346,25 @@ def check_no_import_errors_in_routes(app: Any, verbose: bool = False) -> CheckRe
         from fastapi.testclient import TestClient
         client = TestClient(app, raise_server_exceptions=False)
 
-        # Get all GET routes from OpenAPI
-        schema = app.openapi()
-        paths = schema.get("paths", {})
+        # Discovery is complete (F001); probing is limited to SAFE_PROBE_PATHS.
+        live, problems = live_route_table(app)
+        if problems:
+            result.passed = False
+            result.message = "Route table could not be verified: " + "; ".join(problems)
+            return result
+        targets, absent = safe_probe_targets(live)
+        if absent:
+            result.passed = False
+            result.message = f"Safe-probe path(s) not served by the app: {absent}"
+            return result
+        discovered_get = len({r.path for r in live if r.method == "GET"})
 
         checked = 0
         errors = []
 
-        for path, methods in paths.items():
-            if "get" not in methods:
-                continue
-
-            # Skip paths with complex parameters
-            if "{" in path and "}" in path:
-                # Try with a dummy ID
-                test_path = path.replace("{", "").replace("}", "")
-                for param in ["run_id", "job_id", "id", "preset_id", "session_id"]:
-                    test_path = test_path.replace(param, "test-id-123")
-            else:
-                test_path = path
-
+        for path in targets:
             try:
-                response = client.get(test_path)
+                response = client.get(path)
                 checked += 1
 
                 # 500 errors often indicate import/wiring issues
@@ -346,10 +382,6 @@ def check_no_import_errors_in_routes(app: Any, verbose: bool = False) -> CheckRe
                 if "import" in str(e).lower():
                     errors.append(f"{path}: {e}")
 
-            # Limit checks to avoid timeout
-            if checked >= 50:
-                break
-
         if errors:
             result.passed = False
             result.message = f"{len(errors)} route(s) have import errors"
@@ -357,7 +389,10 @@ def check_no_import_errors_in_routes(app: Any, verbose: bool = False) -> CheckRe
             if len(errors) > 10:
                 result.details.append(f"... and {len(errors) - 10} more")
         else:
-            result.message = f"Checked {checked} routes, no import errors detected"
+            result.message = (
+                f"Probed {checked} allowlisted route(s) of {discovered_get} discovered GET paths, "
+                "no import errors detected"
+            )
 
     except Exception as e:
         result.message = f"Route health check skipped: {e}"
@@ -407,7 +442,7 @@ def run_verification(verbose: bool = False) -> WiringReport:
 
     # Gather stats
     if app:
-        report.total_routes = len([r for r in app.routes if hasattr(r, 'methods')])
+        report.total_routes = len(live_route_table(app)[0])
         try:
             from app.router_registry.manifest import ROUTER_MANIFEST
             report.total_routers = len(ROUTER_MANIFEST)

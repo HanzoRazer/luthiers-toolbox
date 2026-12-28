@@ -55,28 +55,37 @@ MVP_PREFIXES = [
 _IGNORED_METHODS = {"HEAD", "OPTIONS"}
 
 
-def collect_routes():
-    # Imported lazily so `--help`-style inspection of this file never triggers
-    # the (heavy) app import.
-    from app.main import app  # noqa: WPS433 (intentional local import)
+def collect_routes(app=None):
+    """One entry per live (method, path), through nested routers (F001).
 
-    routes = []
-    for r in app.routes:
-        path = getattr(r, "path", None)
-        if path is None:
-            continue
-        methods = sorted(
-            m for m in (getattr(r, "methods", None) or []) if m not in _IGNORED_METHODS
-        )
-        routes.append(
-            {
-                "path": path,
-                "methods": methods,
-                "name": getattr(r, "name", None),
-                "endpoint": getattr(getattr(r, "endpoint", None), "__module__", None),
-            }
-        )
-    return routes
+    The old loop over the top-level route objects saw 10 of 1,157 routes on
+    FastAPI 0.137, so every MVP assertion below ran against an almost empty
+    table. Raises when the walk is empty or cannot descend a node.
+    """
+    # Imported lazily so `--help`-style inspection of this file never triggers
+    # the (heavy) app import. Run as a script, only scripts/ is on sys.path.
+    if str(API_ROOT) not in sys.path:
+        sys.path.insert(0, str(API_ROOT))
+    from app.ci.manufacturing_output_walk import walk_live
+
+    if app is None:
+        from app.main import app  # noqa: WPS433 (intentional local import)
+
+    live, unresolved = walk_live(app.routes)
+    if unresolved:
+        raise RuntimeError(f"route walk could not descend {len(unresolved)} node(s): {unresolved[:3]}")
+    if not live:
+        raise RuntimeError("route walk found 0 routes: nothing can be asserted")
+    return [
+        {
+            "path": r.path,
+            "methods": [r.method],
+            "name": r.route_name or None,
+            "endpoint": getattr(r.endpoint, "__module__", None),
+        }
+        for r in live
+        if r.method not in _IGNORED_METHODS
+    ]
 
 
 def main() -> int:

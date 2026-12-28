@@ -1,0 +1,147 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "RSRA-PR-C-F001-ROUTE-WALKERS",
+  "title": "CI route walkers read the live route table (F001)",
+  "intent": "Three CI scripts counted routes with a plain loop over app.routes and saw 6 or 10 of 1,157. They now read the table through the existing walk_live, and an empty table is an error. CI tooling only: no route is mounted, removed or reordered.",
+  "change_type": "ci",
+  "behavior_change": "ci-route-walkers-see-nested-routers",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/rsra-pr-c-f001-route-walkers.json",
+      "scripts/ci/verify_api_wiring.py",
+      "services/api/app/ci/check_endpoint_governance.py",
+      "services/api/scripts/dump_and_assert_routes.py",
+      "services/api/tests/ci/__init__.py",
+      "services/api/tests/ci/test_no_naive_route_walk.py",
+      "services/api/tests/ci/test_route_walkers_see_nested_routes.py",
+      "services/api/app/ci/manufacturing_output_walk.py",
+      "services/api/app/ci/manufacturing_output_inventory.py",
+      "services/api/tests/test_manufacturing_output_inventory.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/rsra-pr-c-f001-route-walkers.json",
+      "scripts/ci/verify_api_wiring.py",
+      "services/api/app/ci/check_endpoint_governance.py",
+      "services/api/scripts/dump_and_assert_routes.py",
+      "services/api/tests/ci/__init__.py",
+      "services/api/tests/ci/test_no_naive_route_walk.py",
+      "services/api/tests/ci/test_route_walkers_see_nested_routes.py",
+      "services/api/app/ci/manufacturing_output_walk.py",
+      "services/api/app/ci/manufacturing_output_inventory.py",
+      "services/api/tests/test_manufacturing_output_inventory.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "verify_api_wiring.py, check_endpoint_governance.py and dump_and_assert_routes.py read routes through app.ci.manufacturing_output_walk.walk_live. Each fails on a zero-route table or a node the walk cannot descend; the wiring gate also fails when OpenAPI documents an operation the walk did not find. A new AST detector test forbids raw app.routes use in CI tooling. Review follow-up (order of 2026-12-27 on head 37544b60): the shared walker now descends app.mount(); verify_api_wiring.py sends requests only to SAFE_PROBE_PATHS (/health, /api/health, /docs, /openapi.json) and no longer to discovered GET routes or made-up ids. Second review follow-up (tests only): tests/test_manufacturing_output_inventory.py no longer calls a path=None container a mount, and gains real starlette Mount tests. No walker code changed in this follow-up.",
+    "why_not_redundant": "On FastAPI 0.137.2 included routers are wrapper objects. Measured on main c036c2e0: check_endpoint_governance saw 6 routes, verify_api_wiring and dump_and_assert_routes saw 10, the app serves 1,157 (1,143 distinct method+path; 2 are websockets). The wiring gate printed 'Total Routes: 10' and passed. No test covered this.",
+    "what_did_not_change": "app/main.py, every router, every manifest, the route table itself. walk_live is reused unchanged. check_route_conflicts.py (still 'No conflicts among 0 routes'), the routing-truth endpoint and workflow, scripts/governance/check_routing_truth.py and scripts/generate_api_contract.py are NOT repaired here; the last two are listed in the detector's KNOWN table as not repaired. metrics/live_routes.json is not regenerated. No workflow file, baseline or ledger row is changed. Follow-up: no production route registration changed; the real app has no app.mount() today, so every real-app count is unchanged. Wiring verification stays a non-required check."
+  },
+  "verification": {
+    "commands_run": [
+      "Base origin/main c036c2e003c1f4d1d178fcfb8359e40d4f37d4c3. Prior-work check: no open PR, no unmerged branch touching these files; backlog design PR-03 (TH-02) plans a wider repair of the same class and is unbuilt.",
+      "Before, on main (services/api, py -3.11): isinstance APIRoute 6; hasattr methods 10; path not None 10; walk_live 1157; iter_route_contexts 1157; OpenAPI operations 1137.",
+      "Before: verify_api_wiring.py -> 'Total Routes: 10', PASS, rc 0. After: 'Total routes registered: 1157', all six checks PASS, rc 0.",
+      "Before: python -m app.ci.check_endpoint_governance -> 16 failures against a 6-route table, rc 2. After: 'live routes seen: 1143', 9 failures, rc 2: seven /api/rmos/workflow-sessions operations, PATCH /api/rmos/runs/{run_id}/meta, and legacy POST /feasibility and POST /toolpaths. Recorded, not fixed.",
+      "Before: python scripts/dump_and_assert_routes.py -> ModuleNotFoundError: No module named 'app'. After: total_routes 1157, collision_count 14, mvp_problems [], rc 0. The tracked metrics/live_routes.json it rewrites was restored, not committed.",
+      "Negative control: with the three script fixes reverse-applied, tests/ci/test_no_naive_route_walk.py -> 2 failed, 12 passed, naming check_endpoint_governance.py:13, verify_api_wiring.py:118 and :410, dump_and_assert_routes.py:64. With the fixes: all pass.",
+      "py -3.11 -m pytest tests/ci -q --no-cov -> 21 passed.",
+      "ci/file_size_gate.py OK; ci/router_count_gate.py 253 files / 1228 decorators (baseline equal); app.ci.check_file_sizes OK; app.ci.check_complexity OK; app.ci.check_bare_except OK.",
+      "Follow-up reproduction at head 37544b60: a FastAPI sub-app mounted with app.mount('/mounted', sub) answers GET /mounted/probe 200 and GET /mounted/inner/deep 200; walk_live returned only ('GET','/top') and unresolved == []. The mount was dropped without a report.",
+      "After: walk_live returns GET /mounted/probe (mount '/mounted') and GET /mounted/inner/deep/{x} (mount '/mounted/inner'); a Starlette app mounted on an included router is walked with its full prefix; StaticFiles is listed by walk_mounts as non_api and is not a failure; WSGIMiddleware is reported as UnresolvedRoute('Mount[WSGIMiddleware]', '/legacy').",
+      "Real app, before -> after the follow-up (unchanged, it has no mounts): manufacturing_output_inventory --check 'OK candidates=242 live=1157 naive=10' -> same; check_endpoint_governance 'live routes seen: 1143' -> same; dump_and_assert_routes total_routes 1157, mvp_problems [] -> same; verify_api_wiring Total Routes 1157, all checks PASS -> same.",
+      "Probing, before -> after: 'Checked 50 routes' (the first 50 discovered GET paths, with ids replaced by 'test-id-123') -> 'Probed 4 allowlisted route(s) of 576 discovered GET paths'. Test: handlers at /api/jobs/purge, /api/jobs/{job_id}/cancel and mounted /mounted/danger are discovered and receive 0 requests; /health receives 2 (one per probing check).",
+      "pytest tests/ci -q --no-cov: 32 passed (was 21). pytest -k 'manufacturing_output or inventory_walk or output_walk': 52 passed, 2 skipped. Negative control: with the walker file restored to 37544b60, test_route_walkers_see_nested_routes.py gives 12 failed, 6 passed.",
+      "Completeness test for the review's High finding (real-app comparison has no mount): on an app with a real starlette Mount (non-null path) and a mount inside it, the walk equals the set built independently from each app's own OpenAPI document plus its docs routes, joined by hand with the mount prefixes; every walked GET answers 200 over HTTP and an undeclared path under the mount answers 404. 10 of 10 routes under /mounted are walked. The walker at 37544b60 on the same app: 0 of 10, unresolved == []. pytest tests/ci: 33 passed.",
+      "Second review follow-up. The four findings were written against 37544b600. At head 943c12dcd three were already closed by d0c57185c/8547a32dd: the walker descends real Mounts (non-null path) and carries the prefix; tests/ci/test_route_walkers_see_nested_routes.py builds real mounted FastAPI sub-apps, a mount in a mount, and an unreadable WSGI mount reported unresolved. Re-checked by hand with Mount(routes=...), nested Mount, mounted Starlette app, and a mount with no route list.",
+      "Remaining finding closed here: the synthetic _Mount (path = None) in tests/test_manufacturing_output_inventory.py. Control: the walker as of 37544b600 returns ([], []) for [Mount('/files', routes=[Route('/a')])]: nothing found, nothing reported; the current walker returns GET /files/a.",
+      "py -3.11 -m pytest tests/test_manufacturing_output_inventory.py tests/ci/test_route_walkers_see_nested_routes.py tests/ci/test_no_naive_route_walk.py -q --no-cov: 48 passed.",
+      "Third review follow-up (tests only). tests/test_manufacturing_output_inventory.py now also covers, with real objects: app.mount() of a FastAPI sub-app that mounts another FastAPI app beside an included router (prefixes /mounted and /mounted/inner; the included router keeps mount ''), a StaticFiles mount (known non-API, not a failure, no routes) and a WSGIMiddleware mount (reported unresolved as Mount[WSGIMiddleware] at /legacy). py -3.11 -m pytest tests/test_manufacturing_output_inventory.py tests/ci/test_route_walkers_see_nested_routes.py tests/ci/test_no_naive_route_walk.py -q --no-cov: 50 passed."
+    ]
+  },
+  "files": [
+    {
+      "path": "scripts/ci/verify_api_wiring.py",
+      "intent": "New live_route_table(app): routes through walk_live, plus the reasons the table cannot be trusted (0 routes, an undescended node, an OpenAPI operation the walk missed). App Startup fails on any such reason. Route totals and the route-import-health sample use it.",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "scripts/ci/verify_api_wiring.py"
+      ]
+    },
+    {
+      "path": "services/api/app/ci/check_endpoint_governance.py",
+      "intent": "collect_actual(app) reads routes through walk_live and raises on an empty or partly unreadable table. The app import moves inside main() so the collector can be tested on a small app. Not run in CI.",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "services/api/app/ci/check_endpoint_governance.py"
+      ]
+    },
+    {
+      "path": "services/api/scripts/dump_and_assert_routes.py",
+      "intent": "collect_routes(app=None) reads routes through walk_live, one entry per live method+path, and raises on an empty table. Adds services/api to sys.path so the documented command runs. Not run in CI.",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "services/api/scripts/dump_and_assert_routes.py"
+      ]
+    },
+    {
+      "path": "services/api/tests/ci/__init__.py",
+      "intent": "Package marker for the new tests/ci directory.",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "services/api/tests/ci/__init__.py"
+      ]
+    },
+    {
+      "path": "services/api/tests/ci/test_no_naive_route_walk.py",
+      "intent": "New detector: fails when CI tooling under app/ci, scripts or services/api/scripts uses app.routes other than as a walk_live / iter_route_contexts argument. Four listed exceptions with reasons; a stale exception fails.",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "services/api/tests/ci/test_no_naive_route_walk.py"
+      ]
+    },
+    {
+      "path": "services/api/tests/ci/test_route_walkers_see_nested_routes.py",
+      "intent": "New: each repaired collector sees a planted route two routers deep that the old loop misses; zero routes is an error; a blinded walk is reported; on the mounted app the walk equals FastAPI's own iterator.",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "services/api/tests/ci/test_route_walkers_see_nested_routes.py"
+      ]
+    },
+    {
+      "path": "services/api/app/ci/manufacturing_output_walk.py",
+      "intent": "Shared walker: app.mount() sub-apps are descended before the leaf case, prefixes accumulate through nested mounts, an unreadable mount is reported with its prefix and app type, a known non-API mount (StaticFiles) is listed apart. LiveRoute gains mount (default ''). New walk_mounts, mounted_schemas; reconcile checks mounted routes against the child document, never the parent.",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "services/api/app/ci/manufacturing_output_walk.py"
+      ]
+    },
+    {
+      "path": "services/api/app/ci/manufacturing_output_inventory.py",
+      "intent": "Passes mounted_schemas to reconcile and names unresolved nodes (type and prefix) instead of only counting them.",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "services/api/app/ci/manufacturing_output_inventory.py"
+      ]
+    },
+    {
+      "path": "services/api/tests/test_manufacturing_output_inventory.py",
+      "intent": "Review follow-up: the synthetic fixture with path = None is renamed _PathlessGroup and says it is not the shape of app.mount(). Two new tests use real starlette Mount objects (non-null path): Mount(routes=...), a Mount inside a Mount, a mounted Starlette app, and a Mount over a bare ASGI callable, which must be reported unresolved.",
+      "risk": "low",
+      "behavior_change": "tests only",
+      "scan_targets": [
+        "services/api/tests/test_manufacturing_output_inventory.py"
+      ]
+    }
+  ]
+}
