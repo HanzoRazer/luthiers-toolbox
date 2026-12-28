@@ -1,0 +1,92 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "RSRA-PR-G-F052-UNMOUNTED-ROUTER-CHECK",
+  "title": "Wiring verification reports router modules that serve no live route (F052)",
+  "intent": "No CI check could see a router module that is not mounted; 17 existed unnoticed, including the dead simulation copy two outside reviews read by mistake. Add the check to the existing wiring verification, with a reviewed exception list. Advisory: the wiring-verification job is not a required check and this PR does not make it one. Nothing is mounted, deleted or retired.",
+  "change_type": "ci",
+  "behavior_change": "wiring-verification-unmounted-router-check",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/rsra-pr-g-f052-unmounted-router-check.json",
+      "scripts/ci/check_unmounted_routers.py",
+      "scripts/ci/unmounted_router_exceptions.json",
+      "scripts/ci/verify_api_wiring.py",
+      "services/api/tests/ci/__init__.py",
+      "services/api/tests/ci/test_unmounted_router_check.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/rsra-pr-g-f052-unmounted-router-check.json",
+      "scripts/ci/check_unmounted_routers.py",
+      "scripts/ci/unmounted_router_exceptions.json",
+      "scripts/ci/verify_api_wiring.py",
+      "services/api/tests/ci/__init__.py",
+      "services/api/tests/ci/test_unmounted_router_check.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "verify_api_wiring.py gains one check. It compares every app module that declares a route with the modules that own an endpoint in the mounted app. The difference must equal the exception file. 18 entries are seeded.",
+    "why_not_redundant": "check_manifest_discipline checks manifest membership for net-new files only; its prefix allowlist (app.cam.routers, app.routers.instrument_geometry) and 103-entry baseline absorb unmounted modules. verify_api_wiring looked only at manifest routers. Reproduced on main c036c2e0: 269 router modules, 18 serve no live route, and both existing checks pass.",
+    "what_did_not_change": "No router is mounted, deleted, moved or edited. No manifest, no manifest-discipline baseline, KNOWN_AGGREGATOR_PKGS unchanged. No workflow file: api_wiring_gate.yml is untouched and wiring-verification is still not a required status check. No ledger row. The exception classes are the audit's evidence-based classes, not owner decisions."
+  },
+  "verification": {
+    "commands_run": [
+      "Base origin/main c036c2e003c1f4d1d178fcfb8359e40d4f37d4c3. Prior-work check: no open PR or unmerged branch adds these files. Built on main, not on PR-C (#595): the check calls walk_live directly. The handoff ordered G after C; they touch different hunks of verify_api_wiring.py.",
+      "Reproduction on main: 269 router modules; 253 modules own a live endpoint; 18 router modules own none. 17 are the audit's list, unchanged since 2026-12-09. The 18th, app.middleware.route_analytics_middleware, is mounted by app/main.py:181,269 only when ENABLE_ROUTE_ANALYTICS is set.",
+      "python ../../scripts/ci/check_unmounted_routers.py: '269 router modules, 253 modules serve live routes; 18 unmounted and listed (7 disconnected_feature, 2 intentional, 9 superseded_duplicate); 0 unmounted and not listed; 0 stale', OK, rc 0. With ENABLE_ROUTE_ANALYTICS=1: 254 live, 17 listed, 0 stale, OK.",
+      "python ../../scripts/ci/verify_api_wiring.py: 7 checks PASS including 'Unmounted Router Modules', rc 0. (It still prints 'Total Routes: 10' on this branch; that is F001, fixed in #595.)",
+      "pytest tests/ci/test_unmounted_router_check.py -q --no-cov: 15 passed. Planted app/routers/zz_planted_router.py and app/cam/routers/zz_planted_cam_router.py are both reported although check_manifest_discipline.aggregator_covered() accepts the second; a mounted control two routers deep is not reported; a listed exception passes; an entry for a live module and for a missing module each fail as stale; an app with no endpoints raises; removing one seeded entry makes the real tree fail naming that module.",
+      "check_manifest_discipline.py --require-baseline --fail-on-healed: OK (baseline 103 unchanged). ci/file_size_gate.py OK; ci/router_count_gate.py 1228 = baseline; app.ci.check_file_sizes, check_complexity, check_bare_except OK.",
+      "Review follow-up (line-by-line risk assessment of 0312529fb; four claims reproduced first). (1) A listed module mounted by its env switch was counted nowhere: now Outcome.env_mounted and a summary clause, so accepted + env_mounted equals the file's entry count. (2) mounted_when_env accepted any variable name: now the name must be read in app/main.py or the entry is stale. (3) functools.partial endpoints were attributed to module 'functools': _unwrap follows .func. (4) Standalone run printed a traceback when app.main failed to import: now 'FAIL: ... could not run', rc 2. Same six files; no workflow, router, manifest or baseline change; still advisory."
+    ]
+  },
+  "files": [
+    {
+      "path": "scripts/ci/check_unmounted_routers.py",
+      "intent": "New. Router files (the existing check_manifest_discipline.find_router_files walk) minus modules that own a live endpoint (walk_live). An unmounted module not in the exception file fails; an entry that is live or gone fails as stale. Raises when the app has no endpoints.",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "scripts/ci/check_unmounted_routers.py"
+      ]
+    },
+    {
+      "path": "scripts/ci/unmounted_router_exceptions.json",
+      "intent": "New. 18 entries with class, reason, owner, revisit trigger and source: the audit's 17 (9 superseded_duplicate, 7 disconnected_feature, 1 intentional) and the env-gated route analytics router (intentional).",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "scripts/ci/unmounted_router_exceptions.json"
+      ]
+    },
+    {
+      "path": "scripts/ci/verify_api_wiring.py",
+      "intent": "New check 'Unmounted Router Modules' (check 3b) that calls the module above. A check that cannot run does not pass.",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "scripts/ci/verify_api_wiring.py"
+      ]
+    },
+    {
+      "path": "services/api/tests/ci/__init__.py",
+      "intent": "Package marker for the new tests/ci directory.",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "services/api/tests/ci/__init__.py"
+      ]
+    },
+    {
+      "path": "services/api/tests/ci/test_unmounted_router_check.py",
+      "intent": "New. Planted unmounted routers (one under app/cam/routers), mounted control, listed exception, stale entries, env-gated entry, empty app, entry validation, and the real tree.",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "services/api/tests/ci/test_unmounted_router_check.py"
+      ]
+    }
+  ]
+}

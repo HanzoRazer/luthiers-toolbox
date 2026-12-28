@@ -400,6 +400,29 @@ def check_no_import_errors_in_routes(app: Any, verbose: bool = False) -> CheckRe
     return result
 
 
+def check_unmounted_router_modules(app: Any, verbose: bool = False) -> CheckResult:
+    """F052: every router module serves a live route, or is a listed exception."""
+    result = CheckResult(name="Unmounted Router Modules", passed=True, message="", details=[])
+    if app is None:
+        result.passed = False
+        result.message = "Cannot check router mounts: app not available"
+        return result
+    try:
+        sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+        import check_unmounted_routers as unmounted
+
+        outcome = unmounted.check(app)
+        result.passed = outcome.passed
+        result.message = unmounted.summary(outcome)
+        result.details = unmounted.describe(outcome)
+        if verbose:
+            result.details += [f"listed: {module}" for module in outcome.accepted]
+    except Exception as e:  # a check that cannot run has not passed
+        result.passed = False
+        result.message = f"Unmounted-router check could not run: {type(e).__name__}: {e}"
+    return result
+
+
 def run_verification(verbose: bool = False) -> WiringReport:
     """Run all wiring verification checks."""
     report = WiringReport()
@@ -418,6 +441,12 @@ def run_verification(verbose: bool = False) -> WiringReport:
 
     # Check 3: OpenAPI generation
     result = check_openapi_generation(app, verbose)
+    report.checks.append(result)
+    if not result.passed:
+        report.passed = False
+
+    # Check 3b: Router modules that serve no live route (F052)
+    result = check_unmounted_router_modules(app, verbose)
     report.checks.append(result)
     if not result.passed:
         report.passed = False
