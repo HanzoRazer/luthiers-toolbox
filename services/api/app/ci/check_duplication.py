@@ -18,7 +18,12 @@ Exit codes:
     0 = OK (duplicates under threshold)
     1 = Too many duplicates
     2 = The scan cannot be trusted: no ``app`` package under the root, zero
-        files scanned, or more unparseable files than ``--max-unparseable``
+        files found, zero files parsed (every file found was unparseable,
+        whatever ``--max-unparseable`` allows), or more unparseable files than
+        ``--max-unparseable``
+
+Counts: ``files`` is how many were found, ``parsed`` how many were read and
+measured, ``unparseable`` the rest. ``files = parsed + unparseable``.
 """
 from __future__ import annotations
 
@@ -54,6 +59,11 @@ class Scan:
     excluded: int = 0
     unparseable: List[str] = field(default_factory=list)
     duplicates: Dict[str, List[Dict[str, Any]]] = field(default_factory=dict)
+
+    @property
+    def parsed(self) -> int:
+        """Files read and parsed. An empty or comment-only file counts: it was measured."""
+        return self.files - len(self.unparseable)
 
 
 def default_root() -> Path:
@@ -169,7 +179,8 @@ def calculate_stats(duplicates: Dict[str, List[Dict[str, Any]]]) -> Dict[str, An
 
 def summary_line(result: Scan, groups: int, threshold: int) -> str:
     return (
-        f"root={result.root.as_posix()} files={result.files} excluded={result.excluded} "
+        f"root={result.root.as_posix()} files={result.files} parsed={result.parsed} "
+        f"excluded={result.excluded} "
         f"unparseable={len(result.unparseable)} groups={groups} threshold={threshold}"
     )
 
@@ -178,6 +189,12 @@ def trust_problem(result: Scan, max_unparseable: Optional[int]) -> Optional[str]
     """Why this scan must not be reported as a pass, or None."""
     if result.files == 0:
         return f"scanned 0 files under {result.root.as_posix()}"
+    if result.parsed == 0:
+        # Not capped by --max-unparseable: a scan that read nothing measured nothing.
+        return (
+            f"parsed 0 of {result.files} files under {result.root.as_posix()}: "
+            f"every file found is unparseable: {', '.join(result.unparseable)}"
+        )
     if max_unparseable is not None and len(result.unparseable) > max_unparseable:
         return (
             f"{len(result.unparseable)} unparseable file(s) exceeds "
@@ -245,6 +262,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     scan_info = {
         "root": root.as_posix(),
         "files": result.files,
+        "parsed": result.parsed,
         "excluded": result.excluded,
         "unparseable": result.unparseable,
         "groups": stats["clone_groups"],

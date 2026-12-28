@@ -22,7 +22,9 @@ from app.ci import check_duplication as dup
 
 API_ROOT = Path(__file__).resolve().parents[2]
 REPO_ROOT = API_ROOT.parents[1]
-SUMMARY = re.compile(r"^root=(\S+) files=(\d+) excluded=(\d+) unparseable=(\d+) groups=(\d+) threshold=(\d+)$", re.M)
+SUMMARY = re.compile(
+    r"^root=(\S+) files=(\d+) parsed=(\d+) excluded=(\d+) unparseable=(\d+) groups=(\d+) threshold=(\d+)$", re.M
+)
 
 FUNC = '''def {name}(a, b):
     total = 0
@@ -110,6 +112,48 @@ def test_zero_files_is_exit_2_not_ok(tmp_path, capsys):
     assert code == 2 and "scanned 0 files" in data["error"] and data["passed"] is False
 
 
+# A scan that found files but could read none of them measured nothing either.
+@pytest.mark.parametrize("cap", [(), ("--max-unparseable", "2"), ("--max-unparseable", "99")])
+def test_all_files_unparseable_is_exit_2_not_ok(tmp_path, capsys, cap):
+    root = tmp_path / "bad"
+    (root / "app").mkdir(parents=True)
+    (root / "app" / "a.py").write_text("def a(:\n")
+    (root / "app" / "b.py").write_text("class B(\n")
+
+    code, out = _run_main(capsys, "--root", str(root), *cap)
+    assert code == 2, out
+    assert "FAIL: parsed 0 of 2 files" in out and "OK:" not in out
+    assert "files=2 parsed=0 excluded=0 unparseable=2 groups=0" in out
+    assert "scanned 0 files" not in out, "found-but-unparsed must not read as nothing-found"
+
+    code, data = _run_json(capsys, "--root", str(root), *cap)
+    assert code == 2 and data["passed"] is False
+    assert "parsed 0 of 2 files" in data["error"]
+    assert (data["files"], data["parsed"], data["unparseable"]) == (2, 0, ["app/a.py", "app/b.py"])
+
+
+def test_all_unparseable_cli_exits_2(tmp_path):
+    root = tmp_path / "bad"
+    (root / "app").mkdir(parents=True)
+    (root / "app" / "a.py").write_text("def a(:\n")
+    for extra in ([], ["--json"]):
+        proc = _subprocess(["-m", "app.ci.check_duplication", "--root", str(root), *extra], tmp_path)
+        assert proc.returncode == 2, proc.stdout + proc.stderr
+        assert "parsed 0 of 1 files" in proc.stdout and "OK:" not in proc.stdout
+
+
+# Control: an empty or comment-only file is valid Python and counts as parsed.
+def test_empty_and_comment_only_files_are_parsed_and_pass(tmp_path, capsys):
+    root = tmp_path / "quiet"
+    (root / "app").mkdir(parents=True)
+    (root / "app" / "__init__.py").write_text("")
+    (root / "app" / "notes.py").write_text("# nothing here yet\n")
+
+    code, data = _run_json(capsys, "--root", str(root))
+    assert code == 0 and data["passed"] is True
+    assert (data["files"], data["parsed"], data["unparseable"], data["groups"]) == (2, 2, [], 0)
+
+
 def test_root_without_app_package_is_exit_2(tmp_path, capsys):
     (tmp_path / "lonely.py").write_text(FUNC.format(name="lonely"))
     code, out = _run_main(capsys, "--root", str(tmp_path))
@@ -124,11 +168,11 @@ def test_root_and_counts_are_reported(tmp_path, capsys):
     match = SUMMARY.search(out)
     assert code == 0 and match, out
     assert Path(match.group(1)) == root.resolve()
-    assert [int(g) for g in match.groups()[1:]] == [3, 0, 0, 0, 7]
+    assert [int(g) for g in match.groups()[1:]] == [3, 3, 0, 0, 0, 7]
 
     code, data = _run_json(capsys, "--root", str(root))
-    assert {"root", "files", "excluded", "unparseable", "groups", "stats", "threshold", "passed"} <= set(data)
-    assert (data["files"], data["excluded"], data["unparseable"], data["groups"]) == (3, 0, [], 0)
+    assert {"root", "files", "parsed", "excluded", "unparseable", "groups", "stats", "threshold", "passed"} <= set(data)
+    assert (data["files"], data["parsed"], data["excluded"], data["unparseable"], data["groups"]) == (3, 3, 0, [], 0)
 
 
 # 5 and 6: a planted duplicate is found; the same tree without it is clean.
@@ -167,7 +211,7 @@ def test_unparseable_files_are_listed_and_can_be_capped(tmp_path, capsys):
     root = _tree(tmp_path)
     (root / "app" / "broken.py").write_text("def broken(:\n")
     code, out = _run_main(capsys, "--root", str(root))
-    assert code == 0 and "unparseable=1" in out and "app/broken.py" in out
+    assert code == 0 and "files=4 parsed=3 " in out and "unparseable=1" in out and "app/broken.py" in out
 
     code, out = _run_main(capsys, "--root", str(root), "--max-unparseable", "1")
     assert code == 0
