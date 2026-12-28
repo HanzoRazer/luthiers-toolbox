@@ -315,7 +315,13 @@ export function buildPrompt(input: { orderId: string; title: string; brief: stri
   const sources = input.order?.sources ?? [];
   const sourceText = sources.length
     ? sources
-        .map((source) => `### ${source.location}${source.truncated ? " (excerpt; read the full source)" : ""}\n\n${source.excerpt}`)
+        .map((source) => {
+          const quoted = source.excerpt
+            .split("\n")
+            .map((line) => `> ${line}`.trimEnd())
+            .join("\n");
+          return `### ${source.location}${source.truncated ? " (excerpt; read the full source)" : ""}\n\n${quoted}`;
+        })
         .join("\n\n")
     : "None. The requester described this in chat.";
   return [

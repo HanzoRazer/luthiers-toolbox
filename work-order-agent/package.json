@@ -5,7 +5,8 @@
   "description": "Executes luthiers-toolbox work orders and fixes code issues through Cursor cloud agents",
   "scripts": {
     "check": "tsc --noEmit",
-    "dev": "agent-sdk dev"
+    "dev": "agent-sdk dev",
+    "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@grok/agent-sdk": "^0.8.8",

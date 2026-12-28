@@ -4,6 +4,20 @@ Agent SDK project (`@grok/agent-sdk`). This file is
 for coding agents editing the project. The served agent's prompt is
 `bot/instructions.md`.
 
+## Purpose
+
+This agent takes a luthiers-toolbox work order, GitHub issue, or chat
+description and starts one Cursor cloud agent on `main` to do the work and
+open a pull request.
+
+- `bot/channels/github.ts` gives the tools read-only access to the
+  repository. It ignores every GitHub event.
+- `execute_work_order` is the only launch path and needs human approval.
+  Keep the cloud extension's own `launch` tool disabled.
+- `bot/skills/repo-rules.md` is sent with every launch. Keep it consistent
+  with the root `AGENTS.md`.
+- Run `npm test` for the lookup and prompt tests in `tests/`.
+
 ## Loop
 
 ```bash
