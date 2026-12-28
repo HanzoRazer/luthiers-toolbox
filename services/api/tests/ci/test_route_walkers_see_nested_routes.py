@@ -215,6 +215,46 @@ def test_walker_sees_routes_under_a_mount_and_a_nested_mount():
     assert [(m.prefix, m.kind) for m in walk_mounts(app.routes)] == [("/mounted", "api"), ("/mounted/inner", "api")]
 
 
+@pytest.mark.allow_missing_request_id  # toy apps have no request-id middleware
+def test_walk_of_a_mounted_app_is_complete_against_two_independent_sources():
+    """Not only "the planted route is present": the whole table, checked two ways.
+
+    The real-app comparison above cannot cover this, because the real app has no
+    app.mount(). Here the app does, and the walk must equal (1) the routes each
+    app declares on itself, joined by hand with the mount prefixes, and (2) what
+    the server actually answers over HTTP.
+    """
+    from fastapi.testclient import TestClient
+    from starlette.routing import Mount
+
+    from app.ci.manufacturing_output_walk import walk_live
+
+    app = _mounted_app()
+    live, unresolved = walk_live(app.routes)
+    walked = {(r.method, r.path) for r in live}
+    assert unresolved == []
+
+    # (1) declared: each app's own OpenAPI document plus its own docs routes, prefixed by hand
+    mounts = {m.path: m.app for m in app.routes if isinstance(m, Mount)}
+    assert list(mounts) == ["/mounted"], "the fixture must contain a real starlette Mount with a non-null path"
+    sub = mounts["/mounted"]
+    inner = {m.path: m.app for m in sub.routes if isinstance(m, Mount)}["/inner"]
+    declared = set()
+    for prefix, each in (("", app), ("/mounted", sub), ("/mounted/inner", inner)):
+        for path, operations in each.openapi()["paths"].items():
+            declared |= {(verb.upper(), prefix + path) for verb in operations}
+        declared |= {("GET", prefix + p) for p in ("/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json")}
+    assert walked == declared, f"missing {sorted(declared - walked)}; extra {sorted(walked - declared)}"
+
+    # (2) served: every walked GET answers; a path under the mount that nobody declared does not
+    client = TestClient(app)
+    for method, path in sorted(walked):
+        if method == "GET":
+            assert client.get(path.replace("{item}", "7")).status_code == 200, path
+    assert client.get("/mounted/not-declared").status_code == 404
+    assert len([1 for _, path in walked if path.startswith("/mounted")]) == 10
+
+
 def test_all_three_collectors_see_the_mounted_route(wiring, dump):
     app = _mounted_app()
     assert {MOUNTED, DEEP, PLANTED} <= set(collect_actual(app))
