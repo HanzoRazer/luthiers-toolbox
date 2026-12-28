@@ -1,0 +1,74 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "RSRA-PR-F-F051-DUPLICATION-DETECTOR",
+  "title": "Duplication detector scans the real tree and cannot pass on an empty scan (F051)",
+  "intent": "The CI duplication step has scanned 0 files and printed 'OK: 0 clone groups' since 2026-09-24. Make the detector measure services/api from any working directory and step order, report what it scanned, and exit 2 when it scanned nothing. Threshold stays 100. The step stays advisory.",
+  "change_type": "ci",
+  "behavior_change": "duplication-detector-root-exclusion-reporting",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/rsra-pr-f-f051-duplication-detector.json",
+      "services/api/app/ci/check_duplication.py",
+      "services/api/tests/ci/__init__.py",
+      "services/api/tests/ci/test_check_duplication_integrity.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/rsra-pr-f-f051-duplication-detector.json",
+      "services/api/app/ci/check_duplication.py",
+      "services/api/tests/ci/__init__.py",
+      "services/api/tests/ci/test_check_duplication_integrity.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "check_duplication.py: default root is Path(__file__).resolve().parents[2]; --root overrides; the root/'services'/'api' probe and the Path.cwd() fallback are removed. Exclusion matches whole directory names (adds .venv, which the old substring 'venv' covered). Unparseable files are listed and counted instead of skipped silently. A summary line and JSON keys report root, files, excluded, unparseable and groups. Exit 2 for no app/ package, zero files, or more unparseable files than --max-unparseable. main() takes argv and returns the exit code. Review follow-up: the trust check counts files parsed, not files found. A scan that found files but parsed none exits 2 ('parsed 0 of N files'), whatever --max-unparseable allows; it is reported separately from 'scanned 0 files'. A 'parsed' count is added to the summary line and to --json (files = parsed + unparseable).",
+    "why_not_redundant": "Reproduced on main c036c2e0 from services/api: cold run 74 groups; after the inventory step (which imports the app and creates services/api/services/api/data/runs/rmos) 0 groups, 'OK'. Hosted run 52150544897 on main c036c2e0 logs 'Clone groups: 0'. The substring exclusion 'build' also dropped 60 real source files.",
+    "what_did_not_change": ".github/workflows/technical_debt.yml is untouched: --threshold 100, continue-on-error: true (advisory) and step order all stay. generate_debt_report.py and its threshold constant. The argparse default 50. Scan population is still all of services/api (app, tests, scripts). The block-hashing method. No baseline, no ledger row, no runtime code. The RMOS runs-store default that creates the nested directory (F042/F053) is not changed; the detector no longer depends on it."
+  },
+  "verification": {
+    "commands_run": [
+      "Base origin/main c036c2e003c1f4d1d178fcfb8359e40d4f37d4c3. Prior-work check: no open PR or unmerged branch touches check_duplication.py; last change on main 8d91c4c7e (2026-04-05).",
+      "Counts at threshold 100, local, Windows, py 3.11.9. (0) main in CI: 0 files, 0 groups. (A) main cold, substring exclusion: 2,388 files, 74 groups. (B) this branch, directory-name exclusion: 2,448 files, 88 groups, 5 unparseable, 0 excluded. B is identical from repo root, from services/api, cold, and after the inventory step.",
+      "A to B: +60 files, all with 'build' in the path (22 app/physical_engineering, 9 app/cam, 7 tests/physical_engineering, ...). +14 groups: 13 pair app/routers/instrument/build_workflow_router.py with instrument_geometry routers; 1 pairs two tests/*_builder_unit.py files. No file is newly excluded.",
+      "Unparseable (5, the F015 collapsed modules): app/cam_core/geometry/advanced_offset.py, app/core/pipeline_handoff.py, app/models/tool_db.py, app/util/cam_notifier.py, app/util/template_engine.py.",
+      "py -3.11 -m pytest tests/ci/test_check_duplication_integrity.py tests/test_generate_debt_report.py -q --no-cov: 19 passed (11 new).",
+      "Negative control: with check_duplication.py reverse-applied to main's version, the new file gives 10 failed, 1 passed (the threshold-unchanged test).",
+      "Debt gates from services/api: check_file_sizes OK; check_complexity OK; check_bare_except OK; fence_checker_v2 exit 0; generate_debt_report row 'Duplication | PASS | 1513 lines | 100 groups'. ci/file_size_gate.py OK; ci/router_count_gate.py 1228 = baseline.",
+      "Review follow-up (all-unparseable false pass). Before, head 21e79d0c3: --root <app/ with two invalid .py files> printed 'OK: 0 clone groups within threshold 50', exit 0, text and --json. After: 'FAIL: parsed 0 of 2 files ...', exit 2, text and --json, also with --max-unparseable 99.",
+      "New tests run against the unpatched detector first: 7 failed (the all-unparseable cases, the CLI case, and the three that assert the new 'parsed' field). After the patch: py -3.11 -m pytest tests/ci/test_check_duplication_integrity.py tests/test_generate_debt_report.py -q --no-cov: 24 passed.",
+      "Controls: an app/ holding an empty __init__.py and a comment-only file gives files=2 parsed=2, exit 0. A mixed tree (3 valid, 1 invalid) gives files=4 parsed=3 and keeps the --max-unparseable behaviour (cap 1 exit 0, cap 0 exit 2).",
+      "Real tree at threshold 100 after the follow-up: files=2450 parsed=2445 excluded=0 unparseable=5 groups=88, exit 0. Workflow file not touched: threshold 100, continue-on-error: true."
+    ]
+  },
+  "files": [
+    {
+      "path": "services/api/app/ci/check_duplication.py",
+      "intent": "Scan root from the module's own location or --root, never the working directory. Refuse a root with no app/ package. Exclude by whole directory name. List and count unparseable files; optional --max-unparseable. Print root, files, excluded, unparseable, groups, threshold; same keys in --json. Zero files exits 2.",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "services/api/app/ci/check_duplication.py"
+      ]
+    },
+    {
+      "path": "services/api/tests/ci/__init__.py",
+      "intent": "Package marker for the new tests/ci directory.",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "services/api/tests/ci/__init__.py"
+      ]
+    },
+    {
+      "path": "services/api/tests/ci/test_check_duplication_integrity.py",
+      "intent": "New: the audit's acceptance criteria 1 to 9 (WO-F051 section 6).",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "services/api/tests/ci/test_check_duplication_integrity.py"
+      ]
+    }
+  ]
+}
