@@ -35,7 +35,10 @@ class _Route:
         self.endpoint = None
 
 
-class _Mount:
+class _PathlessGroup:
+    """A container with no path of its own. NOT the shape of ``app.mount()``: a real
+    Starlette ``Mount`` has a non-null path; see ``test_real_starlette_mounts_*`` below."""
+
     path = None
 
     def __init__(self, routes):
@@ -74,10 +77,55 @@ def test_converter_strips_path_and_int_converters():
     assert normalize_path("/items/{id:int}") == "/items/{id}"
 
 
-def test_recursive_walk_sees_mounts_the_naive_walk_drops():
+def _endpoint(request):  # never called: these tests read route metadata only
+    return None
+
+
+def _real_mount_tree():
+    """Real Starlette objects: Mount(routes=...), a Mount inside it, and a mounted Starlette app."""
+    from starlette.applications import Starlette
+    from starlette.routing import Mount, Route
+
+    deep = Mount("/deep", routes=[Route("/gcode", _endpoint, methods=["POST"])])
+    files = Mount("/files", routes=[Route("/a/{name:path}", _endpoint, methods=["GET"]), deep])
+    sub_app = Mount("/sub", app=Starlette(routes=[Route("/c", _endpoint, methods=["GET"])]))
+    assert all(m.path for m in (deep, files, sub_app)), "a real Mount has a non-null path"
+    return [files, sub_app]
+
+
+def test_real_starlette_mounts_are_descended_with_their_prefixes():
+    from app.ci.manufacturing_output_walk import walk_mounts
+
+    routes = _real_mount_tree()
+    live, unresolved = walk_live(routes)
+    assert unresolved == []
+    assert {(item.method, item.path, item.mount) for item in live} == {
+        ("GET", "/files/a/{name}", "/files"),
+        ("POST", "/files/deep/gcode", "/files/deep"),
+        ("GET", "/sub/c", "/sub"),
+    }
+    assert [(m.prefix, m.kind) for m in walk_mounts(routes)] == [
+        ("/files", "api"), ("/files/deep", "api"), ("/sub", "api"),
+    ]
+    assert naive_walk(routes) == [], "the direct-children loop sees none of them"
+
+
+def test_real_starlette_mount_with_no_route_list_is_unresolved_not_dropped():
+    from starlette.routing import Mount
+
+    async def bare_asgi(scope, receive, send):  # an ASGI callable exposes no routes
+        return None
+
+    routes = _real_mount_tree() + [Mount("/opaque", app=bare_asgi)]
+    live, unresolved = walk_live(routes)
+    assert [(item.type_name, item.prefix) for item in unresolved] == [("Mount[function]", "/opaque")]
+    assert len(live) == 3, "the readable mounts are still walked"
+
+
+def test_recursive_walk_sees_pathless_groups_the_naive_walk_drops():
     # 1, 2, 3
     child = _Route("/nested/gcode", methods={"POST"})
-    mounted = _Mount([child])
+    mounted = _PathlessGroup([child])
     included = _IncludedRouter(type("Router", (), {"routes": [_Route("/child")]})(), "/api")
     live, unresolved = walk_live([mounted, included])
     naive = naive_walk([mounted, included])
