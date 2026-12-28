@@ -117,3 +117,205 @@ def test_cli_fails_on_new_and_on_stale(tmp_path, capsys):
     one_extra.write_text(json.dumps(base + ["app.gone:fixed_handler"]))
     assert chk.main(["--baseline", str(one_extra)]) == 2
     assert "STALE  app.gone:fixed_handler" in capsys.readouterr().out
+
+
+# --- Reachability: an await the handler can never run does not clear it. ---------------
+# Run through main(), the entry point the CI step calls, with the planted app in place
+# of the real one.
+
+def _reachability_app() -> FastAPI:
+    app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+
+    @app.post("/dead-nested")
+    async def dead_nested_async():
+        async def never_called():
+            await asyncio.sleep(0)
+
+        time.sleep(0.01)
+        return {}
+
+    @app.post("/dead-if-false")
+    async def dead_if_false():
+        if False:
+            await asyncio.sleep(0)
+        time.sleep(0.01)
+        return {}
+
+    @app.post("/dead-after-return")
+    async def dead_after_return():
+        time.sleep(0.01)
+        return {}
+        await asyncio.sleep(0)
+
+    @app.post("/dead-after-raise")
+    async def dead_after_raise():
+        time.sleep(0.01)
+        raise RuntimeError("planted")
+        await asyncio.sleep(0)
+
+    @app.post("/no-await")
+    async def control_no_await():
+        time.sleep(0.01)
+        return {}
+
+    @app.post("/live-direct")
+    async def control_live_direct():
+        await asyncio.sleep(0)
+        return {}
+
+    @app.post("/live-branch")
+    async def control_live_branch(flag: bool = False):
+        if flag:
+            await asyncio.sleep(0)
+        return {}
+
+    @app.post("/live-before-return")
+    async def control_live_before_return(flag: bool = False):
+        if flag:
+            return {}
+        await asyncio.sleep(0)
+        return {}
+
+    return app
+
+
+DEAD_AWAIT = {"dead_nested_async", "dead_if_false", "dead_after_return", "dead_after_raise"}
+LIVE_AWAIT = {"control_live_direct", "control_live_branch", "control_live_before_return"}
+
+
+def _flagged_by_cli(monkeypatch, capsys, tmp_path) -> set[str]:
+    import app.main
+
+    monkeypatch.setattr(app.main, "app", _reachability_app())
+    empty = tmp_path / "empty_baseline.json"
+    empty.write_text("[]")
+    capsys.readouterr()
+    code = chk.main(["--baseline", str(empty)])
+    out = capsys.readouterr().out
+    assert code == 2, out
+    assert "route handlers examined: 8" in out, out
+    return {line.split()[1].rsplit(".", 1)[-1] for line in out.splitlines() if line.startswith("NEW ")}
+
+
+@pytest.mark.parametrize("name", sorted(DEAD_AWAIT))
+def test_an_unreachable_await_does_not_clear_a_handler(monkeypatch, capsys, tmp_path, name):
+    assert name in _flagged_by_cli(monkeypatch, capsys, tmp_path)
+
+
+def test_reachability_controls(monkeypatch, capsys, tmp_path):
+    flagged = _flagged_by_cli(monkeypatch, capsys, tmp_path)
+    assert "control_no_await" in flagged, "a handler with no await must still be flagged"
+    assert not (LIVE_AWAIT & flagged), "a reachable await, direct or in a live branch, must clear the handler"
+    assert flagged == DEAD_AWAIT | {"control_no_await"}
+
+
+# --- The bounded rules, one function each. Expected value = reachable real awaits. -----
+
+async def _dead_else_of_if_true():
+    if True:
+        return 1
+    else:
+        await asyncio.sleep(0)
+
+
+async def _dead_while_zero():
+    while 0:
+        await asyncio.sleep(0)
+
+
+async def _dead_after_both_branches_exit(flag):
+    if flag:
+        return 1
+    else:
+        raise ValueError(flag)
+    await asyncio.sleep(0)
+
+
+async def _dead_after_break(items):
+    for item in items:
+        break
+        await asyncio.sleep(0)
+
+
+async def _dead_arm_of_conditional_expression():
+    return 1 if True else await asyncio.sleep(0)
+
+
+async def _dead_after_short_circuit():
+    return False and await asyncio.sleep(0)
+
+
+async def _dead_in_lambda_default_scope():
+    make = lambda: asyncio.sleep(0)  # noqa: E731  (no await can live in a lambda; the call is not followed)
+    return make
+
+
+async def _dead_after_try_that_always_exits():
+    try:
+        return 1
+    except ValueError:
+        raise
+    await asyncio.sleep(0)
+
+
+async def _live_in_finally():
+    try:
+        return 1
+    finally:
+        await asyncio.sleep(0)
+
+
+async def _live_after_try_whose_handler_falls_through():
+    try:
+        return 1
+    except ValueError:
+        pass
+    await asyncio.sleep(0)
+
+
+async def _live_after_with_that_raises(cm):
+    with cm:
+        raise ValueError("a context manager may swallow this")
+    await asyncio.sleep(0)
+
+
+async def _live_in_loop_and_else(items):
+    for item in items:
+        await asyncio.sleep(0)
+    else:
+        await asyncio.sleep(0)
+
+
+async def _live_async_with(lock):
+    async with lock:
+        return 1
+
+
+async def _live_in_return_value():
+    return await asyncio.sleep(0)
+
+
+async def _live_unknown_condition_is_not_evaluated(flag):
+    if flag and False:
+        await asyncio.sleep(0)
+
+
+@pytest.mark.parametrize("fn, expected", [
+    (_dead_else_of_if_true, 0),
+    (_dead_while_zero, 0),
+    (_dead_after_both_branches_exit, 0),
+    (_dead_after_break, 0),
+    (_dead_arm_of_conditional_expression, 0),
+    (_dead_after_short_circuit, 0),
+    (_dead_in_lambda_default_scope, 0),
+    (_dead_after_try_that_always_exits, 0),
+    (_live_in_finally, 1),
+    (_live_after_try_whose_handler_falls_through, 1),
+    (_live_after_with_that_raises, 1),
+    (_live_in_loop_and_else, 2),
+    (_live_async_with, 1),
+    (_live_in_return_value, 1),
+    (_live_unknown_condition_is_not_evaluated, 1),
+], ids=lambda v: v.__name__.lstrip("_") if callable(v) else None)
+def test_reachable_await_rules(fn, expected):
+    assert chk._real_awaits(fn) == expected
