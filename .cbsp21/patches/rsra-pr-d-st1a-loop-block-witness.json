@@ -1,0 +1,132 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "RSRA-PR-D-ST1A-LOOP-BLOCK-WITNESS",
+  "title": "ST-1a: CI witness and ratchet for route handlers that block the event loop (S-01, S-02)",
+  "intent": "Add the measuring probe, a witness test that shows the stall on the real AI and upload handlers, and a ratchet that stops new blocking handlers. CI only: no handler is converted in this PR, so the stall itself remains.",
+  "change_type": "ci",
+  "behavior_change": "ci-async-handler-ratchet-and-loop-block-witness",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/rsra-pr-d-st1a-loop-block-witness.json",
+      ".github/workflows/technical_debt.yml",
+      "services/api/app/ci/check_async_handlers.py",
+      "services/api/app/ci/async_handlers_baseline.json",
+      "services/api/tests/_loop_block_probe.py",
+      "services/api/tests/test_loop_block_probe_selfcheck.py",
+      "services/api/tests/test_st1_no_loop_block.py",
+      "services/api/tests/ci/__init__.py",
+      "services/api/tests/ci/test_check_async_handlers.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/rsra-pr-d-st1a-loop-block-witness.json",
+      ".github/workflows/technical_debt.yml",
+      "services/api/app/ci/check_async_handlers.py",
+      "services/api/app/ci/async_handlers_baseline.json",
+      "services/api/tests/_loop_block_probe.py",
+      "services/api/tests/test_loop_block_probe_selfcheck.py",
+      "services/api/tests/test_st1_no_loop_block.py",
+      "services/api/tests/ci/__init__.py",
+      "services/api/tests/ci/test_check_async_handlers.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "New detector app.ci.check_async_handlers with a 346-entry baseline, run as a blocking step in the debt-gates job. New test helper that measures how long /health waits while another request runs. New witness test on the real app: five handlers marked xfail(strict=True, raises=LoopBlocked). New self-check and detector tests. Review follow-up: check_async_handlers counts only awaits the handler's own body can reach. Not counted: an await in a nested def/async def/lambda, in a branch dead on a literal constant, or after an unconditional return/raise/break/continue in the same block. The analysis is bounded (no non-literal conditions, no following calls) and the module docstring states that a reachable await does not prove a handler is non-blocking. Baseline file not changed.",
+    "why_not_redundant": "Prior-work check: no existing checker has a notion of a route handler's awaits (check_boundary_patterns is line-regex; check_endpoint_governance is not in CI). Reproduced on main c036c2e0: /health waits about 1.0 s behind a 1.0 s stubbed model call on each of four AI routes, and 3.8 to 4.0 s behind an 800,000-line upload. Nothing in CI measured or limited this.",
+    "what_did_not_change": "No router, handler, endpoint, server setting or worker setting. The 11 handlers the handoff's PR-D converts to def are NOT converted here: this order is CI-only, so the conversion is reported as a separate runtime change. No existing baseline, no ledger row. The handoff planned a 335-entry baseline after conversion; this one is 346 because nothing was converted."
+  },
+  "verification": {
+    "commands_run": [
+      "Base origin/main c036c2e003c1f4d1d178fcfb8359e40d4f37d4c3. Prior-work check: no open PR or unmerged branch adds these files; PR #594 (adjacent session) touches none of them.",
+      "python -m app.ci.check_async_handlers on main: route handlers examined 1157; async handlers that never yield 346 (the handoff's number), 4 of them FastAPI's own docs routes. With the baseline: 'OK: no new or stale entries against 346 baselined', rc 0.",
+      "Measured with worst_health_wait_during, local, Windows, py 3.11.9, stub 1.0 s. /health wait: assistant chat 1.00 s; recommendations 0.99 s; defect analysis 1.00 s; wood grading 1.00 s; sim/upload (800,000 lines, 14.7 MB) 3.75, 3.99, 3.84 s. Controls: plain-def /api/cam/sim/gcode 0.19 to 0.46 s over a 1.6 to 2.5 s request; /api/health/detailed 0.015 s.",
+      "pytest tests/test_st1_no_loop_block.py tests/test_loop_block_probe_selfcheck.py tests/ci/test_check_async_handlers.py -q --no-cov: 14 passed, 5 xfailed. Repeated: the witness file gave 2 passed, 5 xfailed on each of the last 5 runs.",
+      "Witness can fail for the right reason only: while the AI stub patched the wrong object, the four AI cases FAILED (AttributeError) instead of xfailing, because raises=LoopBlocked. A first version using a share of request time as the upload limit failed once in six runs; replaced with a fixed limit of 1.2 s against 3.75 s blocked and 0.46 s healthy.",
+      "Single-sample probe (Appendix A as written) measured 0.010 s on sim/upload in one run because /health was sampled while the upload body was still being read; the self-check now proves that miss on a planted handler and that the sampling probe catches it.",
+      "Detector controls: planted async handler with time.sleep and one that awaits only file.read() are found through a nested router; one that awaits asyncio.sleep and a plain def are not. CLI: baseline minus one entry -> rc 2 'NEW'; baseline plus a bogus entry -> rc 2 'STALE'.",
+      "Debt gates from services/api: check_file_sizes OK; check_complexity OK; check_bare_except OK; fence_checker_v2 exit 0; manufacturing_output_inventory --check 'OK candidates=242 live=1157 naive=10'. ci/file_size_gate.py OK; ci/router_count_gate.py 1228 = baseline.",
+      "Follow-up after hosted CI: on the hosted runner the 800,000-line upload finished in 2.3994 s against a 2.4 s floor (seen on the stacked PR #599 run 52168323448; this PR's own run passed). Upload raised to 1,600,000 lines with a 1.8 s floor; control floor lowered from 1.0 to 0.5 s, control size unchanged (doubling it made the healthy route's wait reach 1.28 s, because JSON body parsing runs on the loop). Witness file after the change: 2 passed, 5 xfailed on 4 of 4 runs.",
+      "Review follow-up (unreachable awaits), base head b166d8360, merge-base main c036c2e00. New tests run through chk.main(['--baseline', ...]) (the CI entry point) against the unpatched detector: 5 failed. It cleared a handler whose only await was in an uncalled nested async def, under 'if False:', after 'return', or after 'raise'. After the patch all four are reported NEW; controls: direct await and await in a live branch are cleared, a handler with no await is still flagged.",
+      "Baseline reconciliation, old and new detector on the same checkout and the same live app: 1157 handlers examined by both; 346 found by both; added [] ; removed [] ; of 375 async handlers compared one by one, 0 changed await count. async_handlers_baseline.json is byte-identical (346 entries).",
+      "py -3.11 -m pytest tests/ci/test_check_async_handlers.py tests/test_loop_block_probe_selfcheck.py tests/test_st1_no_loop_block.py -q --no-cov: 34 passed, 5 xfailed (the five strict witnesses, unchanged).",
+      "Debt gates as the workflow runs them, from services/api: check_async_handlers --baseline app/ci/async_handlers_baseline.json exit 0 ('OK: no new or stale entries against 346 baselined'); check_complexity --baseline OK (the first draft of the walker scored 26 and was split by statement type, not baselined); check_file_sizes --baseline OK; manufacturing_output_inventory --check OK; check_bare_except OK; fence_checker_v2 exit 0. ci/file_size_gate.py OK; ci/router_count_gate.py 1228 = baseline.",
+      "Not changed in the follow-up: the workflow, the baseline, the freeze witnesses, the probe, any runtime handler."
+    ]
+  },
+  "files": [
+    {
+      "path": ".github/workflows/technical_debt.yml",
+      "intent": "One new step in debt-gates, after the fence check: python -m app.ci.check_async_handlers --baseline app/ci/async_handlers_baseline.json. Blocking, like the complexity and file-size ratchets.",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        ".github/workflows/technical_debt.yml"
+      ]
+    },
+    {
+      "path": "services/api/app/ci/check_async_handlers.py",
+      "intent": "New detector (handoff Appendix C): lists async def route handlers with no real await. Baseline ratchet with stale detection. Reads routes through walk_live; an empty route table or unreadable handler source exits 2.",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "services/api/app/ci/check_async_handlers.py"
+      ]
+    },
+    {
+      "path": "services/api/app/ci/async_handlers_baseline.json",
+      "intent": "New baseline: the 346 handlers that violate the rule on main c036c2e0, including the 11 named by S-01 and S-02. None was converted.",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "services/api/app/ci/async_handlers_baseline.json"
+      ]
+    },
+    {
+      "path": "services/api/tests/_loop_block_probe.py",
+      "intent": "New test helper (handoff Appendix A) plus worst_health_wait_during, which samples /health for the whole request instead of once.",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "services/api/tests/_loop_block_probe.py"
+      ]
+    },
+    {
+      "path": "services/api/tests/test_loop_block_probe_selfcheck.py",
+      "intent": "New (handoff Appendix B, extended): both probes catch a planted blocking handler and pass a planted threaded one; the single-sample probe is shown to miss a handler that blocks late.",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "services/api/tests/test_loop_block_probe_selfcheck.py"
+      ]
+    },
+    {
+      "path": "services/api/tests/test_st1_no_loop_block.py",
+      "intent": "New witness on the real app: four AI routes with a 1 s stubbed model call, and the G-code upload. Each is strict xfail on LoopBlocked only. Two controls pass.",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "services/api/tests/test_st1_no_loop_block.py"
+      ]
+    },
+    {
+      "path": "services/api/tests/ci/__init__.py",
+      "intent": "Package marker for the new tests/ci directory.",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "services/api/tests/ci/__init__.py"
+      ]
+    },
+    {
+      "path": "services/api/tests/ci/test_check_async_handlers.py",
+      "intent": "New: planted handlers through a nested router, zero-handler error, new and stale reporting, real app equals the committed baseline, the 11 named handlers are detected.",
+      "risk": "low",
+      "behavior_change": "ci tooling only",
+      "scan_targets": [
+        "services/api/tests/ci/test_check_async_handlers.py"
+      ]
+    }
+  ]
+}

@@ -46,6 +46,11 @@ jobs:
       - name: Safety fence check
         run: python -m app.ci.fence_checker_v2
 
+      # ST-1: an async def route handler that never yields blocks the event loop.
+      # Ratchet: known handlers are baselined; a new one, or a stale entry, fails.
+      - name: Async handler check (ratchet mode)
+        run: python -m app.ci.check_async_handlers --baseline app/ci/async_handlers_baseline.json
+
       - name: Duplication check
         run: python -m app.ci.check_duplication --threshold 100
         continue-on-error: true  # Advisory, not blocking
