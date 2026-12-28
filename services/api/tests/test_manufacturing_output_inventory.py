@@ -122,6 +122,65 @@ def test_real_starlette_mount_with_no_route_list_is_unresolved_not_dropped():
     assert len(live) == 3, "the readable mounts are still walked"
 
 
+def _parent_with_mounted_fastapi_apps():
+    """A real FastAPI parent: app.mount() of a FastAPI sub-app that mounts another, beside an included router."""
+    from fastapi import APIRouter, FastAPI
+
+    inner = FastAPI()
+    inner.add_api_route("/deep/{item:int}", _endpoint, methods=["GET"])
+    sub = FastAPI()
+    sub.add_api_route("/probe", _endpoint, methods=["POST"])
+    sub.mount("/inner", inner)
+    router = APIRouter(prefix="/cam")
+    router.add_api_route("/gcode", _endpoint, methods=["POST"])
+    parent = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+    parent.include_router(router, prefix="/api")
+    parent.mount("/mounted", sub)
+    return parent
+
+
+def test_mounted_fastapi_apps_and_nested_mounts_carry_their_prefixes():
+    from starlette.routing import Mount
+
+    from app.ci.manufacturing_output_walk import walk_mounts
+
+    parent = _parent_with_mounted_fastapi_apps()
+    real = [r for r in parent.routes if isinstance(r, Mount)]
+    assert [m.path for m in real] == ["/mounted"], "the fixture must hold a real starlette Mount with a path"
+
+    live, unresolved = walk_live(parent.routes)
+    assert unresolved == []
+    found = {(item.method, item.path): item.mount for item in live}
+    assert found[("POST", "/api/cam/gcode")] == "", "an included router is not a mount"
+    assert found[("POST", "/mounted/probe")] == "/mounted"
+    assert found[("GET", "/mounted/inner/deep/{item}")] == "/mounted/inner", "nested mount prefixes accumulate"
+    assert [(m.prefix, m.app_type, m.kind) for m in walk_mounts(parent.routes)] == [
+        ("/mounted", "FastAPI", "api"), ("/mounted/inner", "FastAPI", "api"),
+    ]
+    mounted_paths = {path for _, path in found if path.startswith("/mounted")}
+    assert not {path for _, path in naive_walk(parent.routes)} & mounted_paths
+
+
+def test_mounted_static_files_are_known_non_api_and_wsgi_is_unresolved(tmp_path):
+    from starlette.middleware.wsgi import WSGIMiddleware
+    from starlette.staticfiles import StaticFiles
+
+    from app.ci.manufacturing_output_walk import walk_mounts
+
+    parent = _parent_with_mounted_fastapi_apps()
+    parent.mount("/static", StaticFiles(directory=str(tmp_path)))
+    live, unresolved = walk_live(parent.routes)
+    assert unresolved == [], "a static-file mount serves files, not operations: known, not a failure"
+    assert not [item for item in live if item.path.startswith("/static")]
+    assert ("/static", "StaticFiles", "non_api") in [(m.prefix, m.app_type, m.kind) for m in walk_mounts(parent.routes)]
+
+    parent.mount("/legacy", WSGIMiddleware(lambda environ, start_response: []))
+    live, unresolved = walk_live(parent.routes)
+    assert [(item.type_name, item.prefix) for item in unresolved] == [("Mount[WSGIMiddleware]", "/legacy")]
+    assert ("/legacy", "WSGIMiddleware", "unreadable") in [(m.prefix, m.app_type, m.kind) for m in walk_mounts(parent.routes)]
+    assert ("POST", "/mounted/probe") in {(item.method, item.path) for item in live}, "readable mounts are still walked"
+
+
 def test_recursive_walk_sees_pathless_groups_the_naive_walk_drops():
     # 1, 2, 3
     child = _Route("/nested/gcode", methods={"POST"})
