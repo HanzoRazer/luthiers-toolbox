@@ -1,0 +1,218 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "WORK_ORDER_AGENT_001",
+  "title": "feat(agents): add work-order-agent for luthiers-toolbox",
+  "intent": "Add an Agent SDK project that takes a luthiers-toolbox work order or code issue and, after human approval, hands it to one Cursor cloud agent that opens a pull request.",
+  "change_type": "feature",
+  "behavior_change": "New standalone agent project under work-order-agent/. Application routes, schemas, and manufacturing behavior are unchanged.",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      "work-order-agent/",
+      ".cbsp21/patches/work-order-agent-001.json"
+    ],
+    "files_expected_to_change": [
+      "work-order-agent/.gitignore",
+      "work-order-agent/AGENTS.md",
+      "work-order-agent/bot/agent.ts",
+      "work-order-agent/bot/channels/github.ts",
+      "work-order-agent/bot/extensions/cloud/extension.ts",
+      "work-order-agent/bot/extensions/cloud/skills/handoff.ts",
+      "work-order-agent/bot/extensions/cloud/tools/launch.ts",
+      "work-order-agent/bot/instructions.md",
+      "work-order-agent/bot/lib/work_orders.ts",
+      "work-order-agent/bot/skills/repo-rules.md",
+      "work-order-agent/bot/tools/execute_work_order.ts",
+      "work-order-agent/bot/tools/find_work_order.ts",
+      "work-order-agent/evals/evals.config.ts",
+      "work-order-agent/evals/smoke.eval.ts",
+      "work-order-agent/package-lock.json",
+      "work-order-agent/package.json",
+      "work-order-agent/tests/work_orders.test.ts",
+      "work-order-agent/tsconfig.json",
+      ".cbsp21/patches/work-order-agent-001.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "work-order-agent/ looks up SPRINTS.md entries, dev-order and handoff files, and open GitHub issues on current main. Its launch tool requires approval, rejects a stale base, an overlapping open pull request, or a second run of the same order, and sends the repository rules and a Grounding Agent request with each launch.",
+    "why_not_redundant": "tools/grounding_agent/ only verifies handoff state and explicitly excludes dev-order execution. No existing component dispatches a requested work order to a coding agent."
+  },
+  "verification": {
+    "commands_run": [
+      "npm run check (tsc --noEmit) in work-order-agent -> exit 0",
+      "npm test in work-order-agent -> 5 passed",
+      "agent-sdk validate -> ok, no diagnostics",
+      "agent-sdk eval --list -> smoke",
+      "find_work_order called against live GitHub through a local serve of a copy using local GitHub credentials: SPRINTS.md ids, handoff and dev-order files, and issues resolved; pull requests, closed issues, missing ids, path traversal, and foreign links refused",
+      "execute_work_order refused a stale base and a pull request; launch without a Cursor credential failed as expected",
+      "execute_work_order with a stubbed cloud-agent backend: launch targeted luthiers-toolbox main with autoCreatePR; duplicate launches refused; restart allowed only after the earlier run stopped",
+      "python3 -m tools.grounding_agent.cli on the generated grounding requests -> MATCH / PROCEED"
+    ]
+  },
+  "files": [
+    {
+      "path": "work-order-agent/.gitignore",
+      "intent": "Keep dependencies and local state out of git.",
+      "scan_targets": [
+        "work-order-agent/.gitignore"
+      ],
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "work-order-agent/AGENTS.md",
+      "intent": "Document the agent project for maintainers.",
+      "scan_targets": [
+        "work-order-agent/AGENTS.md"
+      ],
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "work-order-agent/bot/agent.ts",
+      "intent": "Configure the coordinator model and read-only built-in tools.",
+      "scan_targets": [
+        "work-order-agent/bot/agent.ts"
+      ],
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "work-order-agent/bot/channels/github.ts",
+      "intent": "Provide read-only GitHub access with every event ignored.",
+      "scan_targets": [
+        "work-order-agent/bot/channels/github.ts"
+      ],
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "work-order-agent/bot/extensions/cloud/extension.ts",
+      "intent": "Mount Cursor cloud agents scoped to luthiers-toolbox.",
+      "scan_targets": [
+        "work-order-agent/bot/extensions/cloud/extension.ts"
+      ],
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "work-order-agent/bot/extensions/cloud/skills/handoff.ts",
+      "intent": "Drop the bundled handoff skill that points at the removed launch tool.",
+      "scan_targets": [
+        "work-order-agent/bot/extensions/cloud/skills/handoff.ts"
+      ],
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "work-order-agent/bot/extensions/cloud/tools/launch.ts",
+      "intent": "Remove the unconstrained cloud launch tool.",
+      "scan_targets": [
+        "work-order-agent/bot/extensions/cloud/tools/launch.ts"
+      ],
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "work-order-agent/bot/instructions.md",
+      "intent": "Define how the agent scopes, launches, and reports work orders.",
+      "scan_targets": [
+        "work-order-agent/bot/instructions.md"
+      ],
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "work-order-agent/bot/lib/work_orders.ts",
+      "intent": "Look up work orders on main and build the cloud agent brief.",
+      "scan_targets": [
+        "work-order-agent/bot/lib/work_orders.ts"
+      ],
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "work-order-agent/bot/skills/repo-rules.md",
+      "intent": "Repository rules sent with every launch.",
+      "scan_targets": [
+        "work-order-agent/bot/skills/repo-rules.md"
+      ],
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "work-order-agent/bot/tools/execute_work_order.ts",
+      "intent": "Gated, deduplicated launch of one cloud agent per work order.",
+      "scan_targets": [
+        "work-order-agent/bot/tools/execute_work_order.ts"
+      ],
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "work-order-agent/bot/tools/find_work_order.ts",
+      "intent": "Read-only lookup of a work order or issue and open pull requests.",
+      "scan_targets": [
+        "work-order-agent/bot/tools/find_work_order.ts"
+      ],
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "work-order-agent/evals/evals.config.ts",
+      "intent": "Eval configuration.",
+      "scan_targets": [
+        "work-order-agent/evals/evals.config.ts"
+      ],
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "work-order-agent/evals/smoke.eval.ts",
+      "intent": "Smoke eval: an overlapped work order is not launched.",
+      "scan_targets": [
+        "work-order-agent/evals/smoke.eval.ts"
+      ],
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "work-order-agent/package-lock.json",
+      "intent": "Lock the agent dependencies.",
+      "scan_targets": [
+        "work-order-agent/package-lock.json"
+      ],
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "work-order-agent/package.json",
+      "intent": "Declare the agent project and scripts.",
+      "scan_targets": [
+        "work-order-agent/package.json"
+      ],
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "work-order-agent/tests/work_orders.test.ts",
+      "intent": "Unit tests for lookup, overlap matching, and the brief.",
+      "scan_targets": [
+        "work-order-agent/tests/work_orders.test.ts"
+      ],
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "work-order-agent/tsconfig.json",
+      "intent": "Type-check configuration.",
+      "scan_targets": [
+        "work-order-agent/tsconfig.json"
+      ],
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}
