@@ -1,0 +1,84 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "AXIOS_1_23_0_DEPENDENCY_BUMP",
+  "title": "build(deps): bump axios from 1.22.0 to 1.23.0 in /packages/client",
+  "intent": "Dependabot currency, no advisory covering 1.22.0. PR #604 moves the client production dependency axios from 1.22.0 to 1.23.0. GitHub advisories that affect axios are patched at or before 1.22.0. The 1.23.0 release adds an opt-in AxiosError response snapshot, stops the fetch adapter from setting a browser User-Agent, corrects Blob and FormData content types, changes Node body-download timeout error codes, and stops a keep-alive timeout listener from destroying pooled sockets.",
+  "change_type": "chore",
+  "behavior_change": "Lockfile enumerated against merge base 61a829ab: 406 entries before and after, zero added, zero removed. The only package version that moves is node_modules/axios 1.22.0 -> 1.23.0. Root dependencies.axios moves ^1.22.0 -> ^1.23.0. axios dependencies stay form-data ^4.0.6, follow-redirects ^1.16.2, and https-proxy-agent ^5.0.1; the lockfile keeps form-data 4.0.6 and follow-redirects 1.16.3. Dependabot also flipped the peer flag on 15 unchanged-version entries. This follow-up leaves both package files byte-for-byte as Dependabot wrote them. Three CI assertions that pin the live declaration move from ^1.22.0 to ^1.23.0 because that declaration is now ^1.23.0. The reachability and lineage checks themselves are unchanged. Historical snapshots and the preservation test's accepted-range list are unchanged.",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/axios-1-23-0-dependency-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json",
+      "scripts/ci/test_client_axios_reachability.py",
+      "scripts/ci/test_client_rosette_compare_lineage.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/axios-1-23-0-dependency-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json",
+      "scripts/ci/test_client_axios_reachability.py",
+      "scripts/ci/test_client_rosette_compare_lineage.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "packages/client/package.json moves axios ^1.22.0 -> ^1.23.0. package-lock.json moves the root range and node_modules/axios to 1.23.0. This commit updates two assertions in scripts/ci/test_client_axios_reachability.py and one assertion in scripts/ci/test_client_rosette_compare_lineage.py from ^1.22.0 to ^1.23.0, and adds the CBSP21 manifest. Both package files stay as Dependabot left them.",
+    "why_not_redundant": "Dependabot PR #604 failed both API Tests runs and both CBSP21 gates. The reachability and lineage tests still expected ^1.22.0, and no manifest declared the changed files. axios-1.22.0-bump.json covers the previous bump, not this one. Dependabot cannot author a manifest (CBSP21-NOBORROW-001)."
+  },
+  "verification": {
+    "commands_run": [
+      "Pinned PR #604 head ea63d816c4a6b81c0700ee923669f53132598f97. Manifest for 1.23.0 was absent. packages/client/package.json sha256 b7c27c1f4bb3f4c282de9d62e94506657e627357cefeac5a9d92efbd184082ba and packages/client/package-lock.json sha256 96be8d0d96b69043b352c6afae2f1cea3debe421a7c782932deba3a370eae7ed.",
+      "Before editing, pytest of scripts/ci/test_client_axios_reachability.py and scripts/ci/test_client_rosette_compare_lineage.py reported 3 failed, 26 passed, 3 subtests passed. The failures were the three ^1.22.0 pins against the live ^1.23.0 declaration.",
+      "Lockfile enumerated as data from the git object store: merge base 61a829ab vs head ea63d816. 406 entries, zero added, zero removed. Version change: node_modules/axios 1.22.0 -> 1.23.0. Peer-flag-only changes on 15 unchanged-version entries.",
+      "npm view axios@1.23.0 dist.integrity matched the lockfile: sha512-S/cGPf+AbgUwF3JU0/oGMEcYCKIcO7srHhHN+Y72g1cP/3pk/S0a7jF8plEXjc+d4QxmTshmK3m7tvSYnEYuCQ==.",
+      "After the assertion edits, pytest of scripts/ci/test_client_axios_reachability.py and scripts/ci/test_client_rosette_compare_lineage.py reported 29 passed and 3 subtests passed. git diff --check was clean. Both package file hashes were unchanged. Both local CBSP21 gates run on this commit before push. Hosted Core CI, API Tests, CBSP21 Patch Manifest Gate, and cbsp21-patch-input are confirmed on the pushed SHA; this manifest does not claim those hosted checks have passed."
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/package.json",
+      "intent": "Declared dependency version bump.",
+      "risk": "low",
+      "behavior_change": "axios range ^1.22.0 -> ^1.23.0. Production dependency."
+    },
+    {
+      "path": "packages/client/package-lock.json",
+      "intent": "Resolved tree for the bump.",
+      "risk": "low",
+      "behavior_change": "node_modules/axios 1.22.0 -> 1.23.0. No other package version moved. Peer-flag metadata also changed on 15 unchanged entries."
+    },
+    {
+      "path": "scripts/ci/test_client_axios_reachability.py",
+      "intent": "Two inventory assertions expect the live declaration ^1.23.0.",
+      "risk": "low",
+      "behavior_change": "CI only. The expected live axios range moves from ^1.22.0 to ^1.23.0 so the pin matches package.json. Reachability checks are unchanged."
+    },
+    {
+      "path": "scripts/ci/test_client_rosette_compare_lineage.py",
+      "intent": "Unrouted-and-declared assertion expects the live declaration ^1.23.0.",
+      "risk": "low",
+      "behavior_change": "CI only. The expected live axios range moves from ^1.22.0 to ^1.23.0 so the pin matches package.json. Lineage checks are unchanged."
+    },
+    {
+      "path": ".cbsp21/patches/axios-1-23-0-dependency-bump.json",
+      "intent": "Per-PR CBSP21 patch manifest, hand-authored because Dependabot cannot write one.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-30-AXIOS-1-23-0",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Dependency bump. One lockfile version moves. Three CI pins follow the live declaration. No architectural surface."
+  }
+}
