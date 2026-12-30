@@ -1,0 +1,70 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "THREE_0_188_0_DEPENDENCY_BUMP",
+  "title": "build(deps): bump three and @types/three from 0.187.0 to 0.188.0 in /packages/client",
+  "intent": "Routine Dependabot currency, no advisory. Dependabot PR #602 moves the production renderer three and its matching type package @types/three from 0.187.0 to 0.188.0. The packages have to move together. Dependabot cannot author a manifest, and CBSP21-NOBORROW-001 makes a borrowed one invalid.",
+  "change_type": "chore",
+  "behavior_change": "Lockfile enumerated against merge base 61a829ab: 406 entries before and after, zero added, zero removed. Three package versions move: node_modules/three 0.187.0 -> 0.188.0, node_modules/@types/three 0.187.0 -> 0.188.0, and node_modules/@dimforge/rapier3d-compat 0.12.0 -> 0.21.0. The Rapier move is transitive: @types/three 0.188.0 changes its dependency from @dimforge/rapier3d-compat ~0.12.0 to ~0.21.0. Rapier stays marked dev. three itself still has no dependencies. Root ranges move three ^0.187.0 -> ^0.188.0 and @types/three ^0.187.0 -> ^0.188.0. Dependabot also flipped the peer flag on 15 unchanged-version entries; this follow-up commit does not edit the lockfile. three is a production dependency and ships in the client bundle used by the CAM 3D toolpath view. The CAM 3D browser smoke test on this head is blocked, not passed: POST /api/rmos/wrap/mvp/dxf-to-grbl returns SAFETY_BLOCKED / POCKET_GCODE_NOT_MANUFACTURING_QUALIFIED, and POST /api/cam-workspace/neck/generate/truss_rod returns GENERATOR_READINESS_BLOCKED, so neither live view can load a toolpath. /cam/simulator is a placeholder and does not mount the Three.js canvas.",
+  "risk_level": "medium",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/three-0-188-0-dependency-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/three-0-188-0-dependency-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "packages/client/package.json moves three ^0.187.0 -> ^0.188.0 and @types/three ^0.187.0 -> ^0.188.0. package-lock.json moves those two resolved packages and the transitive @dimforge/rapier3d-compat package from 0.12.0 to 0.21.0. No other package version changes. This commit adds only the CBSP21 manifest; both package files stay as Dependabot left them.",
+    "why_not_redundant": "Dependabot currency for PR #602. The manifest exists because Dependabot cannot author one (CBSP21-NOBORROW-001). three-0.187.0-bump.json covers the previous bump, not this one."
+  },
+  "verification": {
+    "commands_run": [
+      "Pinned PR #602 head 4a945d1b585c05f00ac056b42886699468f4e637. Manifest was absent. packages/client/package.json sha256 adfb3a78c3182b41df3716335760a590b88c992b4131a9ed89550fa065e51903 and packages/client/package-lock.json sha256 1c6a5ed8c9cfd3e1642c8bc6356a2df1b2e48f5d3308719abe6fdb07c754bf70.",
+      "Lockfile enumerated as data from the git object store: merge base 61a829ab vs head 4a945d1b. 406 entries, zero added, zero removed. Version changes: three 0.187.0 -> 0.188.0, @types/three 0.187.0 -> 0.188.0, @dimforge/rapier3d-compat 0.12.0 -> 0.21.0. Peer-flag-only changes on 15 unchanged-version entries.",
+      "npm view three@0.188.0, @types/three@0.188.0, and @dimforge/rapier3d-compat@0.21.0 dist.integrity matched the lockfile.",
+      "CI on Dependabot head 4a945d1b: lint-build PASS; both CBSP21 gates FAIL because no manifest belonged to this PR.",
+      "Local CAM 3D smoke on the proposed head, Chrome 157.0.8103.50, Vite client serving three REVISION 188 at http://127.0.0.1:5174. Fixture services/api/tests/fixtures/dxf/contours_rectangle.dxf uploaded on /cam/dxf-to-gcode with spindle 18000. Generate G-code returned HTTP 409 SAFETY_BLOCKED. /cam/workspace OP10 Generate returned HTTP 422 GENERATOR_READINESS_BLOCKED, and Preview toolpath stayed disabled. /cam/simulator showed a placeholder with no canvas. WebGL2 was available. No JavaScript page errors and no WebGL errors were observed. Stock/toolpath render, orbit, pan, zoom, playback, reset, and leave-and-reopen were not observed. The browser smoke test is blocked.",
+      "This commit adds only .cbsp21/patches/three-0-188-0-dependency-bump.json. The two package files stay byte-for-byte unchanged from 4a945d1b.",
+      "python scripts/ci/check_cbsp21_gate.py --changed-files <PR files> and python scripts/ci/check_cbsp21_patch_input.py --base 61a829ab --head HEAD run locally on this commit before push."
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/package.json",
+      "intent": "Declared dependency version bumps for three and @types/three.",
+      "risk": "medium",
+      "behavior_change": "three range ^0.187.0 -> ^0.188.0. Runtime renderer used by the CAM 3D view. @types/three range ^0.187.0 -> ^0.188.0."
+    },
+    {
+      "path": "packages/client/package-lock.json",
+      "intent": "Resolved tree for the bump.",
+      "risk": "medium",
+      "behavior_change": "three 0.187.0 -> 0.188.0, @types/three 0.187.0 -> 0.188.0, and transitive dev package @dimforge/rapier3d-compat 0.12.0 -> 0.21.0. Peer-flag metadata also changed on 15 unchanged entries."
+    },
+    {
+      "path": ".cbsp21/patches/three-0-188-0-dependency-bump.json",
+      "intent": "Per-PR CBSP21 patch manifest, hand-authored because Dependabot cannot write one.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-30-THREE-0-188-0",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 1,
+      "low": 0
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Production renderer bump. Lockfile also moves transitive Rapier types dependency 0.12.0 -> 0.21.0. CAM 3D browser smoke is blocked by existing generator containment, not recorded as passed. No architectural surface changed."
+  }
+}
