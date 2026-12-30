@@ -6,7 +6,7 @@
   "scripts": {
     "check": "tsc --noEmit",
     "dev": "agent-sdk dev",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "node --experimental-test-module-mocks --import tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@grok/agent-sdk": "^0.8.8",

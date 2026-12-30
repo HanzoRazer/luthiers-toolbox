@@ -1,21 +1,24 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { AgentCloudOptions } from "@grok/agent-sdk";
-import * as z from "zod/v4";
+import {
+  claimReservation,
+  isReservationConflict,
+  readReservation,
+  ReservationStoreError,
+  updateReservation,
+  type LaunchReservation,
+  type ReservationFiles,
+  type StoredReservation,
+} from "./launch_reservations.js";
 import {
   buildPrompt,
   pinnedCloudTarget,
+  REPOSITORY,
   resolveWorkOrder,
   summarizePullRequests,
   WorkOrderError,
   type RepoReader,
 } from "./work_orders.js";
-
-const recordSchema = z.object({ agentId: z.string(), launched: z.boolean() });
-
-export type LaunchRecordStore = {
-  get(key: string): Promise<unknown>;
-  put(key: string, value: { agentId: string; launched: boolean }): Promise<void>;
-};
 
 export type CloudLaunchRequest = {
   agentId: string;
@@ -50,12 +53,55 @@ export type ApprovedLaunchInput = {
 
 export type ApprovedLaunchDeps = {
   reader: RepoReader;
-  kv: LaunchRecordStore;
+  files: ReservationFiles;
   launch(request: CloudLaunchRequest): Promise<CloudLaunchResult>;
   getAgent(agentId: string): Promise<PreviousCloudAgent>;
 };
 
-/** Launch one approved work order. Cloud and GitHub calls come from the caller. */
+const STOPPED = new Set(["finished", "error", "expired"]);
+
+function newAttemptId(): string {
+  return `bc-${randomUUID()}`;
+}
+
+function stopped(agent: PreviousCloudAgent): boolean {
+  return agent.archived || STOPPED.has(agent.status);
+}
+
+function isNotFound(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "status" in error && error.status === 404;
+}
+
+async function record(
+  files: ReservationFiles,
+  stored: StoredReservation,
+  patch: Partial<LaunchReservation>,
+): Promise<StoredReservation> {
+  return updateReservation(files, { ...stored.reservation, ...patch }, stored.etag);
+}
+
+async function reconcile(
+  deps: ApprovedLaunchDeps,
+  stored: StoredReservation,
+): Promise<
+  | { kind: "found"; agent: PreviousCloudAgent; stored: StoredReservation }
+  | { kind: "absent" }
+  | { kind: "unknown"; reason: string }
+> {
+  try {
+    const agent = await deps.getAgent(stored.reservation.attemptId);
+    const next = await record(deps.files, stored, {
+      state: stopped(agent) ? "stopped" : "launched",
+      agentId: agent.agentId,
+    });
+    return { kind: "found", agent, stored: next };
+  } catch (error) {
+    if (isNotFound(error)) return { kind: "absent" };
+    return { kind: "unknown", reason: "The previous launch outcome could not be verified." };
+  }
+}
+
+/** Launch one approved work order. Cloud, GitHub, and reservation calls come from the caller. */
 export async function launchApprovedWorkOrder(input: ApprovedLaunchInput, deps: ApprovedLaunchDeps) {
   const sha = await deps.reader.mainSha();
   if (sha !== input.baseSha) {
@@ -82,26 +128,6 @@ export async function launchApprovedWorkOrder(input: ApprovedLaunchInput, deps: 
   }
 
   const orderId = order?.key ?? `CHAT-${createHash("sha256").update(input.title.toLowerCase()).digest("hex").slice(0, 8).toUpperCase()}`;
-  const key = `work-order:${input.principal}:${orderId.toLowerCase()}`;
-
-  const stored = recordSchema.safeParse(await deps.kv.get(key));
-  let agentId = `bc-${randomUUID()}`;
-  if (stored.success && stored.data.launched) {
-    const previous = await deps.getAgent(stored.data.agentId);
-    const stopped = previous.archived || ["finished", "error", "expired"].includes(previous.status);
-    if (!input.restart || !stopped) {
-      return {
-        launched: false as const,
-        reason: `${orderId} already has a cloud agent (${previous.status}).`,
-        agentId: previous.agentId,
-        url: previous.url,
-        status: previous.status,
-        prUrl: previous.prUrl ?? null,
-      };
-    }
-  } else if (stored.success) {
-    agentId = stored.data.agentId;
-  }
 
   let cloud: AgentCloudOptions;
   try {
@@ -114,23 +140,138 @@ export async function launchApprovedWorkOrder(input: ApprovedLaunchInput, deps: 
     return { launched: false as const, reason: "Launch checkout is not pinned to the approved commit." };
   }
 
+  if (!deps.files.capabilities.conflictDetection) {
+    return {
+      launched: false as const,
+      reason: "Launch dispatch is disabled because the file store cannot claim a reservation atomically.",
+    };
+  }
+
+  let stored: StoredReservation;
+  try {
+    const existing = await readReservation(deps.files, orderId);
+    if (existing !== undefined) {
+      const reconciled = await reconcile(deps, existing);
+      if (reconciled.kind === "unknown") {
+        return { launched: false as const, reason: reconciled.reason, attemptId: existing.reservation.attemptId };
+      }
+      if (reconciled.kind === "found" && !stopped(reconciled.agent)) {
+        return {
+          launched: false as const,
+          reason: `${orderId} already has a cloud agent (${reconciled.agent.status}).`,
+          agentId: reconciled.agent.agentId,
+          url: reconciled.agent.url,
+          status: reconciled.agent.status,
+          prUrl: reconciled.agent.prUrl ?? null,
+          attemptId: existing.reservation.attemptId,
+        };
+      }
+      if (reconciled.kind === "found" && stopped(reconciled.agent) && !input.restart) {
+        return {
+          launched: false as const,
+          reason: `${orderId} already has a cloud agent (${reconciled.agent.status}).`,
+          agentId: reconciled.agent.agentId,
+          url: reconciled.agent.url,
+          status: reconciled.agent.status,
+          prUrl: reconciled.agent.prUrl ?? null,
+          attemptId: existing.reservation.attemptId,
+        };
+      }
+      if (reconciled.kind === "absent" && existing.reservation.state === "reserved") {
+        // The attempt id was stored, and the provider was not called yet.
+        stored = existing;
+      } else if (reconciled.kind === "absent") {
+        return {
+          launched: false as const,
+          reason: `${orderId} has an unresolved launch attempt (${existing.reservation.attemptId}).`,
+          attemptId: existing.reservation.attemptId,
+        };
+      } else {
+        // Confirmed stopped and the user asked to restart: claim a new attempt.
+        const current = reconciled.stored;
+        const replacement: LaunchReservation = {
+          repository: REPOSITORY,
+          workOrderId: orderId,
+          attemptId: newAttemptId(),
+          approver: input.principal,
+          approvedSha: input.baseSha,
+          state: "reserved",
+        };
+        const claimed = await claimReservation(deps.files, replacement, current.etag);
+        if (!claimed.claimed) {
+          return {
+            launched: false as const,
+            reason: `${orderId} already has a launch reservation.`,
+            attemptId: claimed.stored?.reservation.attemptId ?? current.reservation.attemptId,
+          };
+        }
+        stored = claimed.stored;
+      }
+    } else {
+      const reservation: LaunchReservation = {
+        repository: REPOSITORY,
+        workOrderId: orderId,
+        attemptId: newAttemptId(),
+        approver: input.principal,
+        approvedSha: input.baseSha,
+        state: "reserved",
+      };
+      const claimed = await claimReservation(deps.files, reservation);
+      if (!claimed.claimed) {
+        return {
+          launched: false as const,
+          reason: `${orderId} already has a launch reservation.`,
+          attemptId: claimed.stored?.reservation.attemptId,
+        };
+      }
+      stored = claimed.stored;
+    }
+  } catch (error) {
+    if (error instanceof ReservationStoreError) return { launched: false as const, reason: error.message };
+    if (isReservationConflict(error)) {
+      return { launched: false as const, reason: `${orderId} already has a launch reservation.` };
+    }
+    throw error;
+  }
+
   const prompt = buildPrompt({ orderId, title: input.title, brief: input.brief, sha: input.baseSha, order });
-  await deps.kv.put(key, { agentId, launched: false });
-  const launch = await deps.launch({
-    agentId,
-    name: `${orderId}: ${input.title}`.slice(0, 100),
-    prompt,
-    cloud,
-  });
-  await deps.kv.put(key, { agentId: launch.agentId, launched: true });
-  return {
-    launched: true as const,
-    workOrderId: orderId,
-    baseSha: input.baseSha,
-    agentId: launch.agentId,
-    url: launch.url,
-    status: launch.status,
-    watching: launch.watching,
-    startingRef: cloud.repos[0].startingRef,
-  };
+  try {
+    stored = await record(deps.files, stored, { state: "launching" });
+  } catch (error) {
+    if (isReservationConflict(error) || error instanceof ReservationStoreError) {
+      return {
+        launched: false as const,
+        reason: `${orderId} already has a launch reservation.`,
+        attemptId: stored.reservation.attemptId,
+      };
+    }
+    throw error;
+  }
+  try {
+    const launch = await deps.launch({
+      agentId: stored.reservation.attemptId,
+      name: `${orderId}: ${input.title}`.slice(0, 100),
+      prompt,
+      cloud,
+    });
+    stored = await record(deps.files, stored, { state: "launched", agentId: launch.agentId });
+    return {
+      launched: true as const,
+      workOrderId: orderId,
+      baseSha: input.baseSha,
+      agentId: launch.agentId,
+      url: launch.url,
+      status: launch.status,
+      watching: launch.watching,
+      startingRef: cloud.repos[0].startingRef,
+      attemptId: stored.reservation.attemptId,
+    };
+  } catch (error) {
+    try {
+      await record(deps.files, stored, { state: "uncertain" });
+    } catch {
+      // The reservation stays in place even if the uncertain mark cannot be written.
+    }
+    throw error;
+  }
 }

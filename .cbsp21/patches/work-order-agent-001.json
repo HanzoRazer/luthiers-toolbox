@@ -3,10 +3,10 @@
   "schema_version": "cbsp21_patch_input_v1",
   "coverage_min": 0.95,
   "patch_id": "WORK_ORDER_AGENT_001",
-  "title": "feat(agents): add work-order-agent for luthiers-toolbox",
-  "intent": "Add an Agent SDK project that takes a luthiers-toolbox work order or code issue and, after human approval, hands it to one Cursor cloud agent that opens a pull request.",
-  "change_type": "feature",
-  "behavior_change": "New standalone agent project under work-order-agent/. After human approval it can launch a write-capable Cursor cloud agent that opens a pull request. The launch checkout is pinned to the approved 40-character commit SHA. Issue overlap now includes the pull request head branch, with a numeric boundary so issue 7 matches fix/issue-7 and not fix/issue-70 or fix/issue-17. Launch reservation is still a host.kv get followed by put, keyed by approver. @grok/agent-sdk 0.8.8 exposes only get, put, and delete on ctx.host.kv, and supportsKvCas is false, so this change does not claim an atomic cross-user reservation. Application routes, schemas, and manufacturing behavior are unchanged.",
+  "title": "fix(agents): reserve one work-order launch across users",
+  "intent": "Make the work-order agent launch only after an atomic reservation for the repository and canonical work order, keep the approved commit pin, and refuse a retry while a prior launch outcome is unknown.",
+  "change_type": "bugfix",
+  "behavior_change": "execute_work_order still pins the cloud checkout to the approved 40-character baseSha and still refuses a stale base or an overlapping open pull request, including a branch-only issue match already on main. Duplicate prevention no longer uses a per-approver host.kv get followed by put. The launch claims one deployment-scoped reservation keyed by repository and work order, stores the approver and approved SHA as audit metadata, and persists a stable attempt id before the provider call. If host.files cannot enforce conflict detection, dispatch is refused and no provider call is made. A lost provider response is reconciled with that attempt id and is not launched again while the outcome is unknown. A reservation is not released because it aged out. Restart still requires a confirmed stopped run and a new atomic claim. Application routes, schemas, and manufacturing behavior are unchanged.",
   "risk_level": "high",
   "scope": {
     "paths_in_scope": [
@@ -14,118 +14,41 @@
       ".cbsp21/patches/work-order-agent-001.json"
     ],
     "files_expected_to_change": [
-      "work-order-agent/.gitignore",
-      "work-order-agent/AGENTS.md",
-      "work-order-agent/bot/agent.ts",
-      "work-order-agent/bot/channels/github.ts",
-      "work-order-agent/bot/extensions/cloud/extension.ts",
-      "work-order-agent/bot/extensions/cloud/skills/handoff.ts",
-      "work-order-agent/bot/extensions/cloud/tools/launch.ts",
       "work-order-agent/bot/instructions.md",
       "work-order-agent/bot/lib/approved_launch.ts",
-      "work-order-agent/bot/lib/work_orders.ts",
-      "work-order-agent/bot/skills/repo-rules.md",
+      "work-order-agent/bot/lib/launch_reservations.ts",
       "work-order-agent/bot/tools/execute_work_order.ts",
-      "work-order-agent/bot/tools/find_work_order.ts",
-      "work-order-agent/evals/evals.config.ts",
-      "work-order-agent/evals/smoke.eval.ts",
-      "work-order-agent/package-lock.json",
       "work-order-agent/package.json",
       "work-order-agent/tests/approved_launch.test.ts",
-      "work-order-agent/tests/work_orders.test.ts",
-      "work-order-agent/tsconfig.json",
+      "work-order-agent/tests/execute_work_order.test.ts",
+      "work-order-agent/tests/memory_files.ts",
       ".cbsp21/patches/work-order-agent-001.json"
     ]
   },
   "diff_articulation": {
-    "what_changed": "work-order-agent/ looks up SPRINTS.md entries, dev-order and handoff files, and open GitHub issues on current main. Its launch tool requires approval, rejects a stale base or an overlapping open pull request, and sends the repository rules and a Grounding Agent request with each launch. The cloud launch startingRef is the approved baseSha. A stale or non-SHA checkout makes no cloud call. Issue matching also reads the pull request head branch. Duplicate launch prevention is not atomic: ctx.host.kv has no putIfAbsent.",
-    "why_not_redundant": "tools/grounding_agent/ only verifies handoff state and explicitly excludes dev-order execution. No existing component dispatches a requested work order to a coding agent."
+    "what_changed": "The approved launch now claims a shared reservation file before calling the cloud provider. The reservation key is the repository plus the canonical work order, not the approver or the SHA. The attempt id is written before dispatch. A store without conflict detection refuses the launch. A retry after a lost response reconciles the existing attempt and does not start a second agent while that outcome is unknown. Stubbed tests cover the checkout SHA, reservation state, and provider call count.",
+    "why_not_redundant": "main still reserves launches with host.kv get then put, keyed by approver. Two users approving the same order produced two provider calls. The public KV API has no atomic claim, so that path cannot close the duplicate-launch defect."
   },
   "verification": {
     "commands_run": [
+      "PR #605 is merged. Reviewed head 16f197730852567609cb767191716ccbbde1b59b is an ancestor of merged head f1348fcdcde057274d84d1ee199f02e24827afa1. This change is based on origin/main 8de4d63a3e75122382e3fc05963e41fda931e20a, which already pins startingRef to the approved SHA and matches bounded issue ids in pull request head branches.",
+      "Installed @grok/agent-sdk 0.8.8. launchCloudAgent forwards cloud.repos unchanged. Cloud Agents API v1 documents repos[0].startingRef as a branch name or a full 40-character commit SHA. A live provider checkout was not launched.",
+      "createHostKvApi exposed get, put, and delete only. supportsKvCas was false. putIfAbsent was undefined.",
+      "Default host.files reported conflictDetection false. Two writes with ifMatch null kept the second writer. cursorHostedFiles reports etags true and throws FileConflictError when an explicit ifMatch loses.",
+      "Before this change, origin/main launchApprovedWorkOrder let user:alice and user:bob launch the same order concurrently: 2 launches and keys work-order:user:alice:#7 and work-order:user:bob:#7.",
       "npm run check (tsc --noEmit) in work-order-agent -> exit 0",
-      "Before the branch-match fix, npm test failed summarizePullRequests matches an issue id in the head branch only on a boundary: fix/issue-7 matched nothing.",
-      "On the reviewed head, CLOUD_TARGET startingRef was main, and summarizePullRequests did not match fix/issue-7.",
-      "npm test in work-order-agent -> 11 passed",
-      "npm run check (tsc --noEmit) in work-order-agent -> exit 0",
-      "agent-sdk validate -> ok, no diagnostics",
+      "npm test in work-order-agent -> 19 passed",
+      "agent-sdk validate --dir . --json -> ok, no diagnostics",
       "agent-sdk eval --list -> smoke",
-      "agent-sdk eval smoke failed before a model turn: this host has no Cursor credential. The stubbed unit tests cover the launch gates. The model eval was not treated as passed.",
-      "Stubbed launch tests use injected GitHub and cloud clients. A branch-only match, a stale base, and a non-SHA checkout each made zero cloud calls. After validation, moving main left the recorded startingRef equal to the approved SHA.",
-      "createHostKvApi from @grok/agent-sdk 0.8.8 returned get, put, and delete only. supportsKvCas was false. Atomic reservation was not implemented.",
-      "find_work_order called against live GitHub through a local serve of a copy using local GitHub credentials: SPRINTS.md ids, handoff and dev-order files, and issues resolved; pull requests, closed issues, missing ids, path traversal, and foreign links refused",
-      "execute_work_order refused a stale base and a pull request; launch without a Cursor credential failed as expected",
-      "execute_work_order with a stubbed cloud-agent backend: launch targeted luthiers-toolbox main with autoCreatePR; duplicate launches refused; restart allowed only after the earlier run stopped",
-      "python3 -m tools.grounding_agent.cli on the generated grounding requests -> MATCH / PROCEED"
+      "agent-sdk eval --tag smoke failed before a model turn: this host has no Cursor credential. The smoke eval was not treated as passed.",
+      "Stubbed tests: a stale base, a non-SHA checkout, a branch-only overlap, and a store without conflict detection each made zero provider calls. After validation, moving main left the recorded startingRef equal to the approved SHA. Two users against one store produced one provider call. A lost response that the stub had accepted was reconciled and not launched again. An unverified outcome refused a second call. An active restart was refused; after the earlier run stopped, two restart requests produced one new attempt.",
+      "These stubbed tests do not prove that a live provider checks out the SHA, that hosted file etags reject a raced claim, or that getCloudAgent returns 404 for a missing attempt."
     ]
   },
   "files": [
     {
-      "path": "work-order-agent/.gitignore",
-      "intent": "Keep dependencies and local state out of git.",
-      "scan_targets": [
-        "work-order-agent/.gitignore"
-      ],
-      "risk": "low",
-      "behavior_change": "none"
-    },
-    {
-      "path": "work-order-agent/AGENTS.md",
-      "intent": "Document the agent project for maintainers.",
-      "scan_targets": [
-        "work-order-agent/AGENTS.md"
-      ],
-      "risk": "low",
-      "behavior_change": "none"
-    },
-    {
-      "path": "work-order-agent/bot/agent.ts",
-      "intent": "Configure the coordinator model and read-only built-in tools.",
-      "scan_targets": [
-        "work-order-agent/bot/agent.ts"
-      ],
-      "risk": "low",
-      "behavior_change": "none"
-    },
-    {
-      "path": "work-order-agent/bot/channels/github.ts",
-      "intent": "Provide read-only GitHub access with every event ignored.",
-      "scan_targets": [
-        "work-order-agent/bot/channels/github.ts"
-      ],
-      "risk": "low",
-      "behavior_change": "none"
-    },
-    {
-      "path": "work-order-agent/bot/extensions/cloud/extension.ts",
-      "intent": "Mount Cursor cloud agents scoped to luthiers-toolbox.",
-      "scan_targets": [
-        "work-order-agent/bot/extensions/cloud/extension.ts"
-      ],
-      "risk": "low",
-      "behavior_change": "none"
-    },
-    {
-      "path": "work-order-agent/bot/extensions/cloud/skills/handoff.ts",
-      "intent": "Drop the bundled handoff skill that points at the removed launch tool.",
-      "scan_targets": [
-        "work-order-agent/bot/extensions/cloud/skills/handoff.ts"
-      ],
-      "risk": "low",
-      "behavior_change": "none"
-    },
-    {
-      "path": "work-order-agent/bot/extensions/cloud/tools/launch.ts",
-      "intent": "Remove the unconstrained cloud launch tool.",
-      "scan_targets": [
-        "work-order-agent/bot/extensions/cloud/tools/launch.ts"
-      ],
-      "risk": "low",
-      "behavior_change": "none"
-    },
-    {
       "path": "work-order-agent/bot/instructions.md",
-      "intent": "Define how the agent scopes, launches, and reports work orders.",
+      "intent": "Tell the agent that a disabled atomic reservation must be reported and not retried.",
       "scan_targets": [
         "work-order-agent/bot/instructions.md"
       ],
@@ -134,79 +57,34 @@
     },
     {
       "path": "work-order-agent/bot/lib/approved_launch.ts",
-      "intent": "Run the approved launch gates and pin the cloud checkout to the approved SHA.",
+      "intent": "Claim the shared reservation before launch, persist the attempt id, and reconcile an uncertain provider result.",
       "scan_targets": [
         "work-order-agent/bot/lib/approved_launch.ts"
       ],
       "risk": "high",
-      "behavior_change": "Launches a write-capable cloud agent at the approved commit. Stale or unsupported checkouts make no cloud call. Reservation remains a non-atomic KV read and write."
+      "behavior_change": "One reservation covers a repository work order across users. A retry reconciles the stored attempt id and does not launch again while the outcome is unknown. Restart requires a confirmed stopped run and a new atomic claim."
     },
     {
-      "path": "work-order-agent/bot/lib/work_orders.ts",
-      "intent": "Look up work orders on main, pin the launch checkout, and match overlapping pull requests.",
+      "path": "work-order-agent/bot/lib/launch_reservations.ts",
+      "intent": "Provide the atomic reservation claim and conditional update on host.files.",
       "scan_targets": [
-        "work-order-agent/bot/lib/work_orders.ts"
+        "work-order-agent/bot/lib/launch_reservations.ts"
       ],
       "risk": "high",
-      "behavior_change": "pinnedCloudTarget sets startingRef to the approved SHA. Issue overlap also matches a bounded issue id in the pull request head branch."
-    },
-    {
-      "path": "work-order-agent/bot/skills/repo-rules.md",
-      "intent": "Repository rules sent with every launch.",
-      "scan_targets": [
-        "work-order-agent/bot/skills/repo-rules.md"
-      ],
-      "risk": "medium",
-      "behavior_change": "The launched agent stays on the approved commit SHA and does not move the checkout to a newer origin/main."
+      "behavior_change": "A claim uses ifMatch null or the current etag. The claim is refused when the file store cannot detect conflicts."
     },
     {
       "path": "work-order-agent/bot/tools/execute_work_order.ts",
-      "intent": "Gated launch of one cloud agent per work order, pinned to the approved commit.",
+      "intent": "Pass the host file store into the approved launch instead of host.kv.",
       "scan_targets": [
         "work-order-agent/bot/tools/execute_work_order.ts"
       ],
       "risk": "high",
-      "behavior_change": "The approved launch checks out baseSha instead of main. Duplicate reservation is unchanged and is not atomic across users."
-    },
-    {
-      "path": "work-order-agent/bot/tools/find_work_order.ts",
-      "intent": "Read-only lookup of a work order or issue and open pull requests.",
-      "scan_targets": [
-        "work-order-agent/bot/tools/find_work_order.ts"
-      ],
-      "risk": "low",
-      "behavior_change": "none"
-    },
-    {
-      "path": "work-order-agent/evals/evals.config.ts",
-      "intent": "Eval configuration.",
-      "scan_targets": [
-        "work-order-agent/evals/evals.config.ts"
-      ],
-      "risk": "low",
-      "behavior_change": "none"
-    },
-    {
-      "path": "work-order-agent/evals/smoke.eval.ts",
-      "intent": "Smoke eval: an overlapped work order is not launched.",
-      "scan_targets": [
-        "work-order-agent/evals/smoke.eval.ts"
-      ],
-      "risk": "low",
-      "behavior_change": "none"
-    },
-    {
-      "path": "work-order-agent/package-lock.json",
-      "intent": "Lock the agent dependencies.",
-      "scan_targets": [
-        "work-order-agent/package-lock.json"
-      ],
-      "risk": "low",
-      "behavior_change": "none"
+      "behavior_change": "The approved launch reserves through ctx.host.files. Approval, stale-base rejection, and overlap checks stay in place."
     },
     {
       "path": "work-order-agent/package.json",
-      "intent": "Declare the agent project and scripts.",
+      "intent": "Run the tool test with Node module mocks.",
       "scan_targets": [
         "work-order-agent/package.json"
       ],
@@ -215,7 +93,7 @@
     },
     {
       "path": "work-order-agent/tests/approved_launch.test.ts",
-      "intent": "Stubbed launch tests for SHA pinning, stale bases, and branch-only overlap.",
+      "intent": "Cover SHA pinning, overlap refusal, concurrent claims, lost responses, and restart races.",
       "scan_targets": [
         "work-order-agent/tests/approved_launch.test.ts"
       ],
@@ -223,19 +101,19 @@
       "behavior_change": "none"
     },
     {
-      "path": "work-order-agent/tests/work_orders.test.ts",
-      "intent": "Unit tests for lookup, overlap matching, and the brief.",
+      "path": "work-order-agent/tests/execute_work_order.test.ts",
+      "intent": "Exercise the launch tool with stubbed GitHub and cloud clients.",
       "scan_targets": [
-        "work-order-agent/tests/work_orders.test.ts"
+        "work-order-agent/tests/execute_work_order.test.ts"
       ],
       "risk": "low",
       "behavior_change": "none"
     },
     {
-      "path": "work-order-agent/tsconfig.json",
-      "intent": "Type-check configuration.",
+      "path": "work-order-agent/tests/memory_files.ts",
+      "intent": "Provide an in-memory file store with create-if-absent and etag checks.",
       "scan_targets": [
-        "work-order-agent/tsconfig.json"
+        "work-order-agent/tests/memory_files.ts"
       ],
       "risk": "low",
       "behavior_change": "none"
