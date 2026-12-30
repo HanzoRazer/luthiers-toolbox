@@ -1,0 +1,68 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "CHARTJS_4_6_4_DEPENDENCY_BUMP",
+  "title": "build(deps): bump chart.js from 4.6.3 to 4.6.4 in /packages/client",
+  "intent": "Runtime charting currency, no advisory. Dependabot PR #601 moves chart.js from 4.6.3 to 4.6.4. The 4.6.4 release is a patch of bug fixes and performance work, not a major API change. chart.js is a production dependency and ships in the client bundle.",
+  "change_type": "chore",
+  "behavior_change": "Lockfile vs merge base 61a829ab: 406 entries before and after, zero added, zero removed, ONE version-changed entry: node_modules/chart.js 4.6.3 -> 4.6.4 (resolved URL and integrity updated). Root range dependencies.chart.js ^4.6.3 -> ^4.6.4. chart.js still depends on @kurkle/color ^0.6.6, and that package stays at 0.6.6. Dependabot's head also flipped the `peer` flag on 15 unchanged-version entries; this follow-up commit does not edit the lockfile. The shipped bundle changes because chart.js is a runtime dependency. Upstream 4.6.4 notes list scale, tick, fill, tooltip, color, and animation fixes rather than a breaking contract change.",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/chartjs-4-6-4-dependency-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/chartjs-4-6-4-dependency-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "packages/client/package.json moves dependencies.chart.js ^4.6.3 -> ^4.6.4. package-lock.json moves the root chart.js range and node_modules/chart.js to 4.6.4. No other package version changes. This commit adds only the CBSP21 manifest; both package files stay as Dependabot left them.",
+    "why_not_redundant": "Dependabot currency for PR #601. The manifest exists because Dependabot cannot author one (CBSP21-NOBORROW-001). chart.js-4.6.3-bump.json covers the previous bump, not this one."
+  },
+  "verification": {
+    "commands_run": [
+      "Lockfile enumerated as data from the git object store: merge base 61a829ab vs Dependabot head d4a09169; every packages entry compared.",
+      "npm view chart.js@4.6.4 dist.integrity matched the lockfile integrity sha512-gY/VvLgTTN1lLn3CPDjkaNp3SGj8rYbE0mQy3DAGJO4Gi8wyRz3045j8srUntjZpJCwErHBJ/bww1X9OGnZdAQ==.",
+      "CI on Dependabot head d4a09169: lint-build PASS; both CBSP21 gates FAIL because no manifest belonged to this PR.",
+      "This commit adds only .cbsp21/patches/chartjs-4-6-4-dependency-bump.json. packages/client/package.json sha256 572878e55294b3c58c27ea5e98b083dbc5cd6d0f711778da55acbcfc5a63c81c and packages/client/package-lock.json sha256 d363e8d73db1a0a2f94bf677ecf1658f290635101a22754b4630c90edb6119ac are unchanged from d4a09169.",
+      "python scripts/ci/check_cbsp21_gate.py --changed-files <PR files> and python scripts/ci/check_cbsp21_patch_input.py --base 61a829ab --head HEAD run locally on this commit before push."
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/package.json",
+      "intent": "Declared dependency version bump.",
+      "risk": "low",
+      "behavior_change": "chart.js range ^4.6.3 -> ^4.6.4. Runtime charting library."
+    },
+    {
+      "path": "packages/client/package-lock.json",
+      "intent": "Resolved tree for the bump.",
+      "risk": "low",
+      "behavior_change": "chart.js 4.6.3 -> 4.6.4 only, plus Dependabot peer-flag metadata on 15 unchanged entries. @kurkle/color remains 0.6.6."
+    },
+    {
+      "path": ".cbsp21/patches/chartjs-4-6-4-dependency-bump.json",
+      "intent": "Per-PR CBSP21 patch manifest, hand-authored because Dependabot cannot write one.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-30-CHARTJS-4-6-4",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Runtime charting library patch bump; one lockfile version change; peer-flag metadata left as Dependabot wrote it; no architectural surface."
+  }
+}

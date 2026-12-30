@@ -1,0 +1,70 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "TYPESCRIPT_ESLINT_8_77_0_BUMP",
+  "title": "build(deps-dev): bump the typescript-eslint group from 8.76.0 to 8.77.0 in /packages/client",
+  "intent": "Lint-tooling currency, no advisory. Dependabot PR #600 moved @typescript-eslint/eslint-plugin to ^8.77.0 and resolved the parser and internals to 8.77.0, but left the declared parser range at ^8.76.0. Plugin 8.77.0 peers @typescript-eslint/parser ^8.77.0, so this commit aligns the parser declaration to ^8.77.0. Dev-only: nothing from this family ships.",
+  "change_type": "chore",
+  "behavior_change": "Lockfile vs merge base 61a829ab: 406 entries before and after, zero added, zero removed. Ten @typescript-eslint entries move 8.76.0 -> 8.77.0: eslint-plugin, parser, project-service, scope-manager, tsconfig-utils, type-utils, types, typescript-estree, utils, visitor-keys. Dependabot also moved nested typescript-estree minimatch 11.0.10 -> 11.0.23, @isaacs/nonrecursive-glob-match 1.1.0 -> 1.1.11, and brace-expansion 5.0.12 -> 5.1.6; typescript-estree still declares minimatch ^11.0.1. Root ranges: eslint-plugin ^8.76.0 -> ^8.77.0 (Dependabot) and parser ^8.76.0 -> ^8.77.0 (this alignment). Fourteen peer-flag-only entries already present on Dependabot's head are unchanged by the alignment commit. No runtime client behavior change: these packages are lint tooling only.",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/typescript-eslint-8.77.0-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/typescript-eslint-8.77.0-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "packages/client/package.json moves devDependencies @typescript-eslint/eslint-plugin and @typescript-eslint/parser to ^8.77.0. package-lock.json records the matching root parser range and the 8.77.0 family resolutions already present on Dependabot's head, plus the nested minimatch / glob-match / brace-expansion moves Dependabot introduced. The alignment commit itself changes only the parser declaration in package.json and the lockfile root range.",
+    "why_not_redundant": "Dependabot currency for PR #600. The manifest exists because Dependabot cannot author one (CBSP21-NOBORROW-001). typescript-eslint-8.76.0-bump.json covers the previous bump. Aligning the parser range keeps the plugin peer ^8.77.0 and future npm installs on the same release line."
+  },
+  "verification": {
+    "commands_run": [
+      "Lockfile enumerated as data from the git object store: merge base 61a829ab vs working tree after parser alignment; every packages entry compared.",
+      "npm install --package-lock-only --ignore-scripts updated the parser declaration, then unrelated libc-flag churn from that npm version was discarded so the lockfile change versus Dependabot head 02d12005 is only the root parser range ^8.76.0 -> ^8.77.0.",
+      "npm ls --depth=0: @typescript-eslint/parser@8.77.0 and @typescript-eslint/eslint-plugin@8.77.0.",
+      "npm view dist.integrity matched the lockfile for parser, plugin, typescript-estree 8.77.0 and the nested minimatch 11.0.23, brace-expansion 5.1.6, and @isaacs/nonrecursive-glob-match 1.1.11.",
+      "npm ci --ignore-scripts succeeded; package-lock.json sha256 unchanged (01f189ea535701b2f23a24ffed440c9366f0b6b42ed31fcfc25dad732b1a05fb).",
+      "Client Lint & Build commands locally on Node 22.23.4: check:node PASS; vue-tsc 87 errors vs ceiling 87; eslint 34 errors / 6959 warnings (ceilings 34 / 6967); vitest 62 files passed / 1 skipped, 950 tests passed, 17 todo; vite build succeeded.",
+      "python scripts/ci/check_cbsp21_gate.py --changed-files <PR files> and python scripts/ci/check_cbsp21_patch_input.py --base 61a829ab --head HEAD run locally before push."
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/package.json",
+      "intent": "Declared devDependency range bump, with parser aligned to the plugin peer.",
+      "risk": "low",
+      "behavior_change": "None beyond the declared ranges. Parser range ^8.76.0 -> ^8.77.0 so installs stay on the plugin's peer line."
+    },
+    {
+      "path": "packages/client/package-lock.json",
+      "intent": "Resolved tree for the bump.",
+      "risk": "low",
+      "behavior_change": "Ten @typescript-eslint entries 8.76.0 -> 8.77.0; nested minimatch 11.0.23, glob-match 1.1.11, brace-expansion 5.1.6; root parser range aligned to ^8.77.0. Dev-only."
+    },
+    {
+      "path": ".cbsp21/patches/typescript-eslint-8.77.0-bump.json",
+      "intent": "Per-PR CBSP21 patch manifest, hand-authored because Dependabot cannot write one.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-30-TYPESCRIPT-ESLINT-8-77-0",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Dev-only lint tooling; parser and plugin declarations aligned at ^8.77.0; no architectural surface. Nested minimatch/glob/brace-expansion moves are Dependabot lockfile resolution, not application code."
+  }
+}
