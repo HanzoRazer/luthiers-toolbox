@@ -39,7 +39,7 @@
     "@types/node": "^26.6.12",
     "@types/three": "^0.187.0",
     "@typescript-eslint/eslint-plugin": "^8.77.0",
-    "@typescript-eslint/parser": "^8.76.0",
+    "@typescript-eslint/parser": "^8.77.0",
     "@vitejs/plugin-vue": "^5.0.0",
     "@vue/test-utils": "^2.6.0",
     "autoprefixer": "^10.7.1",
