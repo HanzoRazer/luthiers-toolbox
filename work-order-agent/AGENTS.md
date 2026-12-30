@@ -7,8 +7,9 @@ for coding agents editing the project. The served agent's prompt is
 ## Purpose
 
 This agent takes a luthiers-toolbox work order, GitHub issue, or chat
-description and starts one Cursor cloud agent on `main` to do the work and
-open a pull request.
+description and starts one Cursor cloud agent at the approved commit SHA to
+do the work and open a pull request. The launch checkout is that SHA, not the
+moving tip of `main`.
 
 - `bot/channels/github.ts` gives the tools read-only access to the
   repository. It ignores every GitHub event.

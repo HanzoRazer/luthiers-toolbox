@@ -1,18 +1,8 @@
-import { createHash, randomUUID } from "node:crypto";
 import { getCloudAgent, launchCloudAgent } from "@grok/agent-sdk/extensions/cursor-cloud-agents";
 import { defineTool } from "@grok/agent-sdk/tools";
 import * as z from "zod/v4";
-import {
-  buildPrompt,
-  CLOUD_TARGET,
-  githubReader,
-  refuseCloudSession,
-  resolveWorkOrder,
-  summarizePullRequests,
-  WorkOrderError,
-} from "../lib/work_orders.js";
-
-const recordSchema = z.object({ agentId: z.string(), launched: z.boolean() });
+import { launchApprovedWorkOrder } from "../lib/approved_launch.js";
+import { githubReader, refuseCloudSession } from "../lib/work_orders.js";
 
 const inputSchema = z.object({
   title: z.string().trim().min(3).max(80).describe("Short title of this one work order."),
@@ -38,7 +28,7 @@ const inputSchema = z.object({
 
 export default defineTool({
   description:
-    "Start one Cursor cloud agent on luthiers-toolbox main to carry out one work order or fix one code issue and open a pull request. Requires human approval. The repository rules are added automatically.",
+    "Start one Cursor cloud agent on the approved luthiers-toolbox commit to carry out one work order or fix one code issue and open a pull request. Requires human approval. The repository rules are added automatically.",
   inputSchema,
   effect: "write",
   needsApproval: true,
@@ -47,69 +37,19 @@ export default defineTool({
     const refusal = refuseCloudSession(ctx.session);
     if (refusal) return { launched: false, reason: refusal };
 
-    const reader = await githubReader(ctx.host.github);
-    const sha = await reader.mainSha();
-    if (sha !== baseSha) {
-      return { launched: false, reason: `main moved to ${sha}. Look up the work order again before starting.` };
-    }
-
-    let order;
-    try {
-      order = ref === undefined ? undefined : await resolveWorkOrder(reader, ref, sha);
-    } catch (error) {
-      if (error instanceof WorkOrderError) return { launched: false, reason: error.message };
-      throw error;
-    }
-
-    if (order) {
-      const { matching } = summarizePullRequests(await reader.openPullRequests(), order);
-      if (matching.length > 0) {
-        return { launched: false, reason: `An open pull request already covers ${order.key}.`, matchingPullRequests: matching };
-      }
-    }
-
-    const orderId = order?.key ?? `CHAT-${createHash("sha256").update(title.toLowerCase()).digest("hex").slice(0, 8).toUpperCase()}`;
     const auth = ctx.session.auth;
     const principal = auth === null ? "anonymous" : `${auth.principalType}:${auth.principalId}`;
-    const key = `work-order:${principal}:${orderId.toLowerCase()}`;
-
-    const stored = recordSchema.safeParse(await ctx.host.kv.get(key));
-    let agentId = `bc-${randomUUID()}`;
-    if (stored.success && stored.data.launched) {
-      const previous = await getCloudAgent(stored.data.agentId);
-      const stopped = previous.archived || ["finished", "error", "expired"].includes(previous.status);
-      if (!restart || !stopped) {
-        return {
-          launched: false,
-          reason: `${orderId} already has a cloud agent (${previous.status}).`,
-          agentId: previous.agentId,
-          url: previous.url,
-          status: previous.status,
-          prUrl: previous.prUrl ?? null,
-        };
-      }
-    } else if (stored.success) {
-      // An earlier attempt may have created this agent before failing.
-      agentId = stored.data.agentId;
-    }
-
-    const prompt = buildPrompt({ orderId, title, brief, sha, order });
-    await ctx.host.kv.put(key, { agentId, launched: false });
-    const launch = await launchCloudAgent(ctx, {
-      agentId,
-      name: `${orderId}: ${title}`.slice(0, 100),
-      prompt,
-      cloud: CLOUD_TARGET,
-    });
-    await ctx.host.kv.put(key, { agentId: launch.agentId, launched: true });
-    return {
-      launched: true,
-      workOrderId: orderId,
-      baseSha: sha,
-      agentId: launch.agentId,
-      url: launch.url,
-      status: launch.status,
-      watching: launch.watching,
-    };
+    return launchApprovedWorkOrder(
+      { title, ref, baseSha, brief, restart, principal },
+      {
+        reader: await githubReader(ctx.host.github),
+        kv: {
+          get: (key) => ctx.host.kv.get(key),
+          put: (key, value) => ctx.host.kv.put(key, value),
+        },
+        launch: (request) => launchCloudAgent(ctx, request),
+        getAgent: (agentId) => getCloudAgent(agentId),
+      },
+    );
   },
 });

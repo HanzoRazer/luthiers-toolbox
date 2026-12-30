@@ -64,6 +64,22 @@ test("summarizePullRequests flags overlapping pull requests", async () => {
   assert.deepEqual(summarizePullRequests(prs, issue).matching.map((p) => p.number), [3]);
 });
 
+test("summarizePullRequests matches an issue id in the head branch only on a boundary", async () => {
+  const issue = await resolveWorkOrder(reader, "#7", sha);
+  const branchPr = (number: number, branch: string) => ({
+    number,
+    title: "Unrelated title",
+    body: "No closing keyword",
+    url: `u${number}`,
+    branch,
+  });
+  const matched = summarizePullRequests(
+    [branchPr(7, "fix/issue-7"), branchPr(70, "fix/issue-70"), branchPr(17, "fix/issue-17"), branchPr(8, "fix/issue-7-retry")],
+    issue,
+  ).matching.map((p) => p.number);
+  assert.deepEqual(matched, [7, 8]);
+});
+
 test("buildPrompt carries rules and a grounding request", async () => {
   const order = await resolveWorkOrder(reader, "#7", sha);
   const prompt = buildPrompt({ orderId: order.key, title: "Bug", brief: "Fix it", sha, order });

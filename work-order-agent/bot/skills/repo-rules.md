@@ -8,7 +8,7 @@ Follow `AGENTS.md` and `CLAUDE.md` in the repository. If this brief conflicts wi
 
 ## Before changing code
 
-1. Run `git fetch origin main`. Start from the current tip of `origin/main`, on one new branch. Do not base this work on another branch or on an unmerged pull request.
+1. Stay on the approved commit SHA named in this brief. Do not move the checkout to a newer `origin/main`. Start one new branch from that SHA. Do not base this work on another branch or on an unmerged pull request.
 2. Run the Grounding Agent check included in this brief. If the decision is not `PROCEED`, stop and report the failing claims. Do not edit the request to make it pass.
 3. Reproduce the bug or re-derive the work order's claims against current `main`. If the problem is already fixed, or the order's premise is false, stop and report the evidence.
 4. Check every open pull request, including the files it changes, for overlap with this work. If one overlaps, stop and report that pull request.
