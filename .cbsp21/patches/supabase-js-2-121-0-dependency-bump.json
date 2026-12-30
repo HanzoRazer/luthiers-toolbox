@@ -1,0 +1,69 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "SUPABASE_JS_2_121_0_DEPENDENCY_BUMP",
+  "title": "build(deps): bump @supabase/supabase-js from 2.120.1 to 2.121.0 in /packages/client",
+  "intent": "Auth-client currency, no advisory. Dependabot PR #603 moves @supabase/supabase-js from 2.120.1 to 2.121.0. The package is a production dependency on the live sign-in path. The 2.121.0 release notes list ES384 and ES512 JWT support in auth-js and a storage-js fix that keeps escapes in signed URLs. The supabase-js changelog describes 2.121.0 as a version bump to align with the companion packages.",
+  "change_type": "chore",
+  "behavior_change": "Lockfile enumerated against merge base 61a829ab: 406 entries before and after, zero added, zero removed. Six package versions move in lockstep from 2.120.1 to 2.121.0: @supabase/supabase-js and its aligned companions @supabase/auth-js, @supabase/functions-js, @supabase/postgrest-js, @supabase/realtime-js, and @supabase/storage-js. @supabase/phoenix stays at 0.4.5. Root range dependencies.@supabase/supabase-js moves ^2.120.1 -> ^2.121.0, and supabase-js pins the five companions at 2.121.0. Dependabot also flipped the peer flag on 15 unchanged-version entries; this follow-up commit does not edit the lockfile. The signed-in smoke test is blocked, not passed: the local client has no VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY, /auth/login shows Authentication is not configured, the Railway client preview returned HTTP 502, and no approved non-production Supabase tenant or disposable test account was available.",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/supabase-js-2-121-0-dependency-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/supabase-js-2-121-0-dependency-bump.json",
+      "packages/client/package.json",
+      "packages/client/package-lock.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "packages/client/package.json moves dependencies.@supabase/supabase-js ^2.120.1 -> ^2.121.0. package-lock.json moves the root range and the six @supabase packages from 2.120.1 to 2.121.0. No other package version changes. This commit adds only the CBSP21 manifest; both package files stay as Dependabot left them.",
+    "why_not_redundant": "Dependabot currency for PR #603. The manifest exists because Dependabot cannot author one (CBSP21-NOBORROW-001). supabase-js-2.120.1-bump.json covers the previous bump, not this one."
+  },
+  "verification": {
+    "commands_run": [
+      "Pinned PR #603 head 640268dfda08211f34346beb93f9c780670ede14. Manifest was absent. packages/client/package.json sha256 8e65ee7aefb4a2fe3a28c44deb22abaf717f5f26f25749cf6d394aa3931d1938 and packages/client/package-lock.json sha256 27603647ba184b77be6c7b9e121437fded50c1d5afa2c2a689606f6e6da63d23.",
+      "Lockfile enumerated as data from the git object store: merge base 61a829ab vs head 640268df. 406 entries, zero added, zero removed. Version changes: the six @supabase packages 2.120.1 -> 2.121.0. Peer-flag-only changes on 15 unchanged-version entries. @supabase/phoenix remains 0.4.5.",
+      "npm view dist.integrity matched the lockfile for @supabase/supabase-js, auth-js, functions-js, postgrest-js, realtime-js, and storage-js at 2.121.0.",
+      "Signed-in smoke test blocked. Local client on the PR head serves @supabase/supabase-js 2.121.0. Chrome 157.0.8103.50 opened /auth/login and showed Authentication is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY. /business/estimator redirected to login and loaded no test data. Reload showed no session. Railway client preview https://luthiers-toolboxclient-luthiers-toolbox-pr-603.up.railway.app/auth/login returned HTTP 502. No disposable test account was used. No credentials or session tokens were recorded.",
+      "This commit adds only .cbsp21/patches/supabase-js-2-121-0-dependency-bump.json. The two package files stay byte-for-byte unchanged from 640268df.",
+      "python3 scripts/ci/check_cbsp21_gate.py --changed-files <PR files> and python3 scripts/ci/check_cbsp21_patch_input.py --base 61a829ab --head HEAD run locally on this commit before push."
+    ]
+  },
+  "files": [
+    {
+      "path": "packages/client/package.json",
+      "intent": "Declared dependency version bump.",
+      "risk": "low",
+      "behavior_change": "@supabase/supabase-js range ^2.120.1 -> ^2.121.0. Production auth client."
+    },
+    {
+      "path": "packages/client/package-lock.json",
+      "intent": "Resolved tree for the bump.",
+      "risk": "low",
+      "behavior_change": "Six aligned @supabase packages move 2.120.1 -> 2.121.0. @supabase/phoenix stays 0.4.5. Peer-flag metadata also changed on 15 unchanged entries."
+    },
+    {
+      "path": ".cbsp21/patches/supabase-js-2-121-0-dependency-bump.json",
+      "intent": "Per-PR CBSP21 patch manifest, hand-authored because Dependabot cannot write one.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ],
+  "architecture_scan": {
+    "scan_id": "AS-2026-12-30-SUPABASE-JS-2-121-0",
+    "risk_summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": [],
+    "acknowledged": true,
+    "acknowledgement_notes": "Auth client minor bump. Six lockfile versions move in lockstep. Signed-in smoke is blocked by missing non-production auth configuration and test account, not recorded as passed. No architectural surface."
+  }
+}
