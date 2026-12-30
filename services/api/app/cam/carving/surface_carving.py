@@ -22,8 +22,8 @@ from .config import (
 )
 from .graduation_map import GraduationMap
 from ..post_processor import PostProcessor, PostConfig, ToolSpec, ToolChangeMode
-
 from app.core.safety import safety_critical
+from app.util.gcode.comment import gcode_comment
 
 
 @dataclass
@@ -463,7 +463,7 @@ class SurfaceCarvingGenerator:
         return [
             "",
             "( ============================================ )",
-            f"( {operation_name} )",
+            gcode_comment(f" {operation_name} "),
             "( ============================================ )",
             f"( Surface: {self.grad_map.config.surface_type.value} )",
             f"( Apex: {self.grad_map.config.apex_thickness_mm:.2f}mm )",

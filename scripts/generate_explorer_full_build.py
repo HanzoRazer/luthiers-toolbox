@@ -231,6 +231,14 @@ def path_length(pts: List[Tuple[float, float]]) -> float:
 # G-code builder
 # ---------------------------------------------------------------------------
 
+# Same rule as services/api/app/util/gcode/comment.py (this script does not import app).
+_BRACKETS = {ord("("): "[", ord(")"): "]"}
+
+
+def _gcode_comment(inner: str) -> str:
+    return "(" + str(inner).translate(_BRACKETS) + ")"
+
+
 class GCodeBuilder:
     """Accumulates G-code lines with helper methods."""
 
@@ -242,13 +250,13 @@ class GCodeBuilder:
         self.lines.append(line)
 
     def comment(self, text: str):
-        self.emit(f"( {text} )")
+        self.emit(_gcode_comment(f" {text} "))
 
     def section(self, title: str):
         self.emit("")
-        self.emit(f"( {'=' * 60} )")
-        self.emit(f"( {title} )")
-        self.emit(f"( {'=' * 60} )")
+        self.emit(_gcode_comment(f" {'=' * 60} "))
+        self.emit(_gcode_comment(f" {title} "))
+        self.emit(_gcode_comment(f" {'=' * 60} "))
 
     def header(self, program_name: str, machine: str, stock: str, phase: str):
         now = datetime.now().strftime("%Y-%m-%d %H:%M")

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Dict, List, Optional
 from app.core.safety import safety_critical
+from app.util.gcode.comment import gcode_comment
 
 # Type alias for artifact reader callable
 ArtifactReader = Callable[[str], Any]
@@ -52,7 +53,7 @@ def emit_gcode_from_moves(moves: List[Dict[str, Any]]) -> str:
 
         line = " ".join(parts)
         if m.get("comment"):
-            line += f"  ({m['comment']})"
+            line += "  " + gcode_comment(m["comment"])
         lines.append(line)
 
     return "\n".join(lines)

@@ -14,6 +14,7 @@ Resolves: VINE-03 (V-carve G-code is demo quality)
 from __future__ import annotations
 
 import math
+from app.util.gcode.comment import gcode_comment
 from dataclasses import dataclass, field
 from typing import List, Optional, Dict, Any, Tuple, Iterable
 
@@ -240,7 +241,7 @@ class VCarveToolpath:
         # Header
         lines.append("(Production V-Carve Toolpath)")
         lines.append(f"(Bit: {self.config.bit_angle_deg}deg V-bit)")
-        lines.append(f"(Depth: {cut_depth:.3f}mm in {pass_count} pass(es))")
+        lines.append(gcode_comment(f"Depth: {cut_depth:.3f}mm in {pass_count} pass(es)"))
         lines.append(f"(Material: {self.config.material})")
         lines.append(f"(Feed: {feed_rate:.0f}mm/min, Spindle: {self.config.spindle_rpm}RPM)")
         lines.append("")

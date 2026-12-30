@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Dict, List, Optional, TYPE_CHECKING
+from app.util.gcode.comment import gcode_comment
 
 if TYPE_CHECKING:
     from ..lespaul_config import MachineConfig, ToolConfig
@@ -75,7 +76,7 @@ class GCodePrimitivesMixin:
         self._emit("")
         self._emit(f"( TOOL CHANGE: T{tool_num} - {tool.name} )")
         if operation:
-            self._emit(f"( {operation} )")
+            self._emit(gcode_comment(f" {operation} "))
         self._emit(f"T{tool_num} M6")
         self._emit(f"S{tool.rpm} M3")
         self._emit("G4 P2       ; Dwell for spindle")
