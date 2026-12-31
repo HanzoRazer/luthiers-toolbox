@@ -223,6 +223,142 @@ test("an unverified launch outcome refuses a second provider call", async () => 
   assert.match(retry.reason ?? "", /could not be verified/);
 });
 
+test("a resumed reserved launch records the current caller and approved SHA", async () => {
+  const launches: string[] = [];
+  const files = memoryFiles();
+  const oldSha = "b".repeat(40);
+  const attemptId = "bc-22222222-2222-4222-8222-222222222222";
+  await files.write(
+    reservationPath("#7"),
+    JSON.stringify({
+      repository: "HanzoRazer/luthiers-toolbox",
+      workOrderId: "#7",
+      attemptId,
+      approver: "user:alice",
+      approvedSha: oldSha,
+      state: "reserved",
+    }),
+    { scope: "deployment", ifMatch: null },
+  );
+  const result = await launchApprovedWorkOrder(
+    { ...input, principal: "user:bob" },
+    deps({
+      launches,
+      files,
+      getAgent: async () => {
+        const error = new Error("missing") as Error & { status: number };
+        error.status = 404;
+        throw error;
+      },
+      launch: async (request) => {
+        launches.push(request.cloud.repos?.[0]?.startingRef ?? "");
+        return { agentId: request.agentId, url: "https://example/agent", status: "running", watching: false };
+      },
+    }),
+  );
+  assert.equal(result.launched, true);
+  assert.deepEqual(launches, [approved]);
+  const stored = await readReservation(files, "#7");
+  assert.equal(stored?.reservation.approver, "user:bob");
+  assert.equal(stored?.reservation.approvedSha, approved);
+  assert.equal(stored?.reservation.attemptId, attemptId);
+});
+
+test("a write between reservation read and stat still produces one provider call", async () => {
+  const inner = memoryFiles();
+  const attemptId = "bc-33333333-3333-4333-8333-333333333333";
+  await inner.write(
+    reservationPath("#7"),
+    JSON.stringify({
+      repository: "HanzoRazer/luthiers-toolbox",
+      workOrderId: "#7",
+      attemptId,
+      approver: "user:alice",
+      approvedSha: approved,
+      state: "reserved",
+    }),
+    { scope: "deployment", ifMatch: null },
+  );
+
+  let releaseBob: () => void = () => {};
+  const bobGate = new Promise<void>((resolve) => {
+    releaseBob = resolve;
+  });
+  let signalBob: () => void = () => {};
+  const bobAtRead = new Promise<void>((resolve) => {
+    signalBob = resolve;
+  });
+  let paused = false;
+
+  let releaseAliceLaunch: () => void = () => {};
+  const aliceLaunchGate = new Promise<void>((resolve) => {
+    releaseAliceLaunch = resolve;
+  });
+  let signalAliceLaunch: () => void = () => {};
+  const aliceInLaunch = new Promise<void>((resolve) => {
+    signalAliceLaunch = resolve;
+  });
+
+  const files = {
+    entries: inner.entries,
+    capabilities: inner.capabilities,
+    async read(path: string, options?: { scope: "deployment" }) {
+      const text = await inner.read(path, options);
+      if (!paused && text?.includes('"state":"reserved"')) {
+        paused = true;
+        signalBob();
+        await bobGate;
+      }
+      return text;
+    },
+    stat: (path: string, options?: { scope: "deployment" }) => inner.stat(path, options),
+    write: (path: string, data: string, options?: { scope: "deployment"; ifMatch?: string | null }) =>
+      inner.write(path, data, options),
+  };
+
+  const launches: string[] = [];
+  const agents = new Map<string, { agentId: string; url: string; status: string; archived: boolean }>();
+  const shared = deps({
+    launches,
+    files,
+    getAgent: async (agentId) => {
+      const agent = agents.get(agentId);
+      if (agent === undefined) {
+        const error = new Error("missing") as Error & { status: number };
+        error.status = 404;
+        throw error;
+      }
+      return agent;
+    },
+    launch: async (request) => {
+      launches.push(request.agentId);
+      if (launches.length === 1) {
+        signalAliceLaunch();
+        await aliceLaunchGate;
+      }
+      agents.set(request.agentId, { agentId: request.agentId, url: "https://example/agent", status: "running", archived: false });
+      return { agentId: request.agentId, url: "https://example/agent", status: "running", watching: false };
+    },
+  });
+
+  const bob = launchApprovedWorkOrder({ ...input, principal: "user:bob" }, shared);
+  await bobAtRead;
+  const alice = launchApprovedWorkOrder({ ...input, principal: "user:alice" }, shared);
+  await aliceInLaunch;
+  releaseBob();
+  const bobResult = await bob.then(
+    (value) => value,
+    () => ({ launched: false as const }),
+  );
+  releaseAliceLaunch();
+  const aliceResult = await alice.then(
+    (value) => value,
+    () => ({ launched: false as const }),
+  );
+  assert.equal(launches.length, 1);
+  assert.equal([aliceResult.launched, bobResult.launched].filter(Boolean).length, 1);
+});
+
 test("a reserved attempt that never reached the provider is resumed once", async () => {
   const launches: string[] = [];
   const files = memoryFiles();

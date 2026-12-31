@@ -236,7 +236,11 @@ export async function launchApprovedWorkOrder(input: ApprovedLaunchInput, deps: 
 
   const prompt = buildPrompt({ orderId, title: input.title, brief: input.brief, sha: input.baseSha, order });
   try {
-    stored = await record(deps.files, stored, { state: "launching" });
+    stored = await record(deps.files, stored, {
+      state: "launching",
+      approver: input.principal,
+      approvedSha: input.baseSha,
+    });
   } catch (error) {
     if (isReservationConflict(error) || error instanceof ReservationStoreError) {
       return {

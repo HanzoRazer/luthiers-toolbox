@@ -37,12 +37,15 @@
       "Default host.files reported conflictDetection false. Two writes with ifMatch null kept the second writer. cursorHostedFiles reports etags true and throws FileConflictError when an explicit ifMatch loses.",
       "Before this change, origin/main launchApprovedWorkOrder let user:alice and user:bob launch the same order concurrently: 2 launches and keys work-order:user:alice:#7 and work-order:user:bob:#7.",
       "npm run check (tsc --noEmit) in work-order-agent -> exit 0",
-      "npm test in work-order-agent -> 19 passed",
+      "On a337e9fb50100a2a6822c68f090666f763c4f213, a resumed reserved record kept approver user:alice and the old SHA after user:bob launched. A write between reservation read and stat produced 2 provider calls with the same attempt id.",
+      "Those two new tests failed on a337e9fb: resumed record stayed user:alice, and the torn read launched twice.",
+      "npm test in work-order-agent -> 21 passed",
       "agent-sdk validate --dir . --json -> ok, no diagnostics",
       "agent-sdk eval --list -> smoke",
       "agent-sdk eval --tag smoke failed before a model turn: this host has no Cursor credential. The smoke eval was not treated as passed.",
       "Stubbed tests: a stale base, a non-SHA checkout, a branch-only overlap, and a store without conflict detection each made zero provider calls. After validation, moving main left the recorded startingRef equal to the approved SHA. Two users against one store produced one provider call. A lost response that the stub had accepted was reconciled and not launched again. An unverified outcome refused a second call. An active restart was refused; after the earlier run stopped, two restart requests produced one new attempt.",
-      "These stubbed tests do not prove that a live provider checks out the SHA, that hosted file etags reject a raced claim, or that getCloudAgent returns 404 for a missing attempt."
+      "These stubbed tests do not prove that a live provider checks out the SHA, that hosted file etags reject a raced claim, or that getCloudAgent returns 404 for a missing attempt.",
+      "Live deployment capabilities.conflictDetection was not read: agent-sdk deployment list returned unauthenticated because this host has no Cursor credential."
     ]
   },
   "files": [

@@ -55,16 +55,21 @@ function parseReservation(text: string): LaunchReservation {
   return value;
 }
 
+const READ_ATTEMPTS = 3;
+
 /** Read the shared reservation for one repository work order. */
 export async function readReservation(files: ReservationFiles, workOrderId: string): Promise<StoredReservation | undefined> {
   const path = reservationPath(workOrderId);
-  const text = await files.read(path, DEPLOYMENT);
-  if (text === undefined) return undefined;
-  const stat = await files.stat(path, DEPLOYMENT);
-  if (stat?.etag === undefined) {
-    throw new ReservationStoreError("Launch reservation has no version token.");
+  for (let attempt = 0; attempt < READ_ATTEMPTS; attempt++) {
+    const before = await files.stat(path, DEPLOYMENT);
+    const text = await files.read(path, DEPLOYMENT);
+    const after = await files.stat(path, DEPLOYMENT);
+    if (text === undefined && before === undefined && after === undefined) return undefined;
+    if (before?.etag !== undefined && before.etag === after?.etag && text !== undefined) {
+      return { reservation: parseReservation(text), etag: after.etag };
+    }
   }
-  return { reservation: parseReservation(text), etag: stat.etag };
+  throw new ReservationStoreError("Launch reservation changed while it was read.");
 }
 
 /**
