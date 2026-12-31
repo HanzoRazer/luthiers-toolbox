@@ -1,0 +1,63 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "TONEWOOD_EVIDENCE_STANDARD_004",
+  "title": "docs(tonewood): add evidence standard and data-integrity findings",
+  "intent": "Add the 2026-08-15 evidence standard and data-integrity findings to the already-consolidated docs/tonewood library, and index them from the README without replacing the later verification log or rewriting verified figures.",
+  "change_type": "docs",
+  "behavior_change": "none - documentation only. No code, schema, route, workflow, data file, or runtime behavior is touched.",
+  "risk_level": "low",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/tonewood-evidence-standard-004.json",
+      "docs/tonewood/DATA_INTEGRITY_FINDINGS.md",
+      "docs/tonewood/EVIDENCE_STANDARD.md",
+      "docs/tonewood/README.md"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/tonewood-evidence-standard-004.json",
+      "docs/tonewood/DATA_INTEGRITY_FINDINGS.md",
+      "docs/tonewood/EVIDENCE_STANDARD.md",
+      "docs/tonewood/README.md"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "Adds EVIDENCE_STANDARD.md and DATA_INTEGRITY_FINDINGS.md from the 2026-08-15 library review, and indexes them from README.md. The later VERIFICATION_LOG.md, CITES_STATUS.md, and verified document figures already on main are left unchanged.",
+    "why_not_redundant": "The library is already on main, but the evidence-class standard and the 2026-08-15 findings record were never added. Replaying the old sourcing-review rewrite would undo later verification corrections."
+  },
+  "verification": {
+    "commands_run": [
+      "Documentation-only; no test suite affected.",
+      "Confirmed origin/main already contains docs/tonewood/ and VERIFICATION_LOG.md.",
+      "Confirmed EVIDENCE_STANDARD.md and DATA_INTEGRITY_FINDINGS.md were absent from origin/main before this change.",
+      "py -3.11 scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD -> to run in CI"
+    ]
+  },
+  "files": [
+    {
+      "path": "docs/tonewood/EVIDENCE_STANDARD.md",
+      "intent": "Evidence-class taxonomy, required per-document header, synthetic-hardness warning, acoustic conventions, regulatory rules, and language discipline.",
+      "risk": "low",
+      "behavior_change": "None (documentation)."
+    },
+    {
+      "path": "docs/tonewood/DATA_INTEGRITY_FINDINGS.md",
+      "intent": "2026-08-15 findings record for synthetic Janka values and related library-review defects. Later verified corrections remain in VERIFICATION_LOG.md.",
+      "risk": "low",
+      "behavior_change": "None (documentation)."
+    },
+    {
+      "path": "docs/tonewood/README.md",
+      "intent": "Index the new standard and findings without removing the verification-log banner or verified catalog counts.",
+      "risk": "low",
+      "behavior_change": "None (documentation)."
+    },
+    {
+      "path": ".cbsp21/patches/tonewood-evidence-standard-004.json",
+      "intent": "CBSP21 patch-input manifest for this documentation change.",
+      "risk": "low",
+      "behavior_change": "None (documentation)."
+    }
+  ]
+}

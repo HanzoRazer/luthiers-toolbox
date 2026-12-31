@@ -3,6 +3,8 @@
 Comparative analyses of wood species for lutherie applications.
 
 > **Verification status (2026-11-14).** These documents are research notes, not a verified dataset. A review found estimated values presented as measured, misquoted CIRAD figures, wrong botanical identities and stale CITES statuses. Corrections made so far, the checks behind them and the open issues are in [VERIFICATION_LOG.md](VERIFICATION_LOG.md). Read it before citing any number from this folder.
+>
+> Evidence classes and claim discipline are in [EVIDENCE_STANDARD.md](EVIDENCE_STANDARD.md). Data defects recorded during the 2026-08-15 library review are in [DATA_INTEGRITY_FINDINGS.md](DATA_INTEGRITY_FINDINGS.md).
 
 ---
 
@@ -57,6 +59,17 @@ Comparative analyses of wood species for lutherie applications.
 | Document | Focus |
 |----------|-------|
 | [cypress_back_sides_brief.md](cypress_back_sides_brief.md) | Bald Cypress as a back/sides wood for cuatros, mandolins and lutes |
+
+---
+
+## Standards and findings
+
+| Document | Purpose |
+|----------|---------|
+| [EVIDENCE_STANDARD.md](EVIDENCE_STANDARD.md) | Evidence classes, required headers, language discipline, acoustic conventions, regulatory rules |
+| [DATA_INTEGRITY_FINDINGS.md](DATA_INTEGRITY_FINDINGS.md) | 2026-08-15 data-defect record for `wood_species.json` and the library review |
+| [VERIFICATION_LOG.md](VERIFICATION_LOG.md) | Later verified corrections, checks, and open issues |
+| [CITES_STATUS.md](CITES_STATUS.md) | CITES statuses used by the verification pass |
 
 ---
 
