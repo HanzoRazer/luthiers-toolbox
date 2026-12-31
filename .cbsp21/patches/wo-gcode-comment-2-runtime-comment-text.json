@@ -1,0 +1,479 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1.0,
+  "patch_id": "wo-gcode-comment-2-runtime-comment-text",
+  "title": "WO-GCODE-COMMENT-2: runtime text cannot end a G-code comment or start a line (ledger row 155)",
+  "intent": "A value interpolated into a G-code comment could end the comment with ')' or start a new line of code with a line break. Every comment-shaped f-string with a non-numeric interpolation now passes its text through gcode_comment, which brackets parentheses and turns line breaks into spaces.",
+  "change_type": "fix",
+  "behavior_change": "Comment text only: inside a G-code comment, '(' ')' in a runtime value become '[' ']' and line breaks become spaces. No motion line, no non-comment line and no default output changes (T4 pins 49 harness outputs byte-identical to e81c8683; 11 converted lines are not reached by any harness and are listed in the PR body).",
+  "risk_level": "low",
+  "risk_notes": "No gate, readiness record or route changed. Inputs are not rejected at the request boundary. The three full-build scripts carry a local copy of the table. bridge_export_router's '(BRIDGE;...)' text is DXF 999 metadata, converted too: it is written straight after a 999 line, so a line break in units would corrupt the DXF. Three regex strings are skipped by #606's re.* rule. Eight non-G-code strings are pinned, not converted.",
+  "base_sha": "157ff249",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/wo-gcode-comment-2-runtime-comment-text.json",
+      "scripts/generate_explorer_full_build.py",
+      "scripts/generate_les_paul_full_build.py",
+      "scripts/generate_smart_guitar_full_build.py",
+      "services/api/app/calculators/cantilever_armrest_calc.py",
+      "services/api/app/calculators/fret_slots_cam.py",
+      "services/api/app/cam/_om_purf_08_additions.py",
+      "services/api/app/cam/binding/binding_corner_miter.py",
+      "services/api/app/cam/binding/channel_toolpath.py",
+      "services/api/app/cam/binding/om_purf_03_additions.py",
+      "services/api/app/cam/binding/purfling_ledge.py",
+      "services/api/app/cam/carving/orchestrator.py",
+      "services/api/app/cam/carving/surface_carving.py",
+      "services/api/app/cam/drilling/peck_cycle.py",
+      "services/api/app/cam/fhole/toolpath.py",
+      "services/api/app/cam/flying_v/pocket_generator.py",
+      "services/api/app/cam/modal_cycles.py",
+      "services/api/app/cam/neck/fret_slots.py",
+      "services/api/app/cam/neck/orchestrator.py",
+      "services/api/app/cam/neck/profile_carving.py",
+      "services/api/app/cam/neck/truss_rod_channel.py",
+      "services/api/app/cam/pocket_program.py",
+      "services/api/app/cam/post_processor.py",
+      "services/api/app/cam/probe_patterns.py",
+      "services/api/app/cam/profiling/profile_toolpath.py",
+      "services/api/app/cam/rosette/cnc/cnc_gcode_exporter.py",
+      "services/api/app/cam/routers/bridge_export_router.py",
+      "services/api/app/cam/routers/pocketing/intent_router.py",
+      "services/api/app/cam/routers/toolpath/helical_router.py",
+      "services/api/app/cam/vcarve/toolpath.py",
+      "services/api/app/core/rmos_gcode_materials.py",
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/app/generators/acoustic_cut_direction.py",
+      "services/api/app/generators/acoustic_holding_tabs.py",
+      "services/api/app/generators/acoustic_j45_mould.py",
+      "services/api/app/generators/lespaul_gcode/drilling.py",
+      "services/api/app/generators/lespaul_gcode/perimeter.py",
+      "services/api/app/generators/lespaul_gcode/pockets.py",
+      "services/api/app/generators/lespaul_gcode/primitives.py",
+      "services/api/app/generators/neck_headstock_generator.py",
+      "services/api/app/instrument_geometry/bridge/floyd_rose_tremolo.py",
+      "services/api/app/rmos/operations/cam_adapter.py",
+      "services/api/app/rmos/operations/saw_adapter.py",
+      "services/api/app/rmos/rosette_cam_router.py",
+      "services/api/app/routers/cam/guitar/body_gcode_router.py",
+      "services/api/app/routers/geometry/helpers.py",
+      "services/api/app/routers/neck/gcode_router.py",
+      "services/api/app/routers/polygon_offset_router.py",
+      "services/api/app/routers/radius_dish_router.py",
+      "services/api/app/routers/retract/retract_gcode_router.py",
+      "services/api/app/services/saw_lab_gcode_emit_service.py",
+      "services/api/app/util/gcode/comment.py",
+      "services/api/tests/_gcode_comment_harness.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_wo_gcode_comment_2.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/wo-gcode-comment-2-runtime-comment-text.json",
+      "scripts/generate_explorer_full_build.py",
+      "scripts/generate_les_paul_full_build.py",
+      "scripts/generate_smart_guitar_full_build.py",
+      "services/api/app/calculators/cantilever_armrest_calc.py",
+      "services/api/app/calculators/fret_slots_cam.py",
+      "services/api/app/cam/_om_purf_08_additions.py",
+      "services/api/app/cam/binding/binding_corner_miter.py",
+      "services/api/app/cam/binding/channel_toolpath.py",
+      "services/api/app/cam/binding/om_purf_03_additions.py",
+      "services/api/app/cam/binding/purfling_ledge.py",
+      "services/api/app/cam/carving/orchestrator.py",
+      "services/api/app/cam/carving/surface_carving.py",
+      "services/api/app/cam/drilling/peck_cycle.py",
+      "services/api/app/cam/fhole/toolpath.py",
+      "services/api/app/cam/flying_v/pocket_generator.py",
+      "services/api/app/cam/modal_cycles.py",
+      "services/api/app/cam/neck/fret_slots.py",
+      "services/api/app/cam/neck/orchestrator.py",
+      "services/api/app/cam/neck/profile_carving.py",
+      "services/api/app/cam/neck/truss_rod_channel.py",
+      "services/api/app/cam/pocket_program.py",
+      "services/api/app/cam/post_processor.py",
+      "services/api/app/cam/probe_patterns.py",
+      "services/api/app/cam/profiling/profile_toolpath.py",
+      "services/api/app/cam/rosette/cnc/cnc_gcode_exporter.py",
+      "services/api/app/cam/routers/bridge_export_router.py",
+      "services/api/app/cam/routers/pocketing/intent_router.py",
+      "services/api/app/cam/routers/toolpath/helical_router.py",
+      "services/api/app/cam/vcarve/toolpath.py",
+      "services/api/app/core/rmos_gcode_materials.py",
+      "services/api/app/generators/acoustic_body_generator.py",
+      "services/api/app/generators/acoustic_cut_direction.py",
+      "services/api/app/generators/acoustic_holding_tabs.py",
+      "services/api/app/generators/acoustic_j45_mould.py",
+      "services/api/app/generators/lespaul_gcode/drilling.py",
+      "services/api/app/generators/lespaul_gcode/perimeter.py",
+      "services/api/app/generators/lespaul_gcode/pockets.py",
+      "services/api/app/generators/lespaul_gcode/primitives.py",
+      "services/api/app/generators/neck_headstock_generator.py",
+      "services/api/app/instrument_geometry/bridge/floyd_rose_tremolo.py",
+      "services/api/app/rmos/operations/cam_adapter.py",
+      "services/api/app/rmos/operations/saw_adapter.py",
+      "services/api/app/rmos/rosette_cam_router.py",
+      "services/api/app/routers/cam/guitar/body_gcode_router.py",
+      "services/api/app/routers/geometry/helpers.py",
+      "services/api/app/routers/neck/gcode_router.py",
+      "services/api/app/routers/polygon_offset_router.py",
+      "services/api/app/routers/radius_dish_router.py",
+      "services/api/app/routers/retract/retract_gcode_router.py",
+      "services/api/app/services/saw_lab_gcode_emit_service.py",
+      "services/api/app/util/gcode/comment.py",
+      "services/api/tests/_gcode_comment_harness.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_wo_gcode_comment_2.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "gcode_comment's table gains line breaks; 204 comment f-strings in 47 files under services/api/app, plus the two-comment literal in saw_lab_gcode_emit_service.py, wrap their text with gcode_comment; three script copies get the same table; new tests/test_wo_gcode_comment_2.py and tests/_gcode_comment_harness.py.",
+    "why_not_redundant": "On e81c8683 a PeckDrill hole label 'a) G0 Z-50 (b' writes G0 Z-50 outside the comment, a label with a line break writes a new line of code, and the detector lists 205 unpinned sites."
+  },
+  "verification": {
+    "commands_run": [
+      "cd services/api && py -3.11 -m pytest tests/test_wo_gcode_comment_2.py tests/test_wo_gcode_comment_1.py -q",
+      "cd services/api && py -3.11 -m pytest <48 test files importing a touched module> -rA --junitxml",
+      "cd services/api && py -3.11 -m pytest tests/test_output_sweep.py -rA --junitxml",
+      "cd services/api && python -m pytest tests/test_pocket_open_items.py -q",
+      "python ci/file_size_gate.py",
+      "cd services/api && python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json",
+      "cd services/api && python -m app.ci.check_duplication --threshold 100",
+      "python scripts/ci/check_unmounted_routers.py",
+      "python scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD",
+      "python scripts/ci/check_cbsp21_gate.py --changed-files $(git diff --name-only origin/main...HEAD)"
+    ]
+  },
+  "files": [
+    {
+      "path": ".cbsp21/patches/wo-gcode-comment-2-runtime-comment-text.json",
+      "intent": "This manifest.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "scripts/generate_explorer_full_build.py",
+      "intent": "Local copy of the same table (the script does not import app).",
+      "risk": "low",
+      "behavior_change": "As the helper."
+    },
+    {
+      "path": "scripts/generate_les_paul_full_build.py",
+      "intent": "Local copy of the same table (the script does not import app).",
+      "risk": "low",
+      "behavior_change": "As the helper."
+    },
+    {
+      "path": "scripts/generate_smart_guitar_full_build.py",
+      "intent": "Local copy of the same table (the script does not import app).",
+      "risk": "low",
+      "behavior_change": "As the helper."
+    },
+    {
+      "path": "services/api/app/calculators/cantilever_armrest_calc.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/calculators/fret_slots_cam.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/_om_purf_08_additions.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/binding/binding_corner_miter.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/binding/channel_toolpath.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/binding/om_purf_03_additions.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/binding/purfling_ledge.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/carving/orchestrator.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/carving/surface_carving.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/drilling/peck_cycle.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/fhole/toolpath.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/flying_v/pocket_generator.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/modal_cycles.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/neck/fret_slots.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/neck/orchestrator.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/neck/profile_carving.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/neck/truss_rod_channel.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/pocket_program.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/post_processor.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/probe_patterns.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/profiling/profile_toolpath.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/rosette/cnc/cnc_gcode_exporter.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/routers/bridge_export_router.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/routers/pocketing/intent_router.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/routers/toolpath/helical_router.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/cam/vcarve/toolpath.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/core/rmos_gcode_materials.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/generators/acoustic_body_generator.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/generators/acoustic_cut_direction.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/generators/acoustic_holding_tabs.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/generators/acoustic_j45_mould.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/generators/lespaul_gcode/drilling.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/generators/lespaul_gcode/perimeter.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/generators/lespaul_gcode/pockets.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/generators/lespaul_gcode/primitives.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/generators/neck_headstock_generator.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/instrument_geometry/bridge/floyd_rose_tremolo.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/rmos/operations/cam_adapter.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/rmos/operations/saw_adapter.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/rmos/rosette_cam_router.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/routers/cam/guitar/body_gcode_router.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/routers/geometry/helpers.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/routers/neck/gcode_router.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/routers/polygon_offset_router.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/routers/radius_dish_router.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/routers/retract/retract_gcode_router.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/services/saw_lab_gcode_emit_service.py",
+      "intent": "Comment-shaped f-strings with a non-numeric interpolation now build their text as before and pass it through gcode_comment.",
+      "risk": "low",
+      "behavior_change": "Comment text only, and only when a value carries '(' ')' or a line break; default outputs are byte-identical (T4)."
+    },
+    {
+      "path": "services/api/app/util/gcode/comment.py",
+      "intent": "One translate table: '(' ')' become '[' ']' and every character str.splitlines() breaks on becomes a space.",
+      "risk": "low",
+      "behavior_change": "Text with a line break inside a comment now stays on one line; other text is unchanged."
+    },
+    {
+      "path": "services/api/tests/_gcode_comment_harness.py",
+      "intent": "Default-input harnesses for T4.",
+      "risk": "low",
+      "behavior_change": "Test helper."
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "Close row 155; reword row 151; add rows 158-161 (LesPaul_Body_Complete.nc, non-ASCII comment text, neck route import, folders created by importing app).",
+      "risk": "low",
+      "behavior_change": "Ledger only."
+    },
+    {
+      "path": "services/api/tests/test_wo_gcode_comment_2.py",
+      "intent": "T1 helper, T2 shape-(c) detector (each line of a multi-line literal) with 8 pins and fail proofs, T3 runtime attacks, T4 49 default-output pins, T5, T7.",
+      "risk": "low",
+      "behavior_change": "New tests."
+    }
+  ]
+}

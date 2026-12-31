@@ -464,7 +464,7 @@ def floyd_rose_routing_gcode(
     lines = [
         f"( Floyd Rose Original — Body Routing )",
         gcode_comment(f" Scale: {scale_length_mm:.1f}mm  Pocket: {body_depth_variant} ({pocket_d:.0f}mm) "),
-        f"( Tool: {tool_dia_mm}mm end mill  Feed R:{feed_roughing:.0f} F:{feed_finishing:.0f} )",
+        gcode_comment(f" Tool: {tool_dia_mm}mm end mill  Feed R:{feed_roughing:.0f} F:{feed_finishing:.0f} "),
         f"( Origin: string span center at body top surface )",
         f"( Source: FR_Original_Schematics_2021 )",
         "",
@@ -486,7 +486,7 @@ def floyd_rose_routing_gcode(
     for step in range(1, n_passes + 1):
         z_cut = -step * dz
         lines += [
-            f"( Pass {step}/{n_passes}  Z={z_cut:.2f} )",
+            gcode_comment(f" Pass {step}/{n_passes}  Z={z_cut:.2f} "),
             f"G0 X{x0:.3f} Y{y0:.3f}",
             f"G1 Z{z_cut:.3f} F{feed_roughing/3:.0f}",
             f"G1 X{x1:.3f} Y{y0:.3f} F{feed_roughing:.0f}",
@@ -499,8 +499,8 @@ def floyd_rose_routing_gcode(
     # Stud holes (helical interpolation approximated as circular pocketing)
     for label, sx in [("bass", stud_bass_x), ("treble", stud_treble_x)]:
         lines += [
-            f"( ── Stud hole: {label}  X={sx:.2f}  ⌀{routing.stud_hole_dia_mm}mm"
-            f"  depth {stud_hole_d:.0f}mm ── )",
+            gcode_comment(f" ── Stud hole: {label}  X={sx:.2f}  ⌀{routing.stud_hole_dia_mm}mm"
+                          f"  depth {stud_hole_d:.0f}mm ── "),
             f"G0 X{sx + stud_hole_r - r:.3f} Y0.000",
             f"G0 Z2.000",
         ]

@@ -196,7 +196,7 @@ def _generate_zigzag_pocket(
     for pass_num in range(1, num_passes + 1):
         z_depth = -actual_stepdown * pass_num
 
-        lines.append(f"(--- Pass {pass_num}: Z = {z_depth:.3f} ---)")
+        lines.append(gcode_comment(f"--- Pass {pass_num}: Z = {z_depth:.3f} ---"))
 
         # Initial position
         lines.append(f"G0 X{min_x:.3f} Y{min_y:.3f}")
@@ -263,7 +263,7 @@ def generate_control_cavity_toolpath(
         "(Flying V 1958 - Control Cavity Pocket)",
         f"(Cavity: {cavity.length_mm:.1f}mm x {cavity.width_mm:.1f}mm x {cavity.depth_mm:.1f}mm deep)",
         f"(Center: X={cavity.center_x:.1f}, Y={cavity.center_y:.1f})",
-        f"(Tool: {tool.diameter_mm:.2f}mm {tool.type})",
+        gcode_comment(f"Tool: {tool.diameter_mm:.2f}mm {tool.type}"),
         "(NOTE: Route from BACK face - flip workpiece)",
         "(Generated parametrically from gibson_flying_v_1958.json)",
         "",
@@ -344,8 +344,8 @@ def generate_neck_pocket_toolpath(
         "(Flying V 1958 - Neck Pocket Mortise)",
         f"(Mortise: {pocket.width_mm:.1f}mm x {pocket.length_mm:.1f}mm x {pocket.depth_mm:.1f}mm deep)",
         f"(Center: X={pocket.center_x:.1f}, Y={pocket.center_y:.1f})",
-        f"(Roughing tool: {roughing_tool.diameter_mm:.2f}mm {roughing_tool.type})",
-        f"(Finishing tool: {finishing_tool.diameter_mm:.2f}mm {finishing_tool.type})",
+        gcode_comment(f"Roughing tool: {roughing_tool.diameter_mm:.2f}mm {roughing_tool.type}"),
+        gcode_comment(f"Finishing tool: {finishing_tool.diameter_mm:.2f}mm {finishing_tool.type}"),
         f"(CRITICAL: Mortise depth = {pocket.depth_mm:.1f}mm per spec)",
         "(Generated parametrically from gibson_flying_v_1958.json)",
         "",
@@ -450,7 +450,7 @@ def generate_pickup_cavity_toolpath(
 
     lines = [
         gcode_comment(f"Flying V 1958 - Pickup Cavities ({pickup})"),
-        f"(Tool: {tool.diameter_mm:.2f}mm {tool.type})",
+        gcode_comment(f"Tool: {tool.diameter_mm:.2f}mm {tool.type}"),
         "(Generated parametrically from gibson_flying_v_1958.json)",
         "",
         "G90",
@@ -463,7 +463,7 @@ def generate_pickup_cavity_toolpath(
     ]
 
     for name, cavity in cavities:
-        lines.append(f"(=== {name.upper()} PICKUP CAVITY ===)")
+        lines.append(gcode_comment(f"=== {name.upper()} PICKUP CAVITY ==="))
         lines.append(f"(Cavity: {cavity.length_mm:.1f}mm x {cavity.width_mm:.1f}mm x {cavity.depth_mm:.1f}mm)")
         lines.append(f"(Center: X={cavity.center_x:.1f}, Y={cavity.center_y:.1f})")
         lines.append("")

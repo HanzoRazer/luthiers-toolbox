@@ -69,6 +69,7 @@ from ....rmos.runs_v2 import (
 # Import feasibility functions (Phase 2: server-side enforcement)
 from ....rmos.api.rmos_feasibility_router import compute_feasibility_internal
 from ....rmos.policies import SafetyPolicy
+from app.util.gcode.comment import gcode_comment
 
 logger = logging.getLogger(__name__)
 
@@ -217,10 +218,10 @@ def helical_gcode(req: HelicalReq) -> Dict[str, Any]:
     preset_name = preset.name if req.post_preset else "default"
 
     # Header
-    lines.append(f"({req.direction} Helical Z-Ramp, r={_fmt(req.radius_mm)} pitch={_fmt(req.pitch_mm_per_rev)} startZ={_fmt(req.start_z_mm)} targetZ={_fmt(req.z_target_mm)})")
-    lines.append(f"(Post preset: {preset_name})")
+    lines.append(gcode_comment(f"{req.direction} Helical Z-Ramp, r={_fmt(req.radius_mm)} pitch={_fmt(req.pitch_mm_per_rev)} startZ={_fmt(req.start_z_mm)} targetZ={_fmt(req.z_target_mm)}"))
+    lines.append(gcode_comment(f"Post preset: {preset_name}"))
     if warnings:
-        lines.append(f"(WARNINGS: {len(warnings)} safety checks flagged - review before running)")
+        lines.append(gcode_comment(f"WARNINGS: {len(warnings)} safety checks flagged - review before running"))
     lines.append(units)
     lines.append("G90" if req.absolute else "G91")
     lines.append("G17")  # XY plane

@@ -134,7 +134,7 @@ class SurfaceCarvingGenerator:
             finish_allowance_mm=self.config.roughing.finish_allowance_mm,
         )
 
-        lines.append(f"( {len(z_levels)} Z levels )")
+        lines.append(gcode_comment(f" {len(z_levels)} Z levels "))
 
         # Generate passes at each Z level
         for z_level in z_levels:
@@ -222,13 +222,13 @@ class SurfaceCarvingGenerator:
         for i, carving_pass in enumerate(passes):
             result.passes.append(carving_pass)
             lines.append("")
-            lines.append(f"( Pass {i + 1}/{len(passes)} )")
+            lines.append(gcode_comment(f" Pass {i + 1}/{len(passes)} "))
             lines.extend(carving_pass.to_gcode_lines())
 
         # Spring passes (extra light finishing)
         for spring in range(self.config.finishing.spring_passes):
             lines.append("")
-            lines.append(f"( Spring pass {spring + 1} )")
+            lines.append(gcode_comment(f" Spring pass {spring + 1} "))
             # Repeat last pass at same depth
             if passes:
                 lines.extend(passes[-1].to_gcode_lines())
@@ -465,19 +465,19 @@ class SurfaceCarvingGenerator:
             "( ============================================ )",
             gcode_comment(f" {operation_name} "),
             "( ============================================ )",
-            f"( Surface: {self.grad_map.config.surface_type.value} )",
+            gcode_comment(f" Surface: {self.grad_map.config.surface_type.value} "),
             f"( Apex: {self.grad_map.config.apex_thickness_mm:.2f}mm )",
             f"( Edge: {self.grad_map.config.edge_thickness_mm:.2f}mm )",
             f"( Stock: {self.config.stock_thickness_mm:.2f}mm )",
-            f"( Tool: T{tool.tool_number} - {tool.name} )",
-            f"( Strategy: {pass_config.strategy.value if hasattr(pass_config, 'strategy') else 'parallel_plane'} )",
+            gcode_comment(f" Tool: T{tool.tool_number} - {tool.name} "),
+            gcode_comment(f" Strategy: {pass_config.strategy.value if hasattr(pass_config, 'strategy') else 'parallel_plane'} "),
         ]
 
     def _tool_change(self, tool: CarvingToolSpec) -> List[str]:
         """Generate tool change sequence."""
         return [
             "",
-            f"( Tool Change: T{tool.tool_number} - {tool.name} )",
+            gcode_comment(f" Tool Change: T{tool.tool_number} - {tool.name} "),
             "M5",
             f"T{tool.tool_number} M6",
             f"S{tool.rpm} M3",

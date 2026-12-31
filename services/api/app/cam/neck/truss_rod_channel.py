@@ -93,7 +93,7 @@ class TrussRodChannelGenerator:
         lines.append(f"( Width: {self.tr_config.width_mm:.2f}mm )")
         lines.append(f"( Depth: {self.tr_config.depth_mm:.2f}mm )")
         lines.append(f"( Length: {self.tr_config.length_mm:.2f}mm )")
-        lines.append(f"( Tool: T{self.tool.tool_number} - {self.tool.name} )")
+        lines.append(gcode_comment(f" Tool: T{self.tool.tool_number} - {self.tool.name} "))
 
         # Tool change
         lines.extend(self._tool_change())
@@ -104,7 +104,7 @@ class TrussRodChannelGenerator:
         num_passes = max(1, math.ceil(depth / stepdown))
         result.passes = num_passes
 
-        lines.append(f"( {num_passes} passes @ {stepdown:.2f}mm DOC )")
+        lines.append(gcode_comment(f" {num_passes} passes @ {stepdown:.2f}mm DOC "))
 
         # Calculate channel geometry
         # Channel is centered on X=0, starts at Y=start_offset, ends at Y=start_offset+length
@@ -119,7 +119,7 @@ class TrussRodChannelGenerator:
                 current_depth = -depth
 
             lines.append("")
-            lines.append(f"( Pass {pass_num + 1}/{num_passes}: Z = {current_depth:.3f}mm )")
+            lines.append(gcode_comment(f" Pass {pass_num + 1}/{num_passes}: Z = {current_depth:.3f}mm "))
 
             # Move to start position
             lines.append(f"G0 Z{self.safe_z_mm:.3f}")

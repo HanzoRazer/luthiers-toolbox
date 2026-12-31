@@ -18,7 +18,7 @@ Features:
 """
 
 from __future__ import annotations
-
+from app.util.gcode.comment import gcode_comment
 import math
 from dataclasses import dataclass, field
 from enum import Enum
@@ -256,10 +256,10 @@ class ProfileToolpath:
 
         # Header
         lines.append("(Profile Toolpath - Body Perimeter)")
-        lines.append(f"(Tool: {self.config.tool_diameter_mm}mm endmill)")
-        lines.append(f"(Depth: {self.config.cut_depth_mm}mm in {len(passes)} passes)")
-        lines.append(f"(Direction: {self.config.direction.value})")
-        lines.append(f"(Tabs: {len(tabs)})")
+        lines.append(gcode_comment(f"Tool: {self.config.tool_diameter_mm}mm endmill"))
+        lines.append(gcode_comment(f"Depth: {self.config.cut_depth_mm}mm in {len(passes)} passes"))
+        lines.append(gcode_comment(f"Direction: {self.config.direction.value}"))
+        lines.append(gcode_comment(f"Tabs: {len(tabs)}"))
         lines.append("")
 
         # Setup
@@ -280,7 +280,7 @@ class ProfileToolpath:
         # Roughing passes
         for pass_idx, z_depth in enumerate(passes):
             lines.append("")
-            lines.append(f"(Pass {pass_idx + 1} - Z={z_depth:.3f})")
+            lines.append(gcode_comment(f"Pass {pass_idx + 1} - Z={z_depth:.3f}"))
 
             # Plunge to depth
             lines.append(f"G0 Z{self.config.retract_z_mm:.3f} (Quick retract)")

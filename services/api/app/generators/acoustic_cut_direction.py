@@ -15,6 +15,7 @@ from __future__ import annotations
 from typing import Sequence
 
 from app.instrument_geometry.datum import DatumContractError
+from app.util.gcode.comment import gcode_comment
 
 Point = tuple[float, float]
 DEFINED_CUT_DIRECTIONS = frozenset({"climb", "conventional"})
@@ -75,4 +76,4 @@ def cut_direction_header(cut_direction: str, *, inside: bool) -> str:
     """One header line. The spindle these programs write is M3."""
     side = "inside" if inside else "outside"
     travel = "CCW" if travel_is_ccw(cut_direction, inside=inside) else "CW"
-    return f"( Cut direction: {cut_direction}, {side}, travel {travel}, spindle M3 CW )"
+    return gcode_comment(f" Cut direction: {cut_direction}, {side}, travel {travel}, spindle M3 CW ")

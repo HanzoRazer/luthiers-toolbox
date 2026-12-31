@@ -46,6 +46,7 @@ from .acoustic_holding_tabs import (
     plunge_z_for_tab,
     polyline_between,
 )
+from app.util.gcode.comment import gcode_comment
 
 # Recorded with the mould fixture (final_depth_z -0.5). Peck, feeds, stepdown,
 # and tab bridge width are job inputs; the header repeats each one.
@@ -261,20 +262,20 @@ def _one_span(station: float, perimeter: float, width: float) -> tuple[HoldingSp
 def _header(job: dict, mould: MouldHalf, passes: int, tabs: int) -> list[str]:
     depth = job["depth_mm"]
     return [
-        f"( J-45 MOULD HALF - {job['half'].upper()} )",
+        gcode_comment(f" J-45 MOULD HALF - {job['half'].upper()} "),
         "( Origin: v5 frame, neck-end centerline, +X bass, +Y neck to tail, mm )",
-        f"( Half: {job['half']} )",
+        gcode_comment(f" Half: {job['half']} "),
         f"( Stock thickness: {job['stock_mm']:.3f} mm, measured )",
         f"( Tool diameter: {job['tool_mm']:.3f} mm )",
-        f"( Spindle: {job['rpm']} rpm )",
-        f"( Cut direction: {job['direction']} )",
+        gcode_comment(f" Spindle: {job['rpm']} rpm "),
+        gcode_comment(f" Cut direction: {job['direction']} "),
         f"( Acceptance tolerance: +/- {job['tolerance_mm']:.3f} mm; evidence not admitted )",
         f"( Breakthrough: {BREAKTHROUGH_MM:.3f} mm; Z0 top of stock; final Z {-depth:.3f} )",
         f"( Holes: 14 x {HOLE_DIAMETER_MM:.2f} mm, peck {job['peck_mm']:.3f} mm as G0/G1, "
         "no canned cycle; 12 registration, 2 joint pins )",
-        f"( Contour: outside, closed, {passes} passes, stepdown {job['stepdown_mm']:.3f} mm )",
-        f"( Tabs: {tabs} x {job['tab_mm']:.3f} mm bridge + {job['tool_mm']:.3f} mm tool, "
-        f"{TAB_HEIGHT_MM:.1f} mm tall; none on the cavity edge )",
+        gcode_comment(f" Contour: outside, closed, {passes} passes, stepdown {job['stepdown_mm']:.3f} mm "),
+        gcode_comment(f" Tabs: {tabs} x {job['tab_mm']:.3f} mm bridge + {job['tool_mm']:.3f} mm tool, "
+                      f"{TAB_HEIGHT_MM:.1f} mm tall; none on the cavity edge "),
         f"( Band {BAND_MM:.0f} mm; ears {EAR_OUT_MM:.0f} mm out, {EAR_PAST_MM:.0f} mm past the body )",
         f"( Part: {mould.width_mm:.3f} mm x {mould.length_mm:.3f} mm )",
         f"( Feeds: XY {job['feed_xy']:.0f} mm/min, plunge {job['plunge']:.0f} mm/min )",
@@ -317,7 +318,7 @@ def _contour(lines, path, spans, job, passes: int) -> None:
     lines.append("( Operation 2: outside contour )")
     for index in range(passes):
         depth = -min(job["stepdown_mm"] * (index + 1), job["depth_mm"])
-        lines.append(f"( Pass {index + 1}/{passes}: Z = {depth:.3f} )")
+        lines.append(gcode_comment(f" Pass {index + 1}/{passes}: Z = {depth:.3f} "))
         lines.append(f"G0 Z{SAFE_Z_MM:.3f}")
         lines.append(f"G0 X{start[0]:.3f} Y{start[1]:.3f}")
         lines.append(f"G0 Z{RAPID_Z_MM:.3f}")

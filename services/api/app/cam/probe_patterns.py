@@ -13,6 +13,7 @@ from app.core.safety import safety_critical
 
 # OM-PURF-08: Channel depth probing
 from ._om_purf_08_additions import generate_channel_depth_probe_gcode, generate_channel_probe_points
+from app.util.gcode.comment import gcode_comment
 
 
 @safety_critical
@@ -35,8 +36,8 @@ def generate_corner_probe(
     y_dir = 1 if outside else -1
     
     gcode_lines = [
-        f"(Corner Find - {pattern})",
-        f"({wcs_cmd} Work Offset)",
+        gcode_comment(f"Corner Find - {pattern}"),
+        gcode_comment(f"{wcs_cmd} Work Offset"),
         "",
         "G90 (Absolute mode)",
         "M5 (Spindle off - safety)",
@@ -50,25 +51,25 @@ def generate_corner_probe(
         "#104 = 0 (Corner X)",
         "#105 = 0 (Corner Y)",
         "",
-        f"(Probe {x_sign}X face - Lower point)",
+        gcode_comment(f"Probe {x_sign}X face - Lower point"),
         f"G0 X{-approach_distance * x_dir:.4f} Y10.0",
         f"G31 X{approach_distance * x_dir:.4f} F{feed_probe:.1f}",
         "#100 = #5061 (Store X position)",
         f"G0 X[#100{'-' if outside else '+'}{retract_distance:.1f}] (Retract)",
         "",
-        f"(Probe {x_sign}X face - Upper point)",
+        gcode_comment(f"Probe {x_sign}X face - Upper point"),
         "G0 Y40.0",
         f"G31 X{approach_distance * x_dir:.4f} F{feed_probe:.1f}",
         "#101 = #5061",
         f"G0 X[#101{'-' if outside else '+'}{retract_distance:.1f}]",
         "",
-        f"(Probe {y_sign}Y face - Left point)",
+        gcode_comment(f"Probe {y_sign}Y face - Left point"),
         f"G0 X10.0 Y{-approach_distance * y_dir:.4f}",
         f"G31 Y{approach_distance * y_dir:.4f} F{feed_probe:.1f}",
         "#102 = #5062 (Store Y position)",
         f"G0 Y[#102{'-' if outside else '+'}{retract_distance:.1f}] (Retract)",
         "",
-        f"(Probe {y_sign}Y face - Right point)",
+        gcode_comment(f"Probe {y_sign}Y face - Right point"),
         "G0 X40.0",
         f"G31 Y{approach_distance * y_dir:.4f} F{feed_probe:.1f}",
         "#103 = #5062",
@@ -78,7 +79,7 @@ def generate_corner_probe(
         "#104 = [#100 + #101] / 2 (Average X)",
         "#105 = [#102 + #103] / 2 (Average Y)",
         "",
-        f"(Set {wcs_cmd} origin at corner)",
+        gcode_comment(f"Set {wcs_cmd} origin at corner"),
         f"G10 L20 P{work_offset} X#104 Y#105",
         "",
         f"G0 Z{safe_z:.4f}",
@@ -113,8 +114,8 @@ def generate_boss_probe(
     dir_sign = 1 if boss else -1
     
     gcode_lines = [
-        f"(Boss/Hole Find - {pattern})",
-        f"({wcs_cmd} Work Offset)",
+        gcode_comment(f"Boss/Hole Find - {pattern}"),
+        gcode_comment(f"{wcs_cmd} Work Offset"),
         f"(Estimated center: X{ex:.2f} Y{ey:.2f})",
         f"(Estimated diameter: {estimated_diameter:.2f}mm)",
         "",
@@ -155,7 +156,7 @@ def generate_boss_probe(
         target_y = ey - target_dist * sin(angle_rad) * dir_sign
         
         gcode_lines.extend([
-            f"(Probe {i+1}: {angle:.0f}°)",
+            gcode_comment(f"Probe {i+1}: {angle:.0f}°"),
             f"G0 X{start_x:.4f} Y{start_y:.4f}",
             f"G31 X{target_x:.4f} Y{target_y:.4f} F{feed_probe:.1f}",
             f"#1{10+i} = #5061 (Store X)",
@@ -187,7 +188,7 @@ def generate_boss_probe(
         "(Calculate diameter - use opposing points)",
         "#202 = SQRT[[#110 - #112] * [#110 - #112] + [#120 - #122] * [#120 - #122]]",
         "",
-        f"(Set {wcs_cmd} origin at center)",
+        gcode_comment(f"Set {wcs_cmd} origin at center"),
         f"G10 L20 P{work_offset} X#200 Y#201",
         "",
         f"G0 Z{safe_z:.4f}",
@@ -213,7 +214,7 @@ def generate_surface_z_probe(
     
     gcode_lines = [
         "(Surface Z Touch-Off)",
-        f"({wcs_cmd} Work Offset)",
+        gcode_comment(f"{wcs_cmd} Work Offset"),
         "",
         "G90 (Absolute mode)",
         "M5 (Spindle off - safety)",
@@ -229,7 +230,7 @@ def generate_surface_z_probe(
         "(Retract)",
         f"G0 Z[#150 + {retract_distance:.1f}]",
         "",
-        f"(Set {wcs_cmd} Z-zero at surface)",
+        gcode_comment(f"Set {wcs_cmd} Z-zero at surface"),
         f"G10 L20 P{work_offset} Z#150",
         "",
         f"G0 Z{approach_z:.4f}",
@@ -258,9 +259,9 @@ def generate_pocket_probe(
     
     gcode_lines = [
         "(Pocket Find - Inside)",
-        f"({wcs_cmd} Work Offset)",
+        gcode_comment(f"{wcs_cmd} Work Offset"),
         f"(Pocket: {pocket_width:.1f} × {pocket_height:.1f} mm)",
-        f"(Origin: {origin_corner})",
+        gcode_comment(f"Origin: {origin_corner}"),
         "",
         "G90 (Absolute mode)",
         "M5 (Spindle off - safety)",
@@ -307,27 +308,27 @@ def generate_pocket_probe(
     # Set origin based on corner selection
     if origin_corner == "center":
         gcode_lines.extend([
-            f"(Set {wcs_cmd} origin at pocket center)",
+            gcode_comment(f"Set {wcs_cmd} origin at pocket center"),
             f"G10 L20 P{work_offset} X#114 Y#115"
         ])
     elif origin_corner == "lower_left":
         gcode_lines.extend([
-            f"(Set {wcs_cmd} origin at lower-left corner)",
+            gcode_comment(f"Set {wcs_cmd} origin at lower-left corner"),
             f"G10 L20 P{work_offset} X#110 Y#112"
         ])
     elif origin_corner == "lower_right":
         gcode_lines.extend([
-            f"(Set {wcs_cmd} origin at lower-right corner)",
+            gcode_comment(f"Set {wcs_cmd} origin at lower-right corner"),
             f"G10 L20 P{work_offset} X#111 Y#112"
         ])
     elif origin_corner == "upper_left":
         gcode_lines.extend([
-            f"(Set {wcs_cmd} origin at upper-left corner)",
+            gcode_comment(f"Set {wcs_cmd} origin at upper-left corner"),
             f"G10 L20 P{work_offset} X#110 Y#113"
         ])
     elif origin_corner == "upper_right":
         gcode_lines.extend([
-            f"(Set {wcs_cmd} origin at upper-right corner)",
+            gcode_comment(f"Set {wcs_cmd} origin at upper-right corner"),
             f"G10 L20 P{work_offset} X#111 Y#113"
         ])
     

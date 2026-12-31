@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Optional, Tuple
 
 from .adapter import ToolAdapter, OperationAdapter, execute_operation, plan_operation
+from app.util.gcode.comment import gcode_comment
 
 
 class SawToolAdapter:
@@ -128,9 +129,9 @@ class SawToolAdapter:
 
         # Build G-code
         lines = [
-            f"( Saw Operation: {job_name} )",
-            f"( Tool: {tool_id} )",
-            f"( Generated: {datetime.now(timezone.utc).isoformat()} )",
+            gcode_comment(f" Saw Operation: {job_name} "),
+            gcode_comment(f" Tool: {tool_id} "),
+            gcode_comment(f" Generated: {datetime.now(timezone.utc).isoformat()} "),
             "",
             "G21" if units == "mm" else "G20",  # Units
             "G90",  # Absolute positioning

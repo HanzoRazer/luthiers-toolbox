@@ -12,6 +12,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Query, Response
 from dataclasses import asdict
+from app.util.gcode.comment import gcode_comment
 
 # Geometry-related exceptions (rosette tile/slice logic may use Shapely downstream)
 _ROSETTE_HANDLED = (ValueError, TypeError, KeyError, AttributeError, ZeroDivisionError, IndexError)
@@ -223,7 +224,7 @@ def design_rosette(
                 "segment_count": len(export_bundle.toolpaths.segments),
                 "estimated_runtime_sec": simulation.estimated_runtime_sec,
             })
-            combined_lines.append(f"( Ring {ring_config.ring_id} )")
+            combined_lines.append(gcode_comment(f" Ring {ring_config.ring_id} "))
             combined_lines.append(gcode.strip())
             combined_lines.append("")
 

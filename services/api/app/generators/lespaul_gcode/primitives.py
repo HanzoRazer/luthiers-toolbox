@@ -74,7 +74,7 @@ class GCodePrimitivesMixin:
             self._emit("M5")
 
         self._emit("")
-        self._emit(f"( TOOL CHANGE: T{tool_num} - {tool.name} )")
+        self._emit(gcode_comment(f" TOOL CHANGE: T{tool_num} - {tool.name} "))
         if operation:
             self._emit(gcode_comment(f" {operation} "))
         self._emit(f"T{tool_num} M6")

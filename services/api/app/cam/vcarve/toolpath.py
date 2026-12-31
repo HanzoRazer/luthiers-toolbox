@@ -240,10 +240,10 @@ class VCarveToolpath:
 
         # Header
         lines.append("(Production V-Carve Toolpath)")
-        lines.append(f"(Bit: {self.config.bit_angle_deg}deg V-bit)")
+        lines.append(gcode_comment(f"Bit: {self.config.bit_angle_deg}deg V-bit"))
         lines.append(gcode_comment(f"Depth: {cut_depth:.3f}mm in {pass_count} pass(es)"))
-        lines.append(f"(Material: {self.config.material})")
-        lines.append(f"(Feed: {feed_rate:.0f}mm/min, Spindle: {self.config.spindle_rpm}RPM)")
+        lines.append(gcode_comment(f"Material: {self.config.material}"))
+        lines.append(gcode_comment(f"Feed: {feed_rate:.0f}mm/min, Spindle: {self.config.spindle_rpm}RPM"))
         lines.append("")
 
         # Setup
@@ -269,13 +269,13 @@ class VCarveToolpath:
                 self.config.bit_angle_deg,
             )
 
-            lines.append(f"(Pass {pass_num + 1}/{pass_count} - Z={z_depth:.3f})")
+            lines.append(gcode_comment(f"Pass {pass_num + 1}/{pass_count} - Z={z_depth:.3f}"))
 
             for path_idx, path in enumerate(paths):
                 if not path.points:
                     continue
 
-                lines.append(f"(Path {path_idx + 1})")
+                lines.append(gcode_comment(f"Path {path_idx + 1}"))
 
                 # Rapid to start
                 x0, y0 = path.points[0]

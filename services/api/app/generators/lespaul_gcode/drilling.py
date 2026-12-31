@@ -41,9 +41,9 @@ class DrillingOperationsMixin:
         self._emit(f"( ============================================ )")
         self._emit(gcode_comment(f" {operation_name} "))
         self._emit(f"( ============================================ )")
-        self._emit(f"( Holes: {len(holes)} )")
-        self._emit(f"( Depth: {depth_in}\" )")
-        self._emit(f"( Peck: {peck_depth_in}\" )")
+        self._emit(gcode_comment(f" Holes: {len(holes)} "))
+        self._emit(gcode_comment(f" Depth: {depth_in}\" "))
+        self._emit(gcode_comment(f" Peck: {peck_depth_in}\" "))
 
         self._tool_change(tool_num, operation_name)
 

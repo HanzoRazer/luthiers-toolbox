@@ -195,11 +195,11 @@ class FretSlotGenerator:
         lines.append("( ============================================ )")
         lines.append(gcode_comment(f" {result.operation_name} "))
         lines.append("( ============================================ )")
-        lines.append(f"( Fret count: {self.fs_config.fret_count} )")
+        lines.append(gcode_comment(f" Fret count: {self.fs_config.fret_count} "))
         lines.append(f"( Scale length: {self.config.scale_length_mm:.2f}mm )")
         lines.append(f"( Slot width: {self.fs_config.slot_width_mm:.3f}mm )")
         lines.append(f"( Slot depth: {self.fs_config.slot_depth_mm:.3f}mm )")
-        lines.append(f"( Tool: T{self.tool.tool_number} - {self.tool.name} )")
+        lines.append(gcode_comment(f" Tool: T{self.tool.tool_number} - {self.tool.name} "))
 
         if self.fs_config.compound_radius:
             lines.append(f"( Compound radius: {self.fs_config.radius_at_nut_mm:.0f}mm -> {self.fs_config.radius_at_heel_mm:.0f}mm )")
@@ -210,7 +210,7 @@ class FretSlotGenerator:
         # Generate slot cuts
         for slot in slots:
             lines.append("")
-            lines.append(f"( Fret {slot.fret_number}: Y = {slot.y_mm:.3f}mm )")
+            lines.append(gcode_comment(f" Fret {slot.fret_number}: Y = {slot.y_mm:.3f}mm "))
 
             half_width = slot.width_at_fret_mm / 2 - 2.0  # 2mm margin from edge
             slot_z = -slot.slot_depth_mm

@@ -14,6 +14,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from typing import Sequence
+from app.util.gcode.comment import gcode_comment
 
 Point = tuple[float, float]
 Segment = tuple[Point, Point, float, float]
@@ -35,7 +36,7 @@ class HoldingSpan:
 
 def tab_header(count: int, width_mm: float, height_mm: float) -> str:
     """The perimeter header line. ``count`` is the number of raised spans."""
-    return f"( Tabs: {count} x {width_mm}mm wide x {height_mm}mm tall )"
+    return gcode_comment(f" Tabs: {count} x {width_mm}mm wide x {height_mm}mm tall ")
 
 
 def span_covers_start(spans: Sequence[HoldingSpan]) -> bool:

@@ -72,6 +72,7 @@ from ...rmos.runs_v2 import (
     validate_and_persist,
 )
 from .retract_apply_router import RetractStrategyIn, apply_retract_strategy
+from app.util.gcode.comment import gcode_comment
 
 router = APIRouter(tags=["Retract", "G-code"])
 
@@ -231,8 +232,8 @@ def _build_simple_retract_gcode(
     """Build simple retract G-code. Pure builder — performs no authority check."""
     gcode_lines: List[str] = [
         "G21 G90",
-        f"(Retract Strategy: {strategy})",
-        f"(Current Z: {current_z}mm -> Safe Z: {safe_z}mm)",
+        gcode_comment(f"Retract Strategy: {strategy}"),
+        gcode_comment(f"Current Z: {current_z}mm -> Safe Z: {safe_z}mm"),
         "",
     ]
 
@@ -281,8 +282,8 @@ def _build_download_retract_gcode(body: RetractStrategyIn) -> str:
 
     gcode_lines: List[str] = [
         "G21 G90",
-        f"(Strategy: {body.strategy})",
-        f"(Features: {len(body.features)})",
+        gcode_comment(f"Strategy: {body.strategy}"),
+        gcode_comment(f"Features: {len(body.features)}"),
         "",
     ]
     gcode_lines.extend(result["gcode"])

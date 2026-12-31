@@ -106,7 +106,8 @@ def export_op_toolpaths_gcode(
 
     if not moves:
         return {
-            "gcode": f"( No toolpaths generated for op {op_id} )\n( Status: {status} )\n",
+            "gcode": (gcode_comment(f" No toolpaths generated for op {op_id} ") + "\n"
+                      + gcode_comment(f" Status: {status} ") + "\n"),
             "filename": f"{op_id}.ngc",
             "op_id": op_id,
             "status": status,
@@ -179,9 +180,9 @@ def export_execution_gcode(
 
     # Build header comment
     header_lines = [
-        f"( Batch: {batch_label} )",
-        f"( Execution: {batch_execution_artifact_id} )",
-        f"( Ops: {summary.get('ok_count', 0)} OK, {summary.get('blocked_count', 0)} BLOCKED )",
+        gcode_comment(f" Batch: {batch_label} "),
+        gcode_comment(f" Execution: {batch_execution_artifact_id} "),
+        gcode_comment(f" Ops: {summary.get('ok_count', 0)} OK, {summary.get('blocked_count', 0)} BLOCKED "),
         "",
     ]
 
@@ -213,7 +214,7 @@ def export_execution_gcode(
         op_lines = [ln for ln in op_lines if not ln.strip().startswith("M30")]
 
         block = [
-            f"( ========== Op: {op_id} ========== )",
+            gcode_comment(f" ========== Op: {op_id} ========== "),
             "\n".join(op_lines),
             "",
         ]

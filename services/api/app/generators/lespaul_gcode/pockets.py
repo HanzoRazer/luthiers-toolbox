@@ -44,9 +44,9 @@ class PocketOperationsMixin:
         self._emit(f"( ============================================ )")
         self._emit(gcode_comment(f" {operation_name} "))
         self._emit(f"( ============================================ )")
-        self._emit(f"( Layer: {layer} )")
-        self._emit(f"( Paths: {len(paths)} )")
-        self._emit(f"( Depth: {depth_in}\" )")
+        self._emit(gcode_comment(f" Layer: {layer} "))
+        self._emit(gcode_comment(f" Paths: {len(paths)} "))
+        self._emit(gcode_comment(f" Depth: {depth_in}\" "))
 
         self._tool_change(tool_num, operation_name)
 
@@ -74,7 +74,7 @@ class PocketOperationsMixin:
 
                 # Helical entry
                 helix_radius = tool.diameter_in / 4
-                self._emit(f"( Pass {pass_num + 1}: helical entry to Z{current_depth:.4f} )")
+                self._emit(gcode_comment(f" Pass {pass_num + 1}: helical entry to Z{current_depth:.4f} "))
                 self._emit(f"G2 X{cx:.4f} Y{cy:.4f} I{helix_radius:.4f} J0 Z{current_depth:.4f} F{tool.plunge_ipm:.1f}")
 
                 # Spiral outward
@@ -129,7 +129,7 @@ class PocketOperationsMixin:
         self._emit(f"( OP25: BACK COVER RECESS )")
         self._emit(f"( ============================================ )")
         self._emit(f"( Rabbet for back cover plate )")
-        self._emit(f"( Depth: {depth_in}\" )")
+        self._emit(gcode_comment(f" Depth: {depth_in}\" "))
 
         self._tool_change(tool_num, "Back cover recess")
 

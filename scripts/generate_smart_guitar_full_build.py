@@ -199,12 +199,12 @@ def path_length(pts: List[Tuple[float, float]]) -> float:
 # G-code builder
 # ---------------------------------------------------------------------------
 
-# Same rule as services/api/app/util/gcode/comment.py (this script does not import app).
-_BRACKETS = {ord("("): "[", ord(")"): "]"}
+# Same table as services/api/app/util/gcode/comment.py: brackets, and spaces for line breaks.
+_TABLE = {ord("("): "[", ord(")"): "]", **dict.fromkeys(map(ord, "\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029"), " ")}
 
 
 def _gcode_comment(inner: str) -> str:
-    return "(" + str(inner).translate(_BRACKETS) + ")"
+    return "(" + str(inner).translate(_TABLE) + ")"
 
 
 class GCodeBuilder:

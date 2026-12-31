@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from typing import List, Optional, Dict, Any, Tuple
 
 from app.core.safety import safety_critical
+from app.util.gcode.comment import gcode_comment
 
 Pt = Tuple[float, float]
 
@@ -174,9 +175,9 @@ class PeckDrill:
 
         # Header
         lines.append("(Peck Drilling - G83 Canned Cycle)")
-        lines.append(f"(Holes: {len(self.holes)})")
-        lines.append(f"(Depth: {self.config.hole_depth_mm}mm, Peck: {self.config.peck_depth_mm}mm)")
-        lines.append(f"(Drill: {self.config.drill_diameter_mm}mm)")
+        lines.append(gcode_comment(f"Holes: {len(self.holes)}"))
+        lines.append(gcode_comment(f"Depth: {self.config.hole_depth_mm}mm, Peck: {self.config.peck_depth_mm}mm"))
+        lines.append(gcode_comment(f"Drill: {self.config.drill_diameter_mm}mm"))
         lines.append("")
 
         # Setup
@@ -192,7 +193,7 @@ class PeckDrill:
         depth = first.depth_mm or self.config.hole_depth_mm
         z_depth = -depth
 
-        lines.append(f"(Hole 1{': ' + first.label if first.label else ''})")
+        lines.append(gcode_comment(f"Hole 1{': ' + first.label if first.label else ''}"))
         lines.append(
             f"G83 X{first.x:.3f} Y{first.y:.3f} "
             f"Z{z_depth:.3f} R{self.config.retract_z_mm:.3f} "
@@ -204,7 +205,7 @@ class PeckDrill:
             depth = hole.depth_mm or self.config.hole_depth_mm
             z_depth = -depth
 
-            label = f"(Hole {i}{': ' + hole.label if hole.label else ''})"
+            label = gcode_comment(f"Hole {i}{': ' + hole.label if hole.label else ''}")
             lines.append(label)
 
             # If depth differs, include Z and Q
@@ -230,8 +231,8 @@ class PeckDrill:
 
         # Header
         lines.append("(Peck Drilling - Expanded G-code)")
-        lines.append(f"(Holes: {len(self.holes)})")
-        lines.append(f"(Depth: {self.config.hole_depth_mm}mm, Peck: {self.config.peck_depth_mm}mm)")
+        lines.append(gcode_comment(f"Holes: {len(self.holes)}"))
+        lines.append(gcode_comment(f"Depth: {self.config.hole_depth_mm}mm, Peck: {self.config.peck_depth_mm}mm"))
         lines.append("")
 
         # Setup
@@ -244,7 +245,7 @@ class PeckDrill:
         for i, hole in enumerate(self.holes, start=1):
             depth = hole.depth_mm or self.config.hole_depth_mm
 
-            lines.append(f"(Hole {i}{': ' + hole.label if hole.label else ''})")
+            lines.append(gcode_comment(f"Hole {i}{': ' + hole.label if hole.label else ''}"))
 
             # Rapid to position
             lines.append(f"G0 X{hole.x:.3f} Y{hole.y:.3f}")

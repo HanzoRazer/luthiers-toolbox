@@ -34,6 +34,7 @@ from app.cam.pocket_links import depth_passes
 from app.cam.machine_limits import enforce_machine_limits, spindle_line
 from app.cam.planner_input_error import PlannerInputError
 from app.routers.adaptive.helpers import load_machine_profile
+from app.util.gcode.comment import gcode_comment
 
 try:
     from app.cam.pocketing.feasibility import (
@@ -290,9 +291,9 @@ async def generate_pocketing_intent_gcode(intent: CamIntentV1 = Body(..., exampl
 
         lines: List[str] = [
             "(Pocketing Operation - L.1 Adaptive Core)",
-            f"(Pocket depth: {depth}mm in {num_passes} passes)",
-            f"(Tool: {adaptation.tool_d}mm, Stepover: {adaptation.stepover * 100:.0f}%)",
-            f"(Islands: {len(islands)})",
+            gcode_comment(f"Pocket depth: {depth}mm in {num_passes} passes"),
+            gcode_comment(f"Tool: {adaptation.tool_d}mm, Stepover: {adaptation.stepover * 100:.0f}%"),
+            gcode_comment(f"Islands: {len(islands)}"),
             "G90 (Absolute positioning)",
             "G21 (Units: mm)",
             f"G0 Z{adaptation.safe_z:.3f} (Safe height)",
@@ -301,7 +302,7 @@ async def generate_pocketing_intent_gcode(intent: CamIntentV1 = Body(..., exampl
         ]
         all_moves: List[Dict[str, Any]] = []
         for p, z in enumerate(depths, 1):
-            lines.append(f"(--- Pass {p}: Z = {z:.3f} ---)")
+            lines.append(gcode_comment(f"--- Pass {p}: Z = {z:.3f} ---"))
             moves = to_toolpath(path, adaptation.feed_xy, z, adaptation.safe_z, feed_z=adaptation.plunge_rate)
             all_moves.extend(moves)
             lines.extend(_moves_to_gcode(moves))
