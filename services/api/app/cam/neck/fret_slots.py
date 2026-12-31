@@ -28,6 +28,7 @@ from .config import NeckPipelineConfig, FretSlotConfig, NeckToolSpec
 from ..post_processor import PostProcessor, PostConfig, ToolSpec
 
 from app.core.safety import safety_critical
+from app.util.gcode.comment import gcode_comment
 
 
 @dataclass
@@ -192,7 +193,7 @@ class FretSlotGenerator:
         # Header
         lines.append("")
         lines.append("( ============================================ )")
-        lines.append(f"( {result.operation_name} )")
+        lines.append(gcode_comment(f" {result.operation_name} "))
         lines.append("( ============================================ )")
         lines.append(f"( Fret count: {self.fs_config.fret_count} )")
         lines.append(f"( Scale length: {self.config.scale_length_mm:.2f}mm )")

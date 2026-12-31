@@ -40,6 +40,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional, Protocol, Union
 
 from ..moves import GCodeMove
+from app.util.gcode.comment import gcode_comment
 
 # Import and re-export types for backward compatibility
 from .types import (
@@ -205,7 +206,7 @@ def render_comment(text: str, style: str = "semicolon") -> str:
         style: "semicolon" for GRBL/LinuxCNC, "parentheses" for FANUC
     """
     if style == "parentheses":
-        return f"({text})"
+        return gcode_comment(text)
     return f"; {text}"
 
 
@@ -418,7 +419,7 @@ def render_gcode(
     # Header
     if program_comment:
         if config.comment_style == "parentheses":
-            lines.append(f"({program_comment})")
+            lines.append(gcode_comment(program_comment))
         else:
             lines.append(f"; {program_comment}")
 

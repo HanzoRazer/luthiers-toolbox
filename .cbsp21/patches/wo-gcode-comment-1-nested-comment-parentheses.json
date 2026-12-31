@@ -1,0 +1,279 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1.0,
+  "patch_id": "wo-gcode-comment-1-nested-comment-parentheses",
+  "title": "WO-GCODE-COMMENT-1: no nested parentheses in G-code comments (ledger row 62)",
+  "intent": "GRBL and LinuxCNC end a comment at the first ')'. Every parenthesised comment template and wrapper in scope now goes through one helper, gcode_comment, which turns inner '(' ')' into '[' ']', so a nested parenthesis or a ')' in runtime text can no longer turn the rest of a line into code.",
+  "change_type": "fix",
+  "behavior_change": "Comment text only: inner parentheses inside a G-code comment become brackets. No motion line, no non-comment line and no line count changes (T4 pins each emitter's code part to the base). Fanuc's _render_comment already did this and now calls the shared helper; its output is byte-identical.",
+  "risk_level": "low",
+  "risk_notes": "No gate, readiness record or route changed. The three row-62 routes stay behind their readiness gates. scripts/ full-build generators carry a local copy of the same translate (they do not import app). generators/examples/LesPaul_Body_Complete.nc (tracked generated sample with 9 nested comments) is not hand-edited.",
+  "base_sha": "b98e88bc",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/wo-gcode-comment-1-nested-comment-parentheses.json",
+      "scripts/generate_explorer_full_build.py",
+      "scripts/generate_les_paul_full_build.py",
+      "scripts/generate_smart_guitar_full_build.py",
+      "services/api/app/calculators/fret_slots_export.py",
+      "services/api/app/cam/carving/surface_carving.py",
+      "services/api/app/cam/fhole/toolpath.py",
+      "services/api/app/cam/flying_v/pocket_generator.py",
+      "services/api/app/cam/neck/fret_slots.py",
+      "services/api/app/cam/neck/orchestrator.py",
+      "services/api/app/cam/neck/profile_carving.py",
+      "services/api/app/cam/neck/truss_rod_channel.py",
+      "services/api/app/cam/post_processor.py",
+      "services/api/app/cam/vcarve/toolpath.py",
+      "services/api/app/cam_core/gcode/saw_gcode_generator.py",
+      "services/api/app/core/rmos_gcode_materials.py",
+      "services/api/app/generators/lespaul_gcode/drilling.py",
+      "services/api/app/generators/lespaul_gcode/pockets.py",
+      "services/api/app/generators/lespaul_gcode/primitives.py",
+      "services/api/app/generators/neck_headstock_generator.py",
+      "services/api/app/generators/stratocaster_body_generator.py",
+      "services/api/app/instrument_geometry/bridge/floyd_rose_tremolo.py",
+      "services/api/app/rmos/posts/base.py",
+      "services/api/app/rmos/posts/fanuc.py",
+      "services/api/app/routers/radius_dish_router.py",
+      "services/api/app/services/saw_lab_gcode_emit_service.py",
+      "services/api/app/util/gcode/comment.py",
+      "services/api/tests/output_sweep_ledger.json",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_wo_gcode_comment_1.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/wo-gcode-comment-1-nested-comment-parentheses.json",
+      "scripts/generate_explorer_full_build.py",
+      "scripts/generate_les_paul_full_build.py",
+      "scripts/generate_smart_guitar_full_build.py",
+      "services/api/app/calculators/fret_slots_export.py",
+      "services/api/app/cam/carving/surface_carving.py",
+      "services/api/app/cam/fhole/toolpath.py",
+      "services/api/app/cam/flying_v/pocket_generator.py",
+      "services/api/app/cam/neck/fret_slots.py",
+      "services/api/app/cam/neck/orchestrator.py",
+      "services/api/app/cam/neck/profile_carving.py",
+      "services/api/app/cam/neck/truss_rod_channel.py",
+      "services/api/app/cam/post_processor.py",
+      "services/api/app/cam/vcarve/toolpath.py",
+      "services/api/app/cam_core/gcode/saw_gcode_generator.py",
+      "services/api/app/core/rmos_gcode_materials.py",
+      "services/api/app/generators/lespaul_gcode/drilling.py",
+      "services/api/app/generators/lespaul_gcode/pockets.py",
+      "services/api/app/generators/lespaul_gcode/primitives.py",
+      "services/api/app/generators/neck_headstock_generator.py",
+      "services/api/app/generators/stratocaster_body_generator.py",
+      "services/api/app/instrument_geometry/bridge/floyd_rose_tremolo.py",
+      "services/api/app/rmos/posts/base.py",
+      "services/api/app/rmos/posts/fanuc.py",
+      "services/api/app/routers/radius_dish_router.py",
+      "services/api/app/services/saw_lab_gcode_emit_service.py",
+      "services/api/app/util/gcode/comment.py",
+      "services/api/tests/output_sweep_ledger.json",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_wo_gcode_comment_1.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "New app/util/gcode/comment.py. 10 literal templates that nested parentheses, every parenthesised comment wrapper in scope (including saw_lab_gcode_emit_service and radius_dish_router found by the detector), the comment()/section() of three full-build scripts, and Fanuc's _render_comment now use it. Output sweep ledger loses the three row-62 entries. New tests/test_wo_gcode_comment_1.py.",
+    "why_not_redundant": "On c036c2e0 the output sweep is red for /api/cam-workspace/neck/generate-full, /api/cam/bridge/floyd-rose and /api/cam/guitar/flying_v/toolpath/pickup without the row-62 entries, and the detector lists 14 shape-(a) and 35 shape-(b) sites."
+  },
+  "verification": {
+    "commands_run": [
+      "cd services/api && py -3.11 -m pytest tests/test_wo_gcode_comment_1.py -q",
+      "cd services/api && py -3.11 -m pytest tests/test_output_sweep.py -q",
+      "cd services/api && py -3.11 -m pytest <94 test files covering the touched modules> -rA --junitxml",
+      "cd services/api && python -m pytest tests/test_pocket_open_items.py -q",
+      "python ci/file_size_gate.py",
+      "cd services/api && python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json",
+      "cd services/api && python -m app.ci.check_duplication --threshold 100",
+      "python scripts/ci/check_unmounted_routers.py",
+      "python scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD",
+      "python scripts/ci/check_cbsp21_gate.py --changed-files $(git diff --name-only origin/main...HEAD)"
+    ]
+  },
+  "files": [
+    {
+      "path": ".cbsp21/patches/wo-gcode-comment-1-nested-comment-parentheses.json",
+      "intent": "This manifest.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "scripts/generate_explorer_full_build.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "scripts/generate_les_paul_full_build.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "scripts/generate_smart_guitar_full_build.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "services/api/app/calculators/fret_slots_export.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "services/api/app/cam/carving/surface_carving.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "services/api/app/cam/fhole/toolpath.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "services/api/app/cam/flying_v/pocket_generator.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "services/api/app/cam/neck/fret_slots.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "services/api/app/cam/neck/orchestrator.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "services/api/app/cam/neck/profile_carving.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "services/api/app/cam/neck/truss_rod_channel.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "services/api/app/cam/post_processor.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "services/api/app/cam/vcarve/toolpath.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "services/api/app/cam_core/gcode/saw_gcode_generator.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "services/api/app/core/rmos_gcode_materials.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "services/api/app/generators/lespaul_gcode/drilling.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "services/api/app/generators/lespaul_gcode/pockets.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "services/api/app/generators/lespaul_gcode/primitives.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "services/api/app/generators/neck_headstock_generator.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "services/api/app/generators/stratocaster_body_generator.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "services/api/app/instrument_geometry/bridge/floyd_rose_tremolo.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "services/api/app/rmos/posts/base.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "services/api/app/rmos/posts/fanuc.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "services/api/app/routers/radius_dish_router.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "services/api/app/services/saw_lab_gcode_emit_service.py",
+      "intent": "Comment text built as before and wrapped with gcode_comment; inner '(' ')' become '[' ']'.",
+      "risk": "low",
+      "behavior_change": "Comment text only; no non-comment line changes."
+    },
+    {
+      "path": "services/api/app/util/gcode/comment.py",
+      "intent": "New helper gcode_comment(inner): '(' + inner with '(' ')' as '[' ']' + ')'.",
+      "risk": "low",
+      "behavior_change": "New module."
+    },
+    {
+      "path": "services/api/tests/output_sweep_ledger.json",
+      "intent": "Remove only the three row-62 entries.",
+      "risk": "low",
+      "behavior_change": "Sweep is green for those routes without them."
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "Close row 62; add rows for files with no line breaks, runtime values in other comment templates, sfc027, test writes into tracked files, sweep order dependence.",
+      "risk": "low",
+      "behavior_change": "Ledger only."
+    },
+    {
+      "path": "services/api/tests/test_wo_gcode_comment_1.py",
+      "intent": "T1 helper, T2 two-shape detector with 7 pins and fail proofs, T4 code-part pins per emitter, T5 runtime text, Fanuc byte-identical.",
+      "risk": "low",
+      "behavior_change": "New tests."
+    }
+  ]
+}

@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.core.safety import safety_critical
+from app.util.gcode.comment import gcode_comment
 
 # Flying V spec JSON location
 SPEC_PATH = Path(__file__).parent.parent.parent / "instrument_geometry" / "specs" / "gibson_flying_v_1958.json"
@@ -448,7 +449,7 @@ def generate_pickup_cavity_toolpath(
         cavities.append(("Bridge", spec.bridge_pickup))
 
     lines = [
-        f"(Flying V 1958 - Pickup Cavities ({pickup}))",
+        gcode_comment(f"Flying V 1958 - Pickup Cavities ({pickup})"),
         f"(Tool: {tool.diameter_mm:.2f}mm {tool.type})",
         "(Generated parametrically from gibson_flying_v_1958.json)",
         "",

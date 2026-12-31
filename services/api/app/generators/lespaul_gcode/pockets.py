@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 from typing import Dict, List, TYPE_CHECKING
+from app.util.gcode.comment import gcode_comment
 
 if TYPE_CHECKING:
     from ..lespaul_config import MachineConfig, ToolConfig
@@ -41,7 +42,7 @@ class PocketOperationsMixin:
 
         self._emit("")
         self._emit(f"( ============================================ )")
-        self._emit(f"( {operation_name} )")
+        self._emit(gcode_comment(f" {operation_name} "))
         self._emit(f"( ============================================ )")
         self._emit(f"( Layer: {layer} )")
         self._emit(f"( Paths: {len(paths)} )")
@@ -59,7 +60,7 @@ class PocketOperationsMixin:
             cx -= self.reader.origin_offset[0]
             cy -= self.reader.origin_offset[1]
 
-            self._emit(f"( Pocket at ({cx:.2f}, {cy:.2f}), {path.width:.2f}\" × {path.height:.2f}\" )")
+            self._emit(gcode_comment(f" Pocket at ({cx:.2f}, {cy:.2f}), {path.width:.2f}\" × {path.height:.2f}\" "))
 
             for pass_num in range(num_passes):
                 current_depth = -doc * (pass_num + 1)
@@ -138,7 +139,7 @@ class PocketOperationsMixin:
             cx -= self.reader.origin_offset[0]
             cy -= self.reader.origin_offset[1]
 
-            self._emit(f"( Cover recess at ({cx:.2f}, {cy:.2f}), {path.width:.2f}\" × {path.height:.2f}\" )")
+            self._emit(gcode_comment(f" Cover recess at ({cx:.2f}, {cy:.2f}), {path.width:.2f}\" × {path.height:.2f}\" "))
 
             # Single depth pass for shallow rabbet
             self._rapid(z=self.machine.safe_z_in)

@@ -45,6 +45,7 @@ from pydantic import BaseModel, Field
 
 from ..core.safety import safety_critical
 from app.cam.generator_readiness_contain import _readiness_gate
+from app.util.gcode.comment import gcode_comment
 
 router = APIRouter(prefix="/radius-dish", tags=["Radius Dish"])
 
@@ -92,7 +93,7 @@ def _grbl_header(units: str, safe_z: float, spindle_rpm: int) -> List[str]:
     unit_cmd = "G20" if units == "inch" else "G21"
     return [
         "%",
-        f"({unit_cmd} {'inches' if units == 'inch' else 'mm'})",
+        gcode_comment(f"{unit_cmd} {'inches' if units == 'inch' else 'mm'}"),
         "G17 G40 G49 G80 G90",  # XY plane, cancel comp/offset/cycles, absolute
         unit_cmd,
         "G54",                   # work coordinate system

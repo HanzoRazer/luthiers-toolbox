@@ -41,9 +41,9 @@ from .stratocaster_config import (
     CONTROL_CAVITY,
     JACK_BORE,
 )
-
 from ..instrument_geometry.body.outlines import get_body_outline
 from .cam_utils import _require_cam_ready, _require_spec, _require_body_config
+from app.util.gcode.comment import gcode_comment
 
 
 @dataclass
@@ -231,7 +231,7 @@ class StratocasterBodyGenerator:
 
     def _emit_comment(self, text: str) -> None:
         """Add a comment line."""
-        self._emit(f"({text})")
+        self._emit(gcode_comment(text))
 
     def _emit_header(self, program_name: str) -> None:
         """Emit program header."""

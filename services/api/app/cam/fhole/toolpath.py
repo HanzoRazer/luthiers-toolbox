@@ -24,6 +24,7 @@ from .config import FHoleRoutingConfig, PlungeStrategy
 from .geometry import FHoleContour, generate_fhole_pair
 
 from app.core.safety import safety_critical
+from app.util.gcode.comment import gcode_comment
 
 Pt = Tuple[float, float]
 
@@ -162,7 +163,7 @@ class FHoleToolpathGenerator:
             f"( F-hole width: {cfg.geometry.width_mm:.1f}mm )",
             f"( Top thickness: {cfg.top_thickness_mm:.1f}mm )",
             f"( Cut depth: {cfg.cut_depth_mm:.1f}mm )",
-            f"( Tool: {cfg.tool.name} ({cfg.tool.diameter_mm:.3f}mm) )",
+            gcode_comment(f" Tool: {cfg.tool.name} ({cfg.tool.diameter_mm:.3f}mm) "),
             "( ============================================ )",
             "",
             "G90 G94 G17",  # Absolute, feed/min, XY plane

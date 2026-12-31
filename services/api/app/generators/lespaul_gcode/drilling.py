@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 from typing import Dict, List, TYPE_CHECKING
+from app.util.gcode.comment import gcode_comment
 
 if TYPE_CHECKING:
     from ..lespaul_config import MachineConfig, ToolConfig
@@ -38,7 +39,7 @@ class DrillingOperationsMixin:
 
         self._emit("")
         self._emit(f"( ============================================ )")
-        self._emit(f"( {operation_name} )")
+        self._emit(gcode_comment(f" {operation_name} "))
         self._emit(f"( ============================================ )")
         self._emit(f"( Holes: {len(holes)} )")
         self._emit(f"( Depth: {depth_in}\" )")
@@ -50,7 +51,7 @@ class DrillingOperationsMixin:
             x, y = hole['x'], hole['y']
             diameter = hole.get('diameter', 0.25)
 
-            self._emit(f"( Hole {i+1}: ({x:.3f}, {y:.3f}) Ø{diameter:.3f}\" )")
+            self._emit(gcode_comment(f" Hole {i+1}: ({x:.3f}, {y:.3f}) Ø{diameter:.3f}\" "))
 
             # Move to position
             self._rapid(z=self.machine.safe_z_in)

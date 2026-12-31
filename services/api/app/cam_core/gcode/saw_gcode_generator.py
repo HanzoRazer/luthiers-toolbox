@@ -33,6 +33,7 @@ print(result.gcode)
 from __future__ import annotations
 import math
 from typing import List
+from app.util.gcode.comment import gcode_comment
 
 from .gcode_models import (
     SawGCodeRequest,
@@ -171,7 +172,7 @@ def emit_header(req: SawGCodeRequest) -> str:
         Multi-line header string
     """
     lines = []
-    lines.append(f"( {req.program_comment} )")
+    lines.append(gcode_comment(f" {req.program_comment} "))
     lines.append(f"O{req.program_id}")
     
     if req.machine_units == "mm":

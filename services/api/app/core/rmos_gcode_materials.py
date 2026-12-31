@@ -11,6 +11,7 @@ from typing import Dict, Any, List
 from ..schemas.strip_family import MaterialSpec
 from .rmos_cam_materials import build_segment_cam_params
 from .safety import safety_critical
+from app.util.gcode.comment import gcode_comment
 
 
 @safety_critical
@@ -146,7 +147,7 @@ def emit_segment_with_params(segment: dict, params: Dict[str, Any]) -> List[str]
     # Add notes if present
     notes = params.get("notes")
     if notes:
-        lines.append(f"({notes})")
+        lines.append(gcode_comment(notes))
 
     return lines
 

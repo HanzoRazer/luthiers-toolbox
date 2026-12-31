@@ -34,6 +34,7 @@ from .config import (
 from ..post_processor import PostProcessor, PostConfig, ToolSpec
 
 from app.core.safety import safety_critical
+from app.util.gcode.comment import gcode_comment
 
 
 @dataclass
@@ -271,10 +272,10 @@ class ProfileCarvingGenerator:
         # Header
         lines.append("")
         lines.append("( ============================================ )")
-        lines.append(f"( {result.operation_name} )")
+        lines.append(gcode_comment(f" {result.operation_name} "))
         lines.append("( ============================================ )")
         lines.append(f"( Profile: {self.pc_config.profile_type.value} )")
-        lines.append(f"( Stations: {len(stations)} (full scale length) )")
+        lines.append(gcode_comment(f" Stations: {len(stations)} (full scale length) "))
         lines.append(f"( Finish allowance: {self.pc_config.finish_allowance_mm:.3f}mm )")
         lines.append(f"( Tool: T{self.rough_tool.tool_number} - {self.rough_tool.name} )")
 
@@ -349,7 +350,7 @@ class ProfileCarvingGenerator:
         # Header
         lines.append("")
         lines.append("( ============================================ )")
-        lines.append(f"( {result.operation_name} )")
+        lines.append(gcode_comment(f" {result.operation_name} "))
         lines.append("( ============================================ )")
         lines.append(f"( Profile: {self.pc_config.profile_type.value} )")
         lines.append(f"( Stations: {len(stations)} )")
