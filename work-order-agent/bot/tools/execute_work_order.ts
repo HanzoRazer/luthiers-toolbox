@@ -43,10 +43,7 @@ export default defineTool({
       { title, ref, baseSha, brief, restart, principal },
       {
         reader: await githubReader(ctx.host.github),
-        kv: {
-          get: (key) => ctx.host.kv.get(key),
-          put: (key, value) => ctx.host.kv.put(key, value),
-        },
+        files: ctx.host.files,
         launch: (request) => launchCloudAgent(ctx, request),
         getAgent: (agentId) => getCloudAgent(agentId),
       },
