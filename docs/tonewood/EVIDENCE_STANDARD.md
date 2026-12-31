@@ -39,7 +39,7 @@ authoritative-by-default.
 
 ## 2. Required document header
 
-Every document in this directory carries this block immediately after its title:
+Every document in this directory is **required** to carry this block immediately after its title:
 
 ```markdown
 > **Evidence classes used:** [DB-M] [CIRAD] [CALC] [WEB] [ANEC] [HYP]  ← list only what appears
@@ -47,6 +47,10 @@ Every document in this directory carries this block immediately after its title:
 > **Regulatory claims verified as of:** YYYY-MM-DD — see §5
 > **Document class:** Reference | Exploratory
 ```
+
+This is a requirement of the standard. As of 2026-12-31, the library documents
+in this directory do not carry this exact header. PR #608 does not retrofit
+those documents.
 
 **Document class:**
 
@@ -57,30 +61,42 @@ Every document in this directory carries this block immediately after its title:
 
 ---
 
-## 3. The synthetic-hardness problem (read this before quoting any Janka value)
+## 3. The formula-matching hardness problem (read this before quoting any Janka value)
 
-`wood_species.json` v4.0.0 contains 473 species. **422 of them carry a Janka
-hardness that is not a measurement.** Those values fit
+`wood_species.json` v4.0.0 contains 473 species. **422 stored Janka values match
+the repository implementation** `janka_from_density` in
+`scripts/bulk_import_wood_species.py`:
 
 ```
-janka_lbf ≈ 1260 × (density_kg_m3 / 1000) ^ 1.85
+round(0.00355 × density_kg_m3 ^ 1.85)
 ```
 
-to within 0.1% — they are generated from density, not measured. Only **51**
-species carry an independent, measured-looking Janka value.
+The comparison, reproduced 2026-12-31 against dataset blob
+`2c1f8856580ab4ba3f7072cee02ed8b045b129a2`, treats a stored value as a match
+when it equals that rounded result (the same 422/473 count as equality within
+3 lbf). A formula match is not verified provenance.
+
+The remaining **51** stored values do not match. Four of those 51 records carry
+`_hardness_source: wood_database_meier`. The other 47 have no hardness source
+field. This standard does not treat the 51 as measured.
+
+The alternate form `janka_lbf ≈ 1260 × (density_kg_m3 / 1000) ^ 1.85` is
+approximate (`0.00355 × 1000^1.85 = 1259.587…`).
 
 This matters because the two kinds sit in the same field and print in the same
 column. Consequences:
 
-- **Rankings by hardness across the whole database are invalid.** A measured
-  species and a formula species are not comparable.
+- **Rankings by hardness across the whole database are invalid.** A
+  formula-matching value and a non-matching value are not comparable.
 - Several well-known hard woods are badly understated. African Blackwood is
   recorded at 1,960 lbf against a published figure near 3,670. Australian Buloke —
   in reality among the hardest woods in commerce — is recorded at 1,465.
 - Any "hardest wood here" claim drawn from the mixed column is unreliable.
 
-**Required handling:** tag Janka values `[DB-M]` or `[DB-E]`. Never rank by Janka
-across the two classes. Never call a species "the hardest" on `[DB-E]` evidence.
+**Required handling:** tag a formula-matching Janka value `[DB-E]` unless a
+published hardness source is recorded for that field. Never rank by Janka
+across formula-matching and independently sourced values. Never call a species
+"the hardest" on `[DB-E]` evidence.
 
 Density, MOE, and MOR do **not** show this pattern and are treated as `[DB-M]`
 where present. Missing MOE is common and must be shown as a gap, never filled in.
@@ -159,16 +175,25 @@ at the stated class or must be removed:
 | "abundant", "easy to source", "inexpensive" | market data, dated | "reported as widely available `[WEB]`" |
 
 Superlatives must be **scoped to the dataset**, because this database is a
-partial sample of the world's timbers and its hardness column is 89% synthetic.
+partial sample of the world's timbers and 422 of 473 stored hardness values
+match the density formula.
 
 ---
 
 ## 7. Conformance
 
-| Applied | Documents |
-|---------|-----------|
-| **Yes** | The ten documents added in the library-consolidation change, listed in [README.md](README.md). |
-| **Pending** | The seven analyses moved into this directory unchanged, to preserve their pure-rename history. They are marked *unreviewed* in the README index and must be brought to this standard before being cited. |
+The header in §2 is **required**. As of 2026-12-31, no document in
+`docs/tonewood/` other than this standard's template carries the exact
+`Evidence classes used` header.
 
-Applying the standard to the moved documents is tracked in
+An earlier draft of this section counted ten consolidation documents as already
+conformant and seven moved analyses as pending. That count is not retained: the
+current files do not carry the required header, the README index does not mark
+the moved analyses *unreviewed*, and PR #608 does not retrofit unrelated
+documents to make a historical count true.
+
+Applying the required header to the library documents is follow-up work. Later
+verification notes already present in those documents are recorded in
+[VERIFICATION_LOG.md](VERIFICATION_LOG.md). The August 15 consolidation note
+about the seven moved documents is in
 [DATA_INTEGRITY_FINDINGS.md](DATA_INTEGRITY_FINDINGS.md) §4.

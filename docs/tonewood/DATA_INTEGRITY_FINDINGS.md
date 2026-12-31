@@ -9,52 +9,74 @@
 
 ---
 
-## 1. Janka hardness is synthetic for 422 of 473 species — CONFIRMED
+## 1. Janka hardness matches the density formula for 422 of 473 species — CONFIRMED
 
 **File:** `services/api/app/data_registry/system/materials/wood_species.json` v4.0.0
+**Dataset revision:** blob `2c1f8856580ab4ba3f7072cee02ed8b045b129a2` (file last changed in `9dedda4a11878e80028f68d3d5b447f4eab09938`)
 **Field:** `physical.janka_hardness_lbf`
-
-422 of 473 species carry a Janka value that reproduces
-
-```
-janka_lbf = 1260 × (density_kg_m3 / 1000) ^ 1.85
-```
-
-to within 0.1%. It is generated from density, not measured. 51 species carry
-independent values that deviate by +99% to +134% from the formula — those appear
-to be genuine.
-
-**Witness:**
+**Formula source:** `janka_from_density` in `scripts/bulk_import_wood_species.py`:
 
 ```
-species                         rho   janka   formula   dev
-waddywood                      1430    2441      2442   -0.0%
-african_blackwood              1270    1960      1961   -0.0%
-lignum_vitae                   1260    1932      1932   -0.0%
-gidgee                         1150    1631      1632   -0.0%
-australian_buloke              1085    1465      1465   -0.0%
---- measured, breaks the pattern ---
-ebony_macassar                 1120    3220      1554  +107%
-ipe                            1100    3510      1503  +134%
-cocobolo                       1095    2960      1490   +99%
+return round(0.00355 * (density_kgm3 ** 1.85))
 ```
 
-**Impact.** The two kinds share one field and print in one column, so:
+**Comparison rule** (reproduced 2026-12-31 for PR #608): a stored value matches
+the implementation when it equals that rounded result. That is the same 422/473
+count as the documented C-02 rule in [VERIFICATION_LOG.md](VERIFICATION_LOG.md)
+of equality to within 3 lbf. No species was missing density or Janka.
+
+**Result:** **422 of 473** stored Janka values match the implementation. A
+formula match is not verified provenance.
+
+The remaining **51** stored values do not match. Four of those 51 records carry
+`_hardness_source: wood_database_meier` (`mahogany_honduran`,
+`rosewood_east_indian`, `douglas_fir`, `khaya`). The other 47 have no hardness
+source field. This record does not treat the 51 as measured.
+
+The alternate form
+
+```
+janka_lbf ≈ 1260 × (density_kg_m3 / 1000) ^ 1.85
+```
+
+is **approximate**: `0.00355 × 1000^1.85 = 1259.587…`, which rounds to 1260.
+The implementation above is the comparison used here.
+
+**Witness** (formula column is `janka_from_density`):
+
+```
+species                         rho   janka   formula   match
+waddywood                      1430    2441      2441   yes
+african_blackwood              1270    1960      1960   yes
+lignum_vitae                   1260    1932      1932   yes
+gidgee                         1150    1631      1631   yes
+australian_buloke              1085    1465      1465   yes
+--- does not match the implementation ---
+ebony_macassar                 1120    3220      1553   no
+ipe                            1100    3510      1502   no
+cocobolo                       1095    2960      1490   no
+```
+
+**Impact.** Matching and non-matching values share one field and print in one
+column, so:
 
 - Hardness rankings across the database are invalid.
 - African Blackwood — the benchmark species anchoring four documents in this
   library — is recorded at 1,960 lbf against a published figure near 3,670.
 - Australian Buloke, in reality among the hardest woods in commerce, records
   1,465 and is simultaneously described as "hardest Australian".
-- Fretboard and bridge recommendation tables ranked on this column can only ever
-  surface the 51 measured species; the other 422 are structurally suppressed.
+- Fretboard and bridge recommendation tables ranked on this column mix the 422
+  formula-matching values with the 51 non-matching values.
 - `services/api/app/materials/recommendation/scorer.py` uses `hardness` as a
   scoring target per instrument role, so the effect is not confined to
   documentation.
 
-**Handled in the library by:** tagging every Janka value `[DB-M]` or `[DB-E]`,
-removing cross-class hardness rankings, and withdrawing superlatives that rested
-on `[DB-E]` values. See [EVIDENCE_STANDARD.md](EVIDENCE_STANDARD.md) §3.
+**Required handling:** tag a formula-matching Janka value `[DB-E]` unless a
+published hardness source is recorded for that field. Do not rank across
+formula-matching and independently sourced values. See
+[EVIDENCE_STANDARD.md](EVIDENCE_STANDARD.md) §3. Later table marking is in
+[VERIFICATION_LOG.md](VERIFICATION_LOG.md) C-02. PR #608 documents this finding;
+it does not retag the library documents.
 
 **Not handled:** the data file itself. Correcting it requires sourcing measured
 Janka values per the CLAUDE.md attribution policy, or renaming the field to mark
@@ -71,7 +93,7 @@ This is the fourth defect found in the tonewood/materials numeric path:
 | BR-043 | Radiation-ratio unit scale | Fixed, merged (#245) |
 | BR-044 | Frontend radiation-ratio rating collapse | Confirmed defect |
 | BR-045 | `specific_moe` published unit (`c²/10⁶`) | Fixed, merged (#247) |
-| **This** | `janka_hardness_lbf` synthetic for 89% of records | **Raised, unqueued** |
+| **This** | `janka_hardness_lbf` matches the density formula for 422 of 473 records | **Raised, unqueued** |
 
 The recurring pattern is a derived value stored in a field that reads as
 measured. Worth considering a general remedy — an explicit `_source` marker per
@@ -84,9 +106,11 @@ post-BR-043 runtime convention. No further drift found there.
 
 ---
 
-## 3. Documentation defects found and corrected in this change
+## 3. Documentation defects recorded during the 2026-08-15 consolidation
 
-Corrected in place. Listed so the corrections are auditable.
+These corrections were made during the 2026-08-15 library-consolidation change.
+This findings record, added by PR #608, documents that earlier review. PR #608
+does not re-apply those edits.
 
 | # | Document | Defect | Correction |
 |---|----------|--------|-----------|
@@ -122,11 +146,14 @@ Corrected in place. Listed so the corrections are auditable.
 
 ## 4. Deliberately not done
 
-- **The seven moved documents were not edited.** They are pure renames (R100) in
-  this change and editing them would destroy that history. They are marked
-  *unreviewed* in the README and are not standard-conformant. Bringing them to
-  [EVIDENCE_STANDARD.md](EVIDENCE_STANDARD.md) is follow-up work.
-- **`wood_species.json` is unchanged.** §1 is a data defect; this is a
+- **August 15 consolidation left seven moved documents unedited.** That record
+  said they were pure renames (R100) in the consolidation change, marked
+  *unreviewed* in the README, and not standard-conformant. The current README
+  index does not carry that *unreviewed* mark. PR #608 does not edit those seven
+  documents and does not retrofit the README to restore the historical mark.
+  Bringing documents to [EVIDENCE_STANDARD.md](EVIDENCE_STANDARD.md) remains
+  follow-up work.
+- **`wood_species.json` is unchanged.** §1 is a data defect; PR #608 is a
   documentation change.
 - **No queue or register entry was created.** §1 and §2 are written up here so the
   finding is not lost; deciding whether they become BR-series items belongs to

@@ -75,7 +75,7 @@ Comparative analyses of wood species for lutherie applications.
 
 ## Data Sources
 
-- `wood_species.json` v4.0.0 (473 species; 422 of its Janka values are the density regression, not measurements — see VERIFICATION_LOG.md C-02)
+- `wood_species.json` v4.0.0 (473 species; 422 stored Janka values match `janka_from_density` in `scripts/bulk_import_wood_species.py`. A formula match is not verified provenance — see [VERIFICATION_LOG.md](VERIFICATION_LOG.md) C-02 and [DATA_INTEGRITY_FINDINGS.md](DATA_INTEGRITY_FINDINGS.md) §1)
 - `luthier_tonewood_reference.json` v1.0.0
 - CIRAD Wood Density Database (Vieilledent et al. 2018)
 - The Wood Database (Eric Meier)

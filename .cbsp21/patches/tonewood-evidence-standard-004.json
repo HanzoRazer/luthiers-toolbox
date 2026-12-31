@@ -31,7 +31,9 @@
       "Documentation-only; no test suite affected.",
       "Confirmed origin/main already contains docs/tonewood/ and VERIFICATION_LOG.md.",
       "Confirmed EVIDENCE_STANDARD.md and DATA_INTEGRITY_FINDINGS.md were absent from origin/main before this change.",
-      "py -3.11 scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD -> to run in CI"
+      "Janka reproduction 2026-12-31: wood_species.json v4.0.0 blob 2c1f8856580ab4ba3f7072cee02ed8b045b129a2, 473 species; janka_from_density = round(0.00355 * density_kg_m3 ** 1.85); stored value matches when equal to that rounded result (same 422/473 count as within 3 lbf). Result: 422 of 473 match. Remaining 51 are not treated as measured; 4 of those 51 carry _hardness_source wood_database_meier.",
+      "py -3.11 scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD",
+      "py -3.11 scripts/ci/check_cbsp21_gate.py --changed-files <PR files>"
     ]
   },
   "files": [
