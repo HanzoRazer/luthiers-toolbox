@@ -15,6 +15,8 @@ import math
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple, Union
 
+from app.util.gcode.comment import gcode_comment
+
 # FANUC G-code constants
 RAPID_MOVE = "G00"
 LINEAR_MOVE = "G01"
@@ -58,10 +60,8 @@ def _format_tool(tool: int) -> str:
 
 
 def _render_comment(text: str) -> str:
-    """Render FANUC-style parentheses comment."""
-    # FANUC comments must be in parentheses, no nested parens allowed
-    safe_text = text.replace("(", "[").replace(")", "]")
-    return f"({safe_text})"
+    """Render FANUC-style parentheses comment (no nested parens: inner ones become brackets)."""
+    return gcode_comment(text)
 
 
 def _render_header(

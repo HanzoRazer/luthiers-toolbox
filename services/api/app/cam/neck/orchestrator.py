@@ -24,6 +24,7 @@ from .profile_carving import ProfileCarvingGenerator, ProfileCarvingResult
 from .fret_slots import FretSlotGenerator, FretSlotResult
 
 from app.core.safety import safety_critical
+from app.util.gcode.comment import gcode_comment
 
 
 @dataclass
@@ -180,12 +181,12 @@ class NeckPipeline:
             "( NECK CNC PIPELINE )",
             "( ============================================ )",
             f"( Generated: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')} UTC )",
-            f"( Scale length: {self.config.scale_length_mm:.2f}mm ({self.config.scale_length_mm / 25.4:.3f}in) )",
+            gcode_comment(f" Scale length: {self.config.scale_length_mm:.2f}mm ({self.config.scale_length_mm / 25.4:.3f}in) "),
             f"( Fret count: {self.config.fret_count} )",
             f"( Profile: {profile_name} )",
             f"( Material: {self.config.material.value} )",
             "( )",
-            "( Coordinate system (VINE-05): )",
+            gcode_comment(" Coordinate system (VINE-05): "),
             "( Y=0 at nut centerline )",
             "( +Y toward bridge )",
             "( X=0 centerline )",

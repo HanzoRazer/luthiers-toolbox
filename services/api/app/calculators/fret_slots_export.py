@@ -14,6 +14,7 @@ from enum import Enum
 
 from ..instrument_geometry.neck.fret_math import compute_fret_positions_mm
 from ..instrument_geometry.neck.neck_profiles import FretboardSpec
+from app.util.gcode.comment import gcode_comment
 from ..schemas.cam_fret_slots import (
     PostProcessor,
     FretSlotExportRequest,
@@ -48,7 +49,7 @@ class PostTemplate:
     def format_comment(self, text: str) -> str:
         if self.comment_style == "semicolon":
             return f"; {text}"
-        return f"({text})"
+        return gcode_comment(text)
 
 
 POST_TEMPLATES: Dict[PostProcessor, PostTemplate] = {

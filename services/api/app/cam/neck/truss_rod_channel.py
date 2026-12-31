@@ -22,6 +22,7 @@ from .config import NeckPipelineConfig, TrussRodConfig, NeckToolSpec
 from ..post_processor import PostProcessor, PostConfig, ToolSpec
 
 from app.core.safety import safety_critical
+from app.util.gcode.comment import gcode_comment
 
 
 @dataclass
@@ -87,7 +88,7 @@ class TrussRodChannelGenerator:
         # Header
         lines.append("")
         lines.append("( ============================================ )")
-        lines.append(f"( {result.operation_name} )")
+        lines.append(gcode_comment(f" {result.operation_name} "))
         lines.append("( ============================================ )")
         lines.append(f"( Width: {self.tr_config.width_mm:.2f}mm )")
         lines.append(f"( Depth: {self.tr_config.depth_mm:.2f}mm )")

@@ -39,6 +39,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field, asdict
 from typing import Dict, List, Optional, Tuple
+from app.util.gcode.comment import gcode_comment
 
 
 # ─── Master dimension table ───────────────────────────────────────────────────
@@ -462,8 +463,7 @@ def floyd_rose_routing_gcode(
 
     lines = [
         f"( Floyd Rose Original — Body Routing )",
-        f"( Scale: {scale_length_mm:.1f}mm  Pocket: {body_depth_variant} "
-        f"({pocket_d:.0f}mm) )",
+        gcode_comment(f" Scale: {scale_length_mm:.1f}mm  Pocket: {body_depth_variant} ({pocket_d:.0f}mm) "),
         f"( Tool: {tool_dia_mm}mm end mill  Feed R:{feed_roughing:.0f} F:{feed_finishing:.0f} )",
         f"( Origin: string span center at body top surface )",
         f"( Source: FR_Original_Schematics_2021 )",
