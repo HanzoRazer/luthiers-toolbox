@@ -1,0 +1,107 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "TOOLBOX_WORK_ORDER_HOST_TEST_002",
+  "title": "feat(agents): add disposable reservation race diagnostic to host test",
+  "intent": "Add a test-only hosted race tool that exercises the same conditional host.files writes as the Work Order Agent, using only a disposable diagnostic namespace.",
+  "change_type": "feature",
+  "behavior_change": "Adds host_reservation_race to toolbox-work-order-host-test. The tool accepts no caller-supplied keys, generates a run ID internally, and writes only host-test-reservation-race/ records. execute_work_order remains an unconditional refusal. The production work-order-agent launch path is unchanged.",
+  "risk_level": "medium",
+  "scope": {
+    "paths_in_scope": [
+      "toolbox-work-order-host-test/",
+      ".cbsp21/patches/toolbox-work-order-host-test-002.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/toolbox-work-order-host-test-002.json",
+      "toolbox-work-order-host-test/AGENTS.md",
+      "toolbox-work-order-host-test/bot/instructions.md",
+      "toolbox-work-order-host-test/bot/lib/conditional_files.ts",
+      "toolbox-work-order-host-test/bot/lib/reservation_race.ts",
+      "toolbox-work-order-host-test/bot/tools/host_reservation_race.ts",
+      "toolbox-work-order-host-test/tests/dispatch_disabled.test.ts",
+      "toolbox-work-order-host-test/tests/memory_files.ts",
+      "toolbox-work-order-host-test/tests/reservation_race.test.ts"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "Adds a disposable reservation-race diagnostic that uses host.files ifMatch writes in a namespace outside work-order-reservations/. Local tests cover isolation, missing conflict detection, create and update races, stale ETags, and refusal to clean up a foreign record.",
+    "why_not_redundant": "host_conflict_detection only reads the capability flag. The production reservation adapter writes real work-order keys and is not mounted on the dispatch-disabled test host."
+  },
+  "verification": {
+    "commands_run": [
+      "npm run check in toolbox-work-order-host-test -> exit 0",
+      "npm test in toolbox-work-order-host-test -> 10 passed",
+      "agent-sdk validate --dir toolbox-work-order-host-test --json -> ok, no diagnostics",
+      "agent-sdk info --dir toolbox-work-order-host-test --json showed tools execute_work_order, host_conflict_detection, and host_reservation_race; channels http only; extensions/connections/schedules empty",
+      "agent-sdk info --view manifest --json showed publicRoutePaths [], peers [], firstPartyExtensions []",
+      "git diff --check -> exit 0"
+    ]
+  },
+  "files": [
+    {
+      "path": ".cbsp21/patches/toolbox-work-order-host-test-002.json",
+      "intent": "CBSP21 patch-input manifest for the reservation-race diagnostic.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/AGENTS.md",
+      "intent": "Record the disposable diagnostic namespace and the continued ban on launch paths.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/bot/instructions.md",
+      "intent": "Tell the agent that host_reservation_race writes only disposable diagnostic records.",
+      "risk": "low",
+      "behavior_change": "The prompt names the new diagnostic and keeps launch dispatch disabled."
+    },
+    {
+      "path": "toolbox-work-order-host-test/bot/lib/conditional_files.ts",
+      "intent": "Provide the same ifMatch write and FileConflictError handling as launch reservations, restricted to the diagnostic namespace.",
+      "scan_targets": [
+        "toolbox-work-order-host-test/bot/lib/conditional_files.ts"
+      ],
+      "risk": "medium",
+      "behavior_change": "Conditional writes refuse real reservation paths and stores without conflict detection."
+    },
+    {
+      "path": "toolbox-work-order-host-test/bot/lib/reservation_race.ts",
+      "intent": "Run synchronized create and update races on disposable keys and leave owned records because guarded delete is unavailable.",
+      "scan_targets": [
+        "toolbox-work-order-host-test/bot/lib/reservation_race.ts"
+      ],
+      "risk": "medium",
+      "behavior_change": "One hosted tool can exercise create and update races without touching real reservation keys."
+    },
+    {
+      "path": "toolbox-work-order-host-test/bot/tools/host_reservation_race.ts",
+      "intent": "Expose the race diagnostic with an empty input schema.",
+      "scan_targets": [
+        "toolbox-work-order-host-test/bot/tools/host_reservation_race.ts"
+      ],
+      "risk": "medium",
+      "behavior_change": "Adds one write tool that accepts no caller-supplied keys and never launches a cloud agent."
+    },
+    {
+      "path": "toolbox-work-order-host-test/tests/dispatch_disabled.test.ts",
+      "intent": "Keep proving the artifact has no launch path after the diagnostic is added.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/tests/memory_files.ts",
+      "intent": "Provide an in-memory store with create-if-absent and etag checks for local tests.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/tests/reservation_race.test.ts",
+      "intent": "Cover namespace isolation, unsupported conflict detection, both race outcomes, stale ETags, foreign cleanup refusal, and zero provider calls.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}

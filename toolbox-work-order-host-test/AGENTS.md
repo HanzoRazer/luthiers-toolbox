@@ -6,5 +6,6 @@ connections.
 
 - `execute_work_order` always refuses before any GitHub or provider call.
 - `host_conflict_detection` reads only `host.files.capabilities.conflictDetection`.
+- `host_reservation_race` writes only `host-test-reservation-race/` keys.
 - Do not add the cloud-agents extension, GitHub channel, schedules, or
   connections.

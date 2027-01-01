@@ -9,6 +9,7 @@ const botRoot = join(root, "bot");
 
 const { default: executeWorkOrder } = await import("../bot/tools/execute_work_order.js");
 const { default: hostConflictDetection } = await import("../bot/tools/host_conflict_detection.js");
+const { default: hostReservationRace } = await import("../bot/tools/host_reservation_race.js");
 
 function walk(dir: string): string[] {
   const entries = readdirSync(dir);
@@ -87,6 +88,7 @@ test("host_conflict_detection reports the flag and does not write", async () => 
 test("the test artifact has no launch, steer, GitHub, or peer-agent path", () => {
   const files = walk(botRoot);
   const relative = files.map((path) => path.slice(botRoot.length + 1).replaceAll("\\", "/"));
+  assert.equal(typeof hostReservationRace.execute, "function");
   assert.equal(relative.includes("channels/github.ts"), false);
   assert.equal(relative.some((path) => path.startsWith("extensions/")), false);
   assert.equal(relative.some((path) => path.includes("connections/")), false);
