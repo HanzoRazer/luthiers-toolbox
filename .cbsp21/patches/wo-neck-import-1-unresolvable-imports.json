@@ -1,0 +1,79 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1.0,
+  "patch_id": "wo-neck-import-1-unresolvable-imports",
+  "title": "WO-NECK-IMPORT-1: relative imports that cannot resolve (ledger row 160)",
+  "intent": "The neck G-code handler imported its config with four dots, above the app package, so it answered 500 once its readiness gate let a request through. Remove that import (the module already imports both names) and guard the class with a static scan of every relative import under services/api/app.",
+  "change_type": "fix",
+  "behavior_change": "POST /api/cam/guitar/{model_id}/neck/gcode no longer fails with 500 after its readiness gate; the gate (\"neck\" REVIEW_REQUIRED, 422) still refuses every request, and a test ties it to the open ledger row that records the handler's output. No G-code, feed, readiness record or other import changes.",
+  "risk_level": "low",
+  "risk_notes": "The readiness gate is now the only stop on the neck handler; test_the_gate_refuses_while_the_neck_output_row_is_open fails if the record is changed to permit emission while row 162 is open. The other 32 unresolvable imports are pinned and recorded (row 163), not fixed. The scan checks relative imports only; targets that re-export with import * are listed as inconclusive, not passed.",
+  "base_sha": "30269345",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/wo-neck-import-1-unresolvable-imports.json",
+      "services/api/app/routers/neck/gcode_router.py",
+      "services/api/tests/_import_scan.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_wo_neck_import_1.py"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/wo-neck-import-1-unresolvable-imports.json",
+      "services/api/app/routers/neck/gcode_router.py",
+      "services/api/tests/_import_scan.py",
+      "services/api/tests/pocket_open_items.json",
+      "services/api/tests/test_wo_neck_import_1.py"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "gcode_router.py: the lazy 'from ....generators.neck_headstock_config import NeckDimensions, NECK_PRESETS' and its 'except ImportError' branch removed. New tests/_import_scan.py (static scan) and tests/test_wo_neck_import_1.py (handler past the import, detector with pins, gate tie to row 162, fail proofs). Ledger: close row 160, add rows 162 and 163.",
+    "why_not_redundant": "On 30269345, with the gate and project lookup stubbed in-process, the handler raises HTTPException 500 'attempted relative import beyond top-level package', and the scan lists the four-dot import unpinned."
+  },
+  "verification": {
+    "commands_run": [
+      "cd services/api && py -3.11 -m pytest tests/test_wo_neck_import_1.py -q -rA --junitxml",
+      "cd services/api && py -3.11 -m pytest <T5 list> -rA --junitxml",
+      "cd services/api && py -3.11 -m pytest tests/test_output_sweep.py -rA --junitxml",
+      "cd services/api && python -m pytest tests/test_pocket_open_items.py -q",
+      "python ci/file_size_gate.py",
+      "cd services/api && python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json",
+      "cd services/api && python -m app.ci.check_duplication --threshold 100",
+      "python scripts/ci/check_unmounted_routers.py",
+      "python scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD",
+      "python scripts/ci/check_cbsp21_gate.py --changed-files $(git diff --name-only origin/main...HEAD)"
+    ]
+  },
+  "files": [
+    {
+      "path": ".cbsp21/patches/wo-neck-import-1-unresolvable-imports.json",
+      "intent": "This manifest.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "services/api/app/routers/neck/gcode_router.py",
+      "intent": "Remove the four-dot lazy import and the except ImportError branch it served.",
+      "risk": "low",
+      "behavior_change": "The handler no longer answers 500 after the gate; the gate still refuses."
+    },
+    {
+      "path": "services/api/tests/_import_scan.py",
+      "intent": "Static scan of relative imports: above the top package, missing module, missing name; import * or module __getattr__ targets are inconclusive.",
+      "risk": "low",
+      "behavior_change": "Test helper."
+    },
+    {
+      "path": "services/api/tests/pocket_open_items.json",
+      "intent": "Close row 160; add row 162 (neck handler output) and row 163 (import class).",
+      "risk": "low",
+      "behavior_change": "Ledger only."
+    },
+    {
+      "path": "services/api/tests/test_wo_neck_import_1.py",
+      "intent": "T1 handler past the import; T2 detector with 20 defect pins and 4 inconclusive pins; T3 gate tied to row 162 with fail proof; T4 detector fail proofs.",
+      "risk": "low",
+      "behavior_change": "New tests."
+    }
+  ]
+}
