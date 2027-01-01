@@ -10,7 +10,6 @@
   "risk_level": "medium",
   "scope": {
     "paths_in_scope": [
-      "toolbox-work-order-host-test/",
       ".cbsp21/patches/toolbox-work-order-host-test-001.json"
     ],
     "files_expected_to_change": [
