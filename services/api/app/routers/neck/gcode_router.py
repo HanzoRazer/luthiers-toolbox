@@ -247,8 +247,6 @@ def _build_guitar_neck_router() -> APIRouter:
         design_state = _parse_design_state_or_422(project)
 
         try:
-            from ....generators.neck_headstock_config import NeckDimensions, NECK_PRESETS
-
             # Use preset or from_project()
             if preset and preset in NECK_PRESETS:
                 dims = NECK_PRESETS[preset]
@@ -313,11 +311,6 @@ def _build_guitar_neck_router() -> APIRouter:
 
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e))
-        except ImportError as e:
-            raise HTTPException(
-                status_code=500,
-                detail=f"Neck generator module not available: {e}"
-            )
 
     return router
 
