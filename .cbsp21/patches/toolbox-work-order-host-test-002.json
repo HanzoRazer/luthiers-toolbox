@@ -11,18 +11,27 @@
   "scope": {
     "paths_in_scope": [
       "toolbox-work-order-host-test/",
+      ".cbsp21/patches/toolbox-work-order-host-test-001.json",
       ".cbsp21/patches/toolbox-work-order-host-test-002.json"
     ],
     "files_expected_to_change": [
+      ".cbsp21/patches/toolbox-work-order-host-test-001.json",
       ".cbsp21/patches/toolbox-work-order-host-test-002.json",
+      "toolbox-work-order-host-test/.gitignore",
       "toolbox-work-order-host-test/AGENTS.md",
+      "toolbox-work-order-host-test/bot/agent.ts",
       "toolbox-work-order-host-test/bot/instructions.md",
       "toolbox-work-order-host-test/bot/lib/conditional_files.ts",
       "toolbox-work-order-host-test/bot/lib/reservation_race.ts",
+      "toolbox-work-order-host-test/bot/tools/execute_work_order.ts",
+      "toolbox-work-order-host-test/bot/tools/host_conflict_detection.ts",
       "toolbox-work-order-host-test/bot/tools/host_reservation_race.ts",
+      "toolbox-work-order-host-test/package-lock.json",
+      "toolbox-work-order-host-test/package.json",
       "toolbox-work-order-host-test/tests/dispatch_disabled.test.ts",
       "toolbox-work-order-host-test/tests/memory_files.ts",
-      "toolbox-work-order-host-test/tests/reservation_race.test.ts"
+      "toolbox-work-order-host-test/tests/reservation_race.test.ts",
+      "toolbox-work-order-host-test/tsconfig.json"
     ]
   },
   "diff_articulation": {
@@ -41,8 +50,62 @@
   },
   "files": [
     {
+      "path": ".cbsp21/patches/toolbox-work-order-host-test-001.json",
+      "intent": "Prior host-test manifest retained on this branch.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
       "path": ".cbsp21/patches/toolbox-work-order-host-test-002.json",
       "intent": "CBSP21 patch-input manifest for the reservation-race diagnostic.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/.gitignore",
+      "intent": "Keep local install and runtime state out of the test artifact.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/bot/agent.ts",
+      "intent": "Define the host-test agent with read-only built-in tools.",
+      "risk": "low",
+      "behavior_change": "The agent has no write-capable built-in tools."
+    },
+    {
+      "path": "toolbox-work-order-host-test/bot/tools/execute_work_order.ts",
+      "intent": "Refuse every work-order launch before any GitHub or provider call.",
+      "scan_targets": [
+        "toolbox-work-order-host-test/bot/tools/execute_work_order.ts"
+      ],
+      "risk": "medium",
+      "behavior_change": "execute_work_order always returns launched false and never calls GitHub or the cloud provider."
+    },
+    {
+      "path": "toolbox-work-order-host-test/bot/tools/host_conflict_detection.ts",
+      "intent": "Expose a read-only diagnostic for host.files.capabilities.conflictDetection.",
+      "scan_targets": [
+        "toolbox-work-order-host-test/bot/tools/host_conflict_detection.ts"
+      ],
+      "risk": "low",
+      "behavior_change": "The tool returns the host flag and does not read or write deployment files."
+    },
+    {
+      "path": "toolbox-work-order-host-test/package-lock.json",
+      "intent": "Lock the host-test dependency tree, including @grok/agent-sdk 0.8.9.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/package.json",
+      "intent": "Declare the host-test package, pinned SDK, tests, and type check.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/tsconfig.json",
+      "intent": "Type-check the host-test sources.",
       "risk": "low",
       "behavior_change": "none"
     },
