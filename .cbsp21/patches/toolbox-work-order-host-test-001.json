@@ -1,0 +1,119 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "TOOLBOX_WORK_ORDER_HOST_TEST_001",
+  "title": "feat(agents): add dispatch-disabled work-order host test",
+  "intent": "Add an isolated Agent SDK project that can be deployed as a private host test without a cloud-agent launch path.",
+  "change_type": "feature",
+  "behavior_change": "Adds toolbox-work-order-host-test. execute_work_order always refuses before any GitHub or provider call. The project mounts no cloud-agents extension, GitHub channel, schedule, or peer connection. host_conflict_detection reads only host.files.capabilities.conflictDetection. The production work-order-agent launch path on main is unchanged.",
+  "risk_level": "medium",
+  "scope": {
+    "paths_in_scope": [
+      "toolbox-work-order-host-test/",
+      ".cbsp21/patches/toolbox-work-order-host-test-001.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/toolbox-work-order-host-test-001.json",
+      "toolbox-work-order-host-test/.gitignore",
+      "toolbox-work-order-host-test/AGENTS.md",
+      "toolbox-work-order-host-test/bot/agent.ts",
+      "toolbox-work-order-host-test/bot/instructions.md",
+      "toolbox-work-order-host-test/bot/tools/execute_work_order.ts",
+      "toolbox-work-order-host-test/bot/tools/host_conflict_detection.ts",
+      "toolbox-work-order-host-test/package-lock.json",
+      "toolbox-work-order-host-test/package.json",
+      "toolbox-work-order-host-test/tests/dispatch_disabled.test.ts",
+      "toolbox-work-order-host-test/tsconfig.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "Adds a separate host-test agent whose execute_work_order handler returns an unconditional refusal and whose discovered surface has no launch, steer, GitHub, schedule, or peer-agent path.",
+    "why_not_redundant": "main's work-order-agent still calls the cloud provider after approval when the store reports conflict detection. Human approval and that capability check are not a dispatch-off switch, so the production entry point cannot be deployed as-is for this host test."
+  },
+  "verification": {
+    "commands_run": [
+      "Pinned origin/main 302693458dc864226a105ceffb3a8c93ba415835 and @grok/agent-sdk 0.8.9.",
+      "agent-sdk deployment list --team 169496330 --json returned no deployments; alias toolbox-work-order-host-test unused.",
+      "npm test in toolbox-work-order-host-test -> 3 passed",
+      "npm run check in toolbox-work-order-host-test -> exit 0",
+      "agent-sdk validate --dir toolbox-work-order-host-test --json -> ok, no diagnostics",
+      "agent-sdk info --dir toolbox-work-order-host-test --json showed tools execute_work_order and host_conflict_detection, channels http only, extensions/connections/schedules empty",
+      "agent-sdk info --view manifest --json showed publicRoutePaths [], peers [], firstPartyExtensions []"
+    ]
+  },
+  "files": [
+    {
+      "path": ".cbsp21/patches/toolbox-work-order-host-test-001.json",
+      "intent": "CBSP21 patch-input manifest for the host-test artifact.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/.gitignore",
+      "intent": "Keep local install and runtime state out of the test artifact.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/AGENTS.md",
+      "intent": "Record that this project is a dispatch-disabled host test with no launch path.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/bot/agent.ts",
+      "intent": "Define the host-test agent with read-only built-in tools.",
+      "risk": "low",
+      "behavior_change": "The agent has no write-capable built-in tools."
+    },
+    {
+      "path": "toolbox-work-order-host-test/bot/instructions.md",
+      "intent": "Tell the agent that launch dispatch is disabled on this test deployment.",
+      "risk": "low",
+      "behavior_change": "The prompt forbids launching a cloud agent."
+    },
+    {
+      "path": "toolbox-work-order-host-test/bot/tools/execute_work_order.ts",
+      "intent": "Refuse every work-order launch before any GitHub or provider call.",
+      "scan_targets": [
+        "toolbox-work-order-host-test/bot/tools/execute_work_order.ts"
+      ],
+      "risk": "medium",
+      "behavior_change": "execute_work_order always returns launched false and never calls GitHub or the cloud provider, including when conflictDetection is true."
+    },
+    {
+      "path": "toolbox-work-order-host-test/bot/tools/host_conflict_detection.ts",
+      "intent": "Expose a read-only diagnostic for host.files.capabilities.conflictDetection.",
+      "scan_targets": [
+        "toolbox-work-order-host-test/bot/tools/host_conflict_detection.ts"
+      ],
+      "risk": "low",
+      "behavior_change": "The tool returns the host flag and does not read or write deployment files."
+    },
+    {
+      "path": "toolbox-work-order-host-test/package-lock.json",
+      "intent": "Lock the host-test dependency tree, including @grok/agent-sdk 0.8.9.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/package.json",
+      "intent": "Declare the host-test package, pinned SDK, tests, and type check.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/tests/dispatch_disabled.test.ts",
+      "intent": "Prove refusal with conflictDetection true and prove the artifact has no launch path.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/tsconfig.json",
+      "intent": "Type-check the host-test sources.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}
