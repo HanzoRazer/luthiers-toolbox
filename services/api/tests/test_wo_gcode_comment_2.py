@@ -11,11 +11,14 @@ text can end the comment or start a new line.
 
 Shape (c): an f-string with a comment-shaped line (split on '\\n'; stripped,
 starts '(' and ends ')') that holds at least one interpolation whose format spec
-does not end in a numeric type (b c d e E f F g G n o x X %). The rule is syntactic: {len(points)} and {i + 1}
-count, {x:.3f} does not. Such an f-string must not exist; the text goes through
-gcode_comment instead. It scans services/api/app and scripts/ with #606's skips
-(string arguments to re.compile/match/search/sub/findall/fullmatch, f-strings
-nested in another f-string). Non-G-code hits are pinned in PINNED_C by file path,
+is not a constant standard number format (NUMBER_SPEC: no 'c', no fill other than
+space or 0, no nested {..}). The rule is syntactic: {len(points)} and {i + 1}
+count, {x:.3f} does not. It cannot see types: an object with its own __format__
+can return any text for a number spec, and the detector does not catch that.
+Such an f-string must not exist; the text goes through gcode_comment instead.
+It scans services/api/app and scripts/ with #606's skips (string arguments
+to re.compile/match/search/sub/findall/fullmatch, f-strings nested in another
+f-string). Non-G-code hits are pinned in PINNED_C by file path,
 exact literal text and occurrence count, with a reason; any other hit is red.
 
 Not seen by the detector: comments built with '+', .format() or '%' (a grep on
@@ -39,7 +42,6 @@ import _gcode_comment_harness as harness  # noqa: E402
 from test_wo_gcode_comment_1 import API, REPO, _regex_args, scanned_files  # noqa: E402
 
 HOLE = "\x00"
-NUMERIC = set("bcdeEfFgGnoxX%")
 ATTACKS = ["a) G0 Z-50 (b", "c\nG0 Z-60"]
 HARMLESS = "harmless"
 
@@ -111,10 +113,15 @@ def test_script_copy_matches_the_shared_helper(path):
 # T2 -------------------------------------------------------------------------
 
 
+NUMBER_SPEC = re.compile(r"^([ 0]?[<>=^])?[-+ ]?#?0?\d*[,_]?(\.\d+)?[bdeEfFgGnoxX%]$")
+
+
 def _numeric(value: ast.FormattedValue) -> bool:
-    spec = value.format_spec
-    text = "".join(str(v.value) for v in (spec.values if spec else []) if isinstance(v, ast.Constant))
-    return bool(text) and text[-1] in NUMERIC
+    """A constant standard number format: no 'c', no fill but space or 0, no nested {..}."""
+    parts = value.format_spec.values if value.format_spec else []
+    if not parts or not all(isinstance(v, ast.Constant) for v in parts):
+        return False
+    return NUMBER_SPEC.match("".join(str(v.value) for v in parts)) is not None
 
 
 NUM_HOLE = "\x01"  # a numeric-formatted interpolation
@@ -231,6 +238,24 @@ def test_a_numeric_format_is_not_a_hit_and_a_bare_call_is():
     probe = API / "app/cam/drilling/peck_cycle.py"
     src = 'A = f"( Z = {z:.3f} )"\nB = f"( Holes: {len(h)} )"\n'
     assert [h[2] for h in scan_c([probe], overrides={probe: src})] == ["( Holes: {} )"]
+
+
+@pytest.mark.parametrize(
+    ("template", "hit"),
+    [
+        ("( Key: {code:c} )", True),  # format(41, "c") == ")"
+        ("( Pad: {n:{fill}d} )", True),  # fill ")>3" gives "))5"
+        ("( When: {t:%A %d} )", True),  # a date spec is free text
+        ("( D: {x:.3f} )", False),
+        ("( N: {i:03d} )", False),
+        ("( P: {p:>8.2f} )", False),
+        ("( Pct: {r:.1%} )", False),
+    ],
+)
+def test_only_a_constant_standard_number_format_is_not_a_hit(template, hit):
+    probe = API / "app/cam/drilling/peck_cycle.py"
+    src = f"A = f{template!r}\n"
+    assert bool(scan_c([probe], overrides={probe: src})) is hit
 
 
 # T3 -------------------------------------------------------------------------
