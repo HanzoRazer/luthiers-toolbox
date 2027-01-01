@@ -5,6 +5,7 @@ import math
 from typing import Dict, List, Optional, TYPE_CHECKING
 
 from ...cam.holding_tab_top import refuse_tab_top_at_stock_top
+from app.util.gcode.comment import gcode_comment
 
 if TYPE_CHECKING:
     from ..lespaul_config import MachineConfig, ToolConfig
@@ -57,11 +58,11 @@ class PerimeterOperationMixin:
         self._emit("( ============================================ )")
         self._emit("( OP50: BODY PERIMETER CONTOUR )")
         self._emit("( ============================================ )")
-        self._emit(f"( Tool: T{tool_num} {tool.name} )")
-        self._emit(f"( Depth: {total_depth}\" in {num_passes} passes )")
-        self._emit(f"( DOC: {doc}\" per pass )")
-        self._emit(f"( Tabs: {tab_count} × {tab_width_in}\" wide × {tab_height_in}\" tall )")
-        self._emit(f"( Feed: {tool.feed_ipm} IPM )")
+        self._emit(gcode_comment(f" Tool: T{tool_num} {tool.name} "))
+        self._emit(gcode_comment(f" Depth: {total_depth}\" in {num_passes} passes "))
+        self._emit(gcode_comment(f" DOC: {doc}\" per pass "))
+        self._emit(gcode_comment(f" Tabs: {tab_count} × {tab_width_in}\" wide × {tab_height_in}\" tall "))
+        self._emit(gcode_comment(f" Feed: {tool.feed_ipm} IPM "))
 
         self._tool_change(tool_num, "Body perimeter contour")
 
@@ -81,7 +82,7 @@ class PerimeterOperationMixin:
             is_final_passes = pass_num >= num_passes - 2  # Last 2 passes get tabs
 
             self._emit("")
-            self._emit(f"( Pass {pass_num + 1}/{num_passes}: Z = {current_depth:.4f} )")
+            self._emit(gcode_comment(f" Pass {pass_num + 1}/{num_passes}: Z = {current_depth:.4f} "))
 
             # Move to start
             self._rapid(z=self.machine.safe_z_in)

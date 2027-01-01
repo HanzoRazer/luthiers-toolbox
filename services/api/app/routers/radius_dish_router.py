@@ -153,7 +153,7 @@ def generate_radius_dish_gcode(
 
     def pass_rows(s_over: float, z_allowance: float, pass_label: str) -> List[str]:
         """Raster rows for one pass (roughing or finishing)."""
-        out = [f"({pass_label}: stepover={s_over:.1f}mm allowance={z_allowance:.2f}mm)"]
+        out = [gcode_comment(f"{pass_label}: stepover={s_over:.1f}mm allowance={z_allowance:.2f}mm")]
         y = -half_l
         direction = 1
         while y <= half_l + 0.001:

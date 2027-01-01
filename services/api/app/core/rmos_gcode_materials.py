@@ -76,7 +76,7 @@ def emit_rosette_gcode_with_materials(
         cam_params = build_segment_cam_params(mat_spec, machine_defaults)
 
         # Emit segment with material-specific settings
-        gcode_lines.append(f"(Segment {seg_idx}: {mat_spec.species or mat_spec.type})")
+        gcode_lines.append(gcode_comment(f"Segment {seg_idx}: {mat_spec.species or mat_spec.type}"))
         gcode_lines.extend(emit_segment_with_params(seg, cam_params))
         gcode_lines.append("")
 
@@ -105,7 +105,7 @@ def emit_segment_with_params(segment: dict, params: Dict[str, Any]) -> List[str]
     # Add CAM profile metadata as comments
     profile_id = params.get("cam_profile_id", "unknown")
     fragility = params.get("fragility_score", 0.0)
-    lines.append(f"(CAM: {profile_id}, Fragility: {fragility:.2f})")
+    lines.append(gcode_comment(f"CAM: {profile_id}, Fragility: {fragility:.2f}"))
 
     # Set spindle speed if specified
     spindle_rpm = params.get("spindle_rpm")
@@ -142,7 +142,7 @@ def emit_segment_with_params(segment: dict, params: Dict[str, Any]) -> List[str]
         lines.append(f"{arc_cmd} X{x2:.4f} Y{y2:.4f} I{i:.4f} J{j:.4f} F{feed_rate}")
     
     else:
-        lines.append(f"(Unknown segment type: {seg_type})")
+        lines.append(gcode_comment(f"Unknown segment type: {seg_type}"))
 
     # Add notes if present
     notes = params.get("notes")

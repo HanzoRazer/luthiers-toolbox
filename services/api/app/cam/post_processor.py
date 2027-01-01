@@ -240,7 +240,7 @@ class PostProcessor:
 
         lines = [
             "",
-            f"( Tool Change: T{tool.tool_number} - {tool.name} )" if tool.name else f"( Tool Change: T{tool.tool_number} )",
+            gcode_comment(f" Tool Change: T{tool.tool_number} - {tool.name} ") if tool.name else gcode_comment(f" Tool Change: T{tool.tool_number} "),
         ]
 
         # Spindle off

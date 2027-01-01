@@ -10,6 +10,7 @@ from ..rmos.manufacturing_output_authority import (
     persist_authorized_manufacturing_output,
     require_manufacturing_output_authority,
 )
+from app.util.gcode.comment import gcode_comment
 
 router = APIRouter(prefix="/cam", tags=["cam", "offset"])
 
@@ -89,7 +90,7 @@ def generate_polygon_offset_nc_program(req: OffsetReq) -> str:
         if not pts:
             continue
         x0, y0 = pts[0]
-        g.append(f"(PASS {poly_idx+1})")
+        g.append(gcode_comment(f"PASS {poly_idx+1}"))
         g.append(f"G0 X{x0:.3f} Y{y0:.3f}")
         g.append(f"G1 Z-{depth:.3f} F{feed_z:.1f}")
 

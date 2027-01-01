@@ -26,6 +26,7 @@ from typing import Any, Dict, List, Optional
 from .machine_limits import spindle_line
 from .planner_input_error import PlannerInputError
 from .post_profiles import _apply_adaptive_feed, _load_post_profiles, _merge_adaptive_override
+from app.util.gcode.comment import gcode_comment
 
 _END = re.compile(r"^\s*M0*(2|30)\b", re.I)
 _UNITS = re.compile(r"^\s*G2[01]\b", re.I)
@@ -132,7 +133,7 @@ def build_program(
     spindle = _spindle_block(post, spindle_rpm, spindle_dwell_s)
     at = _check_moves(moves)
     mode = (post.get("adaptive_feed") or {}).get("mode", "comment")
-    meta = f"(POST={post_id};UNITS=mm;FEED_MODE={mode})"
+    meta = gcode_comment(f"POST={post_id};UNITS=mm;FEED_MODE={mode}")
     body = (_apply_adaptive_feed(moves=moves[:at], post=post, base_units="mm") + spindle
             + _apply_adaptive_feed(moves=moves[at:], post=post, base_units="mm"))
     return "\n".join(_header(post) + [meta] + body + _footer(post, post_id)) + "\n"

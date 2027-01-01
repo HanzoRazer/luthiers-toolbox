@@ -22,6 +22,7 @@ from enum import Enum
 from typing import List, Optional
 
 from .cnc_toolpath import ToolpathPlan, ToolpathSegment  # type: ignore
+from app.util.gcode.comment import gcode_comment
 
 
 class MachineProfile(str, Enum):
@@ -61,14 +62,14 @@ def generate_gcode_from_toolpaths(
     if post.profile == MachineProfile.FANUC:
         if post.program_number is not None:
             lines.append(f"O{post.program_number:04d}")
-        lines.append(f"( RMOS Studio Rosette Ring {plan.ring_id} )")
+        lines.append(gcode_comment(f" RMOS Studio Rosette Ring {plan.ring_id} "))
         lines.append("G21")
         lines.append("G90")
         lines.append(f"T{post.tool_id} M6")
         lines.append(f"G0 Z{post.safe_z_mm:.3f}")
         lines.append(f"S{post.spindle_rpm} M3")
     else:  # GRBL and generic
-        lines.append(f"( RMOS Studio Rosette Ring {plan.ring_id} )")
+        lines.append(gcode_comment(f" RMOS Studio Rosette Ring {plan.ring_id} "))
         lines.append("G21  ; mm")
         lines.append("G90  ; absolute")
         lines.append(f"T{post.tool_id} M6  ; tool change")

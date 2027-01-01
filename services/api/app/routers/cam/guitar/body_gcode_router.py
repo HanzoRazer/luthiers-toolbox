@@ -48,6 +48,7 @@ from ....projects.service import parse_design_state
 from ....schemas.instrument_project import InstrumentProjectData
 
 from app.core.safety import safety_critical
+from app.util.gcode.comment import gcode_comment
 
 router = APIRouter(tags=["CAM", "G-code", "GEN-4"])
 
@@ -256,9 +257,9 @@ def generate_flying_v_body_gcode(
         spec = load_flying_v_spec(variant)
 
         gcode_parts = []
-        gcode_parts.append(f"(Flying V Body - {operations})")
-        gcode_parts.append(f"(Project: {project.name})")
-        gcode_parts.append(f"(Variant: {variant})")
+        gcode_parts.append(gcode_comment(f"Flying V Body - {operations}"))
+        gcode_parts.append(gcode_comment(f"Project: {project.name}"))
+        gcode_parts.append(gcode_comment(f"Variant: {variant}"))
         gcode_parts.append("")
         gcode_parts.append("G21 (mm)")
         gcode_parts.append("G90 (absolute)")

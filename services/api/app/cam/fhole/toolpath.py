@@ -158,7 +158,7 @@ class FHoleToolpathGenerator:
             "( ============================================ )",
             "( F-HOLE ROUTING PROGRAM )",
             "( ============================================ )",
-            f"( Generated: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')} UTC )",
+            gcode_comment(f" Generated: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')} UTC "),
             f"( F-hole length: {cfg.geometry.length_mm:.1f}mm )",
             f"( F-hole width: {cfg.geometry.width_mm:.1f}mm )",
             f"( Top thickness: {cfg.top_thickness_mm:.1f}mm )",
@@ -190,7 +190,7 @@ class FHoleToolpathGenerator:
         """Generate tool change sequence."""
         tool = self.config.tool
         return [
-            f"( Tool {tool.tool_number}: {tool.name} )",
+            gcode_comment(f" Tool {tool.tool_number}: {tool.name} "),
             f"T{tool.tool_number} M6",
             f"S{tool.spindle_rpm} M3",
             f"G0 Z{self.config.safe_z_mm:.3f}",
@@ -217,9 +217,9 @@ class FHoleToolpathGenerator:
         z_levels = self._calculate_z_levels()
         passes = len(z_levels)
 
-        lines.append(f"( F-hole {side} side: {len(offset_contour)} points )")
+        lines.append(gcode_comment(f" F-hole {side} side: {len(offset_contour)} points "))
         lines.append(f"( Center: X{contour.center[0]:.3f} Y{contour.center[1]:.3f} )")
-        lines.append(f"( Passes: {passes} )")
+        lines.append(gcode_comment(f" Passes: {passes} "))
 
         # Find plunge point (center of F-hole for helical, first point for ramp)
         plunge_x, plunge_y = contour.center
@@ -229,7 +229,7 @@ class FHoleToolpathGenerator:
 
         for pass_idx, z in enumerate(z_levels):
             lines.append("")
-            lines.append(f"( Pass {pass_idx + 1}/{passes}: Z={z:.3f}mm )")
+            lines.append(gcode_comment(f" Pass {pass_idx + 1}/{passes}: Z={z:.3f}mm "))
 
             # Rapid to plunge position
             lines.append(f"G0 X{plunge_x:.3f} Y{plunge_y:.3f}")

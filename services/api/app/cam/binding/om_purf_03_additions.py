@@ -9,6 +9,7 @@ This module extends purfling_ledge.py with:
 import math
 from dataclasses import dataclass, field
 from typing import List, Optional, Tuple, Dict, Any
+from app.util.gcode.comment import gcode_comment
 
 Pt = Tuple[float, float]
 
@@ -70,8 +71,8 @@ def generate_second_pass_gcode(
 
     # Header
     lines.append("(Purfling Ledge Second Pass - OM-PURF-03)")
-    lines.append(f"(Step: {cfg.ledge_width_mm}mm W x {cfg.ledge_depth_mm}mm D)")
-    lines.append(f"(Tool: {cfg.tool_diameter_mm}mm bit)")
+    lines.append(gcode_comment(f"Step: {cfg.ledge_width_mm}mm W x {cfg.ledge_depth_mm}mm D"))
+    lines.append(gcode_comment(f"Tool: {cfg.tool_diameter_mm}mm bit"))
     lines.append("")
 
     # Setup
@@ -248,9 +249,9 @@ def generate_neck_purfling_path(
     # Generate G-code
     lines = []
     lines.append("(Neck Purfling Path - OM-PURF-03)")
-    lines.append(f"(Nut width: {cfg.nut_width_mm}mm, Heel width: {cfg.heel_width_mm}mm)")
+    lines.append(gcode_comment(f"Nut width: {cfg.nut_width_mm}mm, Heel width: {cfg.heel_width_mm}mm"))
     lines.append(f"(Taper angle: {taper_angle:.3f} deg)")
-    lines.append(f"(Tool: {cfg.tool_diameter_mm}mm bit)")
+    lines.append(gcode_comment(f"Tool: {cfg.tool_diameter_mm}mm bit"))
     lines.append("")
 
     # Setup

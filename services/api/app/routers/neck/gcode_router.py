@@ -50,6 +50,7 @@ from .._project_gcode_common import (
     _parse_design_state_or_422,
     _readiness_gate,
 )
+from app.util.gcode.comment import gcode_comment
 
 router = APIRouter(prefix="/gcode", tags=["neck", "gcode"])
 
@@ -256,11 +257,11 @@ def _build_guitar_neck_router() -> APIRouter:
 
             # Generate basic neck G-code
             gcode_lines = []
-            gcode_lines.append(f"(Neck G-code - {model_id})")
-            gcode_lines.append(f"(Project: {project.name})")
+            gcode_lines.append(gcode_comment(f"Neck G-code - {model_id}"))
+            gcode_lines.append(gcode_comment(f"Project: {project.name}"))
             gcode_lines.append(f"(Scale: {dims.scale_length_in:.2f}\")")
             gcode_lines.append(f"(Nut width: {dims.nut_width_in:.4f}\")")
-            gcode_lines.append(f"(Headstock angle: {dims.headstock_angle_deg}°)")
+            gcode_lines.append(gcode_comment(f"Headstock angle: {dims.headstock_angle_deg}°"))
             gcode_lines.append("")
             gcode_lines.append("G20 (inches)")
             gcode_lines.append("G90 (absolute)")
@@ -291,7 +292,7 @@ def _build_guitar_neck_router() -> APIRouter:
             # Headstock angle (if angled)
             if dims.headstock_angle_deg > 0:
                 gcode_lines.append("(=== HEADSTOCK ANGLE CUT ===)")
-                gcode_lines.append(f"(Angle: {dims.headstock_angle_deg}° - requires angled fixture or 5-axis)")
+                gcode_lines.append(gcode_comment(f"Angle: {dims.headstock_angle_deg}° - requires angled fixture or 5-axis"))
                 gcode_lines.append(f"(Headstock thickness: {dims.headstock_thickness_in:.3f}\")")
                 gcode_lines.append("")
 

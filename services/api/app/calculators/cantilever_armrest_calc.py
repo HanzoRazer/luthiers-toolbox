@@ -52,6 +52,7 @@ from dataclasses import dataclass, field, asdict
 from typing import List, Optional, Tuple
 
 from ..core.safety import safety_critical
+from app.util.gcode.comment import gcode_comment
 
 
 # ---------------------------------------------------------------------------
@@ -316,8 +317,8 @@ def generate_gcode(
     """
     lines = [
         f"( Cantilever Arm Rest — CNC Toolpath )",
-        f"( Span: {spec.span_mm}mm  h_max: {spec.h_max_mm}mm  theta_max: {spec.theta_max_deg}° )",
-        f"( Tool: {cfg.tool_diameter_mm}mm ball-end  Stepover: {cfg.stepover_mm}mm )",
+        gcode_comment(f" Span: {spec.span_mm}mm  h_max: {spec.h_max_mm}mm  theta_max: {spec.theta_max_deg}° "),
+        gcode_comment(f" Tool: {cfg.tool_diameter_mm}mm ball-end  Stepover: {cfg.stepover_mm}mm "),
         f"",
         f"G90 G21 G17",
         f"M3 S{cfg.spindle_rpm}",

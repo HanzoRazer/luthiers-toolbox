@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Response
 from pydantic import BaseModel
+from app.util.gcode.comment import gcode_comment
 
 
 router = APIRouter(tags=["cam", "bridge"])
@@ -101,7 +102,7 @@ def export_bridge_dxf(body: BridgeDxfRequest) -> Response:
     """
     geom = body.geometry
 
-    meta = f"(BRIDGE;SCALE={geom.scaleLength};SPREAD={geom.stringSpread};CT={geom.compTreble};CB={geom.compBass};UNITS={geom.units})"
+    meta = gcode_comment(f"BRIDGE;SCALE={geom.scaleLength};SPREAD={geom.stringSpread};CT={geom.compTreble};CB={geom.compBass};UNITS={geom.units}")
     dxf_content = _build_bridge_dxf(geom, meta)
 
     filename = body.filename or f"bridge_{geom.scaleLength}_{geom.units}"

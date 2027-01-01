@@ -26,6 +26,7 @@ from app.calculators.binding_geometry import (
     MaterialFeedSettings,
     get_material_feed_settings,
 )
+from app.util.gcode.comment import gcode_comment
 
 Pt = Tuple[float, float]
 
@@ -333,11 +334,11 @@ def generate_corner_miter_gcode(
 
     # Header
     lines.append("(Binding Corner Miter Cuts - OM-PURF-05)")
-    lines.append(f"(Total corners: {len(miters)})")
-    lines.append(f"(Tool: {cfg.tool_diameter_mm}mm bit)")
-    lines.append(f"(Cut depth: {cfg.cut_depth_mm}mm)")
+    lines.append(gcode_comment(f"Total corners: {len(miters)}"))
+    lines.append(gcode_comment(f"Tool: {cfg.tool_diameter_mm}mm bit"))
+    lines.append(gcode_comment(f"Cut depth: {cfg.cut_depth_mm}mm"))
     if cfg.material:
-        lines.append(f"(Material: {cfg.material.value})")
+        lines.append(gcode_comment(f"Material: {cfg.material.value}"))
     lines.append("")
 
     # Setup
@@ -371,7 +372,7 @@ def generate_corner_miter_gcode(
         depart_x = cx + depth * math.cos(out_rad)
         depart_y = cy + depth * math.sin(out_rad)
 
-        lines.append(f"(Corner {i+1}: vertex {miter.vertex_index}, miter {miter.miter_angle_deg:.1f}deg)")
+        lines.append(gcode_comment(f"Corner {i+1}: vertex {miter.vertex_index}, miter {miter.miter_angle_deg:.1f}deg"))
 
         # Rapid to approach point
         lines.append(f"G0 X{approach_x:.3f} Y{approach_y:.3f}")

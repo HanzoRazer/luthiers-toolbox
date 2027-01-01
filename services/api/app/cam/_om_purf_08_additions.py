@@ -7,6 +7,7 @@ G38.2-based probe routine for verifying binding channel depth.
 from typing import List, Tuple, Optional
 
 from app.core.safety import safety_critical
+from app.util.gcode.comment import gcode_comment
 
 
 @safety_critical
@@ -65,7 +66,7 @@ def generate_channel_depth_probe_gcode(
     lines.append("(Binding Channel Depth Verification - OM-PURF-08)")
     lines.append(f"(Expected depth: {expected_depth_mm:.3f}mm)")
     lines.append(f"(Tolerance: +/-{tolerance_mm:.3f}mm)")
-    lines.append(f"(Probe points: {len(points)})")
+    lines.append(gcode_comment(f"Probe points: {len(points)}"))
     lines.append("")
 
     # Setup
@@ -99,7 +100,7 @@ def generate_channel_depth_probe_gcode(
 
     # Probe each point
     for i, (x, y) in enumerate(points):
-        lines.append(f"(Probe point {i+1}/{len(points)}: X{x:.3f} Y{y:.3f})")
+        lines.append(gcode_comment(f"Probe point {i+1}/{len(points)}: X{x:.3f} Y{y:.3f}"))
 
         # Rapid to position
         lines.append(f"G0 X{x:.3f} Y{y:.3f}")
@@ -152,7 +153,7 @@ def generate_channel_depth_probe_gcode(
     # Individual readings
     lines.append("(Individual depth readings:)")
     for i in range(len(points)):
-        lines.append(f"(  Point {i+1}: #1{10+i} mm)")
+        lines.append(gcode_comment(f"  Point {i+1}: #1{10+i} mm"))
     lines.append("")
 
     # Footer

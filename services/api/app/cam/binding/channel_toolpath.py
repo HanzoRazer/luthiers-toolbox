@@ -19,6 +19,7 @@ from typing import List, Optional, Tuple, Dict, Any
 
 from app.core.safety import safety_critical
 from .offset_geometry import generate_binding_offset, generate_dual_offset_paths
+from app.util.gcode.comment import gcode_comment
 
 Pt = Tuple[float, float]
 
@@ -193,9 +194,9 @@ class BindingChannel:
 
         # Header
         lines.append("(Binding Channel Toolpath)")
-        lines.append(f"(Channel: {self.config.channel_width_mm}mm W x {self.config.channel_depth_mm}mm D)")
-        lines.append(f"(Tool: {self.config.tool_diameter_mm}mm straight bit)")
-        lines.append(f"(Passes: {len(depth_passes)} depth x {len(paths)} width)")
+        lines.append(gcode_comment(f"Channel: {self.config.channel_width_mm}mm W x {self.config.channel_depth_mm}mm D"))
+        lines.append(gcode_comment(f"Tool: {self.config.tool_diameter_mm}mm straight bit"))
+        lines.append(gcode_comment(f"Passes: {len(depth_passes)} depth x {len(paths)} width"))
         lines.append("")
 
         # Setup
@@ -216,7 +217,7 @@ class BindingChannel:
 
             for depth_idx, z_depth in enumerate(depth_passes):
                 pass_num += 1
-                lines.append(f"(Pass {pass_num}: {path_label} path, Z={z_depth:.3f})")
+                lines.append(gcode_comment(f"Pass {pass_num}: {path_label} path, Z={z_depth:.3f}"))
 
                 # Rapid to start
                 start = path[0]

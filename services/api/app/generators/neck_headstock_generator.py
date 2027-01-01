@@ -67,7 +67,7 @@ class NeckGCodeGenerator:
             self._emit("M5")
         
         self._emit("")
-        self._emit(f"( TOOL CHANGE: T{tool_num} - {tool.name} )")
+        self._emit(gcode_comment(f" TOOL CHANGE: T{tool_num} - {tool.name} "))
         if operation:
             self._emit(gcode_comment(f" {operation} "))
         self._emit(f"T{tool_num} M6")
@@ -112,9 +112,9 @@ class NeckGCodeGenerator:
         self._emit("( ============================================ )")
         self._emit("( OP10: TRUSS ROD CHANNEL )")
         self._emit("( ============================================ )")
-        self._emit(f"( Width: {self.dims.truss_rod_width_in}\" )")
-        self._emit(f"( Depth: {self.dims.truss_rod_depth_in}\" )")
-        self._emit(f"( Length: {self.dims.truss_rod_length_in}\" )")
+        self._emit(gcode_comment(f" Width: {self.dims.truss_rod_width_in}\" "))
+        self._emit(gcode_comment(f" Depth: {self.dims.truss_rod_depth_in}\" "))
+        self._emit(gcode_comment(f" Length: {self.dims.truss_rod_length_in}\" "))
         
         tool = self.tools[2]  # 1/8" flat end
         self._tool_change(2, "Truss rod channel")
@@ -126,7 +126,7 @@ class NeckGCodeGenerator:
         doc = tool.stepdown_in
         num_passes = max(1, math.ceil(depth / doc))
         
-        self._emit(f"( {num_passes} passes @ {doc}\" DOC )")
+        self._emit(gcode_comment(f" {num_passes} passes @ {doc}\" DOC "))
         
         for pass_num in range(num_passes):
             current_depth = -doc * (pass_num + 1)
@@ -134,7 +134,7 @@ class NeckGCodeGenerator:
                 current_depth = -depth
             
             self._emit("")
-            self._emit(f"( Pass {pass_num + 1}/{num_passes}: Z = {current_depth:.4f} )")
+            self._emit(gcode_comment(f" Pass {pass_num + 1}/{num_passes}: Z = {current_depth:.4f} "))
             
             # Start position (at nut)
             self._emit(f"G0 Z{self.safe_z:.4f}")
@@ -160,7 +160,7 @@ class NeckGCodeGenerator:
         self._emit("( ============================================ )")
         self._emit("( OP20: HEADSTOCK OUTLINE )")
         self._emit("( ============================================ )")
-        self._emit(f"( Style: {self.headstock_style.value} )")
+        self._emit(gcode_comment(f" Style: {self.headstock_style.value} "))
         
         tool = self.tools[3]  # 1/4" flat end
         self._tool_change(3, "Headstock outline")
@@ -177,7 +177,7 @@ class NeckGCodeGenerator:
         doc = tool.stepdown_in
         num_passes = max(1, math.ceil(depth / doc))
         
-        self._emit(f"( {len(outline)} points, {num_passes} passes )")
+        self._emit(gcode_comment(f" {len(outline)} points, {num_passes} passes "))
         
         for pass_num in range(num_passes):
             current_depth = -doc * (pass_num + 1)
@@ -185,7 +185,7 @@ class NeckGCodeGenerator:
                 current_depth = -depth
             
             self._emit("")
-            self._emit(f"( Pass {pass_num + 1}/{num_passes}: Z = {current_depth:.4f} )")
+            self._emit(gcode_comment(f" Pass {pass_num + 1}/{num_passes}: Z = {current_depth:.4f} "))
             
             # Move to start
             x0, y0 = outline[0]
@@ -230,11 +230,11 @@ class NeckGCodeGenerator:
         depth = self.dims.headstock_thickness_in + 0.1  # Through
         peck = 0.125  # Peck depth
         
-        self._emit(f"( {len(positions)} holes, 11/32\" diameter )")
+        self._emit(gcode_comment(f" {len(positions)} holes, 11/32\" diameter "))
         
         for i, (x, y) in enumerate(positions, 1):
             self._emit("")
-            self._emit(f"( Hole {i}: String {i if i <= 3 else 7 - i} )")
+            self._emit(gcode_comment(f" Hole {i}: String {i if i <= 3 else 7 - i} "))
             self._emit(f"G0 Z{self.safe_z:.4f}")
             self._emit(f"G0 X{x:.4f} Y{y:.4f}")
             self._emit(f"G0 Z{self.retract_z:.4f}")
@@ -255,7 +255,7 @@ class NeckGCodeGenerator:
         self._emit("( ============================================ )")
         self._emit("( OP40: NECK PROFILE ROUGH )")
         self._emit("( ============================================ )")
-        self._emit(f"( Profile: {self.profile.value} )")
+        self._emit(gcode_comment(f" Profile: {self.profile.value} "))
         self._emit("( Finish allowance: 0.030\" )")
         
         tool = self.tools[4]  # 3/8" ball end
@@ -267,13 +267,13 @@ class NeckGCodeGenerator:
         # Generate profile at multiple stations along neck
         stations = [0, 2, 4, 6, 8, 10, 12]  # Inches from nut
         
-        self._emit(f"( {len(stations)} stations, {stepover:.3f}\" stepover )")
+        self._emit(gcode_comment(f" {len(stations)} stations, {stepover:.3f}\" stepover "))
         
         for station in stations:
             profile_pts = generate_neck_profile_points(self.profile, self.dims, station)
             
             self._emit("")
-            self._emit(f"( Station: {station}\" from nut )")
+            self._emit(gcode_comment(f" Station: {station}\" from nut "))
             
             for y, z in profile_pts:
                 # Apply finish allowance

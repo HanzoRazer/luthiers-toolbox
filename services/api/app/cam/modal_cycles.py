@@ -9,6 +9,7 @@ Phase 5 Part 3: N.06 Modal Cycles
 from typing import List, Dict, Any, Tuple, Optional
 
 from ..core.safety import safety_critical
+from app.util.gcode.comment import gcode_comment
 
 
 @safety_critical
@@ -410,10 +411,10 @@ def generate_drilling_gcode(
         raise ValueError(f"Unsupported cycle: {cycle}")
     
     # Add metadata comment
-    gcode = f"(Drilling Cycle: {cycle})\n"
-    gcode += f"(Holes: {len(holes)})\n"
+    gcode = gcode_comment(f"Drilling Cycle: {cycle}") + "\n"
+    gcode += gcode_comment(f"Holes: {len(holes)}") + "\n"
     gcode += f"(Depth: {abs(depth):.2f}mm)\n"
-    gcode += f"(Mode: {stats['mode']})\n"
+    gcode += gcode_comment(f"Mode: {stats['mode']}") + "\n"
     gcode += "\n".join(lines)
     
     return gcode, stats

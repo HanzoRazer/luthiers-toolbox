@@ -38,6 +38,7 @@ from .om_purf_03_additions import (
     generate_neck_purfling_path,
     generate_neck_purfling_gcode,
 )
+from app.util.gcode.comment import gcode_comment
 
 Pt = Tuple[float, float]
 
@@ -220,10 +221,10 @@ class PurflingLedge:
 
         # Header
         lines.append("(Purfling Ledge Toolpath)")
-        lines.append(f"(Ledge: {self.config.ledge_width_mm}mm W x {self.config.ledge_depth_mm}mm D)")
-        lines.append(f"(Offset from edge: {self.config.offset_from_edge_mm}mm)")
-        lines.append(f"(Tool: {self.config.tool_diameter_mm}mm bit)")
-        lines.append(f"(Depth passes: {len(depth_passes)})")
+        lines.append(gcode_comment(f"Ledge: {self.config.ledge_width_mm}mm W x {self.config.ledge_depth_mm}mm D"))
+        lines.append(gcode_comment(f"Offset from edge: {self.config.offset_from_edge_mm}mm"))
+        lines.append(gcode_comment(f"Tool: {self.config.tool_diameter_mm}mm bit"))
+        lines.append(gcode_comment(f"Depth passes: {len(depth_passes)}"))
         lines.append("")
 
         # OM-PURF-06: Get material-aware feed settings
@@ -235,7 +236,7 @@ class PurflingLedge:
         lines.append("G17 (XY plane)")
         lines.append(f"G0 Z{self.config.safe_z_mm:.3f} (Safe height)")
         if self.config.material:
-            lines.append(f"(Material: {self.config.material.value})")
+            lines.append(gcode_comment(f"Material: {self.config.material.value}"))
         lines.append(f"M3 S{feed_settings.spindle_rpm} (Spindle on)")
         lines.append("")
 
@@ -244,7 +245,7 @@ class PurflingLedge:
             path = list(reversed(path))
 
         for pass_idx, z_depth in enumerate(depth_passes):
-            lines.append(f"(Pass {pass_idx + 1}: Z={z_depth:.3f})")
+            lines.append(gcode_comment(f"Pass {pass_idx + 1}: Z={z_depth:.3f}"))
 
             # Rapid to start
             start = path[0]

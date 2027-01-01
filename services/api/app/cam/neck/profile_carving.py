@@ -274,10 +274,10 @@ class ProfileCarvingGenerator:
         lines.append("( ============================================ )")
         lines.append(gcode_comment(f" {result.operation_name} "))
         lines.append("( ============================================ )")
-        lines.append(f"( Profile: {self.pc_config.profile_type.value} )")
+        lines.append(gcode_comment(f" Profile: {self.pc_config.profile_type.value} "))
         lines.append(gcode_comment(f" Stations: {len(stations)} (full scale length) "))
         lines.append(f"( Finish allowance: {self.pc_config.finish_allowance_mm:.3f}mm )")
-        lines.append(f"( Tool: T{self.rough_tool.tool_number} - {self.rough_tool.name} )")
+        lines.append(gcode_comment(f" Tool: T{self.rough_tool.tool_number} - {self.rough_tool.name} "))
 
         # Tool change
         lines.extend(self._tool_change(self.rough_tool))
@@ -352,9 +352,9 @@ class ProfileCarvingGenerator:
         lines.append("( ============================================ )")
         lines.append(gcode_comment(f" {result.operation_name} "))
         lines.append("( ============================================ )")
-        lines.append(f"( Profile: {self.pc_config.profile_type.value} )")
-        lines.append(f"( Stations: {len(stations)} )")
-        lines.append(f"( Tool: T{self.finish_tool.tool_number} - {self.finish_tool.name} )")
+        lines.append(gcode_comment(f" Profile: {self.pc_config.profile_type.value} "))
+        lines.append(gcode_comment(f" Stations: {len(stations)} "))
+        lines.append(gcode_comment(f" Tool: T{self.finish_tool.tool_number} - {self.finish_tool.name} "))
 
         # Tool change
         lines.extend(self._tool_change(self.finish_tool))

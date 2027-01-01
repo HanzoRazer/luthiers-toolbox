@@ -17,6 +17,7 @@ import os
 import re
 import time
 from typing import Any, Dict, Optional
+from app.util.gcode.comment import gcode_comment
 
 
 def _load_posts() -> Dict[str, Dict[str, Any]]:
@@ -143,4 +144,4 @@ def _metadata_comment(units: str, post_id: str) -> str:
         - Searchable metadata for tracking file provenance
     """
     ts = datetime.datetime.utcnow().isoformat() + "Z"
-    return f"(POST={post_id or 'NONE'};UNITS={units or 'mm'};DATE={ts})"
+    return gcode_comment(f"POST={post_id or 'NONE'};UNITS={units or 'mm'};DATE={ts}")

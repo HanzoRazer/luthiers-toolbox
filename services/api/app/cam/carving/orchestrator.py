@@ -17,6 +17,7 @@ from .graduation_map import GraduationMap
 from .surface_carving import SurfaceCarvingGenerator, CarvingResult
 
 from app.core.safety import safety_critical
+from app.util.gcode.comment import gcode_comment
 
 
 @dataclass
@@ -162,14 +163,14 @@ class CarvingPipeline:
             "( ============================================ )",
             "( 3D SURFACE CARVING PIPELINE )",
             "( ============================================ )",
-            f"( Generated: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')} UTC )",
-            f"( Surface type: {surface_type} )",
+            gcode_comment(f" Generated: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')} UTC "),
+            gcode_comment(f" Surface type: {surface_type} "),
             f"( Bounds X: {self.graduation_map.config.bounds_x_mm[0]:.1f} to {self.graduation_map.config.bounds_x_mm[1]:.1f}mm )",
             f"( Bounds Y: {self.graduation_map.config.bounds_y_mm[0]:.1f} to {self.graduation_map.config.bounds_y_mm[1]:.1f}mm )",
             f"( Apex thickness: {self.graduation_map.config.apex_thickness_mm:.2f}mm )",
             f"( Edge thickness: {self.graduation_map.config.edge_thickness_mm:.2f}mm )",
             f"( Stock thickness: {self.config.stock_thickness_mm:.2f}mm )",
-            f"( Material: {self.config.material.value} )",
+            gcode_comment(f" Material: {self.config.material.value} "),
             "( ============================================ )",
             "",
             "G90 G94 G17",  # Absolute, feed/min, XY plane

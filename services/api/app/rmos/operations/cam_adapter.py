@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Optional, Tuple
 
 from .adapter import ToolAdapter, execute_operation, plan_operation
+from app.util.gcode.comment import gcode_comment
 
 
 class CamRoughingAdapter:
@@ -163,11 +164,11 @@ class CamRoughingAdapter:
 
         # Build G-code
         lines = [
-            f"( CAM Roughing Operation: {job_name} )",
-            f"( Tool: {tool_id} T{tool_number} )",
-            f"( DOC: {doc}in, WOC: {woc}in, Total: {total_depth}in )",
-            f"( Passes: {num_passes} )",
-            f"( Generated: {datetime.now(timezone.utc).isoformat()} )",
+            gcode_comment(f" CAM Roughing Operation: {job_name} "),
+            gcode_comment(f" Tool: {tool_id} T{tool_number} "),
+            gcode_comment(f" DOC: {doc}in, WOC: {woc}in, Total: {total_depth}in "),
+            gcode_comment(f" Passes: {num_passes} "),
+            gcode_comment(f" Generated: {datetime.now(timezone.utc).isoformat()} "),
             "",
             "G21" if units == "mm" else "G20",
             "G90",  # Absolute
@@ -187,7 +188,7 @@ class CamRoughingAdapter:
         for pass_num in range(1, num_passes + 1):
             current_depth = min(pass_num * doc, total_depth)
             lines.extend([
-                f"( Pass {pass_num}/{num_passes} - Z{-current_depth:.4f} )",
+                gcode_comment(f" Pass {pass_num}/{num_passes} - Z{-current_depth:.4f} "),
                 f"G0 X0 Y0",
                 f"G1 Z-{current_depth:.4f} F{plunge:.1f}",
                 f"G1 X100 F{feed:.1f}",

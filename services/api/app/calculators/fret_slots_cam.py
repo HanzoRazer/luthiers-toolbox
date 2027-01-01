@@ -1,7 +1,7 @@
 """Fret Slots CAM Calculator - generates toolpaths for fret slot cutting."""
 
 from __future__ import annotations
-
+from app.util.gcode.comment import gcode_comment
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, List, Tuple, Dict, Any, Optional, Literal
 
@@ -366,8 +366,8 @@ def generate_gcode(
         - Fan-fret mode includes angle information in comments.
     """
     lines = [
-        f"(Fret Slot Program - {len(toolpaths)} slots)",
-        f"(POST={post_id};UNITS=mm;MODE={mode})",
+        gcode_comment(f"Fret Slot Program - {len(toolpaths)} slots"),
+        gcode_comment(f"POST={post_id};UNITS=mm;MODE={mode}"),
         "G21 (Millimeters)",
         "G90 (Absolute positioning)",
         "G17 (XY plane)",
@@ -386,9 +386,9 @@ def generate_gcode(
         # Add angle info for fan-fret
         if mode == 'fan' and abs(tp.angle_rad) > 0.001:
             angle_deg = tp.angle_rad * 180.0 / pi
-            lines.append(f"(Fret {tp.fret_number} - Position: {tp.position_mm:.2f}mm - Angle: {angle_deg:.2f}°)")
+            lines.append(gcode_comment(f"Fret {tp.fret_number} - Position: {tp.position_mm:.2f}mm - Angle: {angle_deg:.2f}°"))
         else:
-            lines.append(f"(Fret {tp.fret_number} - Position: {tp.position_mm:.2f}mm)")
+            lines.append(gcode_comment(f"Fret {tp.fret_number} - Position: {tp.position_mm:.2f}mm"))
         
         lines.append(f"G0 X{x1:.4f} Y{y1:.4f} (Rapid to slot start)")
         lines.append(f"G1 Z{-tp.slot_depth_mm:.4f} F{tp.plunge_rate_mmpm:.1f} (Plunge)")
