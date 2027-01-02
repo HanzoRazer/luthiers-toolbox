@@ -22,7 +22,10 @@ from fastapi import APIRouter, FastAPI, WebSocket
 from fastapi.testclient import TestClient
 
 from app.ci import manufacturing_output_walk as mow
-from tests.ci import test_no_naive_route_walk as guard
+_guard_spec = importlib.util.spec_from_file_location(
+    "_route_walk_guard", Path(__file__).with_name("test_no_naive_route_walk.py"))
+guard = importlib.util.module_from_spec(_guard_spec)
+_guard_spec.loader.exec_module(guard)
 
 API = Path(__file__).resolve().parents[2]
 REPO_ROOT = API.parents[1]
