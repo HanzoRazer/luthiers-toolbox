@@ -5,43 +5,68 @@ On FastAPI 0.137 an included router is kept as a wrapper object, so
 after the usual type filter) while the app serves 1,157 routes. Three CI
 scripts did this and passed while checking almost nothing. The route table is
 read through ``app.ci.manufacturing_output_walk.walk_live`` (or FastAPI's
-``iter_route_contexts``); any other use of ``app.routes`` in CI tooling fails
-here unless it is listed in ``KNOWN`` with its reason.
+``iter_route_contexts``); any other use of ``app.routes`` fails here unless it
+is listed in ``KNOWN`` with its reason.
+
+TH-02 widened the scan from CI tooling to all of ``services/api/app`` and
+``services/api/tests``, and the detector now also sees ``client.app.routes``
+and ``request.app.routes``. It is syntactic: it sees ``<app>.routes`` and
+``<app>.router.routes`` where ``<app>`` is named app, fastapi_app or
+application; a route table reached under any other name is not seen.
 """
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
-SCAN_DIRS = ("services/api/app/ci", "scripts", "services/api/scripts")
+SCAN_DIRS = ("services/api/app", "services/api/tests", "scripts", "services/api/scripts")
 APP_NAMES = frozenset({"app", "fastapi_app", "application"})
-WALKERS = frozenset({"walk_live", "walk_mounts", "mounted_schemas", "iter_route_contexts"})
+# walk_routes: tests/_manufacturing_output_testkit.py, a thin wrapper over walk_live.
+WALKERS = frozenset({"walk_live", "walk_mounts", "mounted_schemas", "iter_route_contexts", "walk_routes"})
 
 # path -> why its use of the raw route table is accepted. An entry whose file
-# no longer uses the raw table fails as stale.
+# no longer uses the raw table fails as stale. Since TH-02 the scan covers all
+# of services/api/app and services/api/tests as well as the CI scripts.
 KNOWN = {
     "services/api/app/ci/manufacturing_output_inventory.py":
         "hands app.routes to walk_live-based helpers, and to naive_walk as its negative witness",
     "scripts/audit/rmos_authority_map.py":
         "has its own recursive walker over included routers; reports the top-level count as a label",
-    "scripts/generate_api_contract.py":
-        "NOT REPAIRED: plain loop, not run in CI. Outside F001's three files (see TH-02)",
-    "scripts/governance/check_routing_truth.py":
-        "NOT REPAIRED: plain loop over app.router.routes, warning-only in CI. Outside F001's three files (see TH-02)",
+    "services/api/app/main.py":
+        "fallbacks, PR-09: re-adds routing-truth, health and saw-batch routes it cannot see (ledger row 164)",
+    "services/api/tests/rmos/test_rmos_governed_cam_path.py":
+        "plain loop never finds the adaptive plan route, so 3 tests always skip (ledger row 165)",
+    "services/api/tests/ci/test_route_walkers_see_nested_routes.py":
+        "deliberate negative witness (_old_loop_paths) and a fixture check that finds a real Mount without the walker",
+    "services/api/tests/rmos/test_manufacturing_authority_discovery.py":
+        "deliberate negative witness: the naive list must be shorter than the walked one",
+    "services/api/tests/ci/test_wo_route_truth_1.py":
+        "appends an unreadable wrapper to a test app as a fail proof; reads nothing",
+    "services/api/tests/test_cf4_flying_v_toolpath_containment.py":
+        "_toolpath_posts wraps walk_routes (walk_live)",
+    "services/api/tests/test_p2_neck_gcode_proof.py":
+        "neck_program_routes wraps walk_routes (walk_live)",
+    "services/api/tests/test_headstock_endpoint_evidence_correction_002a.py":
+        "own recursive _walk over _IncludedRouter wrappers",
+    "services/api/tests/test_p2_neck_gcode_generator_containment.py":
+        "own recursive _walk over _IncludedRouter wrappers",
 }
 
 
 def _is_route_table(node: ast.AST) -> bool:
-    """``app.routes`` or ``app.router.routes``."""
+    """``app.routes`` or ``app.router.routes``, also as an attribute (``client.app.routes``)."""
     if not (isinstance(node, ast.Attribute) and node.attr == "routes"):
         return False
     base = node.value
     if isinstance(base, ast.Attribute) and base.attr == "router":
         base = base.value
-    return isinstance(base, ast.Name) and base.id in APP_NAMES
+    if isinstance(base, ast.Name):
+        return base.id in APP_NAMES
+    return isinstance(base, ast.Attribute) and base.attr in APP_NAMES
 
 
 def _call_name(call: ast.Call) -> str:
@@ -49,9 +74,9 @@ def _call_name(call: ast.Call) -> str:
     return fn.id if isinstance(fn, ast.Name) else getattr(fn, "attr", "")
 
 
-def naive_uses(source: str) -> list[int]:
+def naive_uses(source: str, tree: ast.AST | None = None) -> list[int]:
     """Line numbers where the raw route table is used other than as a walker argument."""
-    tree = ast.parse(source)
+    tree = ast.parse(source) if tree is None else tree
     allowed: set[int] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and _call_name(node) in WALKERS:
@@ -62,21 +87,56 @@ def naive_uses(source: str) -> list[int]:
     )
 
 
-def scan_repo() -> dict[str, list[int]]:
+# An attribute named ``routes`` cannot occur without this text, so a file that
+# lacks it cannot hold a hit and is not parsed.
+_MAY_HIT = re.compile(r"\.\s*routes\b")
+
+
+def _hits(source: str) -> list[int]:
+    if not _MAY_HIT.search(source):
+        return []
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return []
+    return naive_uses(source, tree)
+
+
+def scan_repo(overrides: dict[str, str] | None = None) -> dict[str, list[int]]:
+    """Repo-relative path -> lines with a raw route-table use.
+
+    ``overrides`` maps a repo-relative path to source text read instead of the
+    file, for fail proofs. A file that does not parse is skipped here; the
+    unparseable-file list (ledger row 154) owns those.
+    """
+    overrides = overrides or {}
     found: dict[str, list[int]] = {}
     scanned = 0
+    seen: set[str] = set()
     for rel in SCAN_DIRS:
         root = REPO_ROOT / rel
         assert root.is_dir(), f"scan directory missing: {root}"
         for path in sorted(root.rglob("*.py")):
             if "__pycache__" in path.parts or "node_modules" in path.parts:
                 continue
+            key = path.relative_to(REPO_ROOT).as_posix()
+            if key in seen:
+                continue
+            seen.add(key)
+            source = overrides.get(key)
+            if source is None:
+                source = path.read_text(encoding="utf-8", errors="replace")
             scanned += 1
-            lines = naive_uses(path.read_text(encoding="utf-8", errors="replace"))
+            lines = _hits(source)
             if lines:
-                found[path.relative_to(REPO_ROOT).as_posix()] = lines
-    assert scanned > 50, f"scanned only {scanned} files: the scan is not seeing the tree"
+                found[key] = lines
+    assert scanned > 2000, f"scanned only {scanned} files: the scan is not seeing the tree"
     return found
+
+
+def stale_known(found: dict[str, list[int]]) -> list[str]:
+    """KNOWN entries whose file no longer uses the raw route table."""
+    return sorted(path for path in KNOWN if path not in found)
 
 
 # The three loops F001 named, as they stood on main c036c2e0.
@@ -121,8 +181,7 @@ def test_ci_tooling_reads_routes_through_the_walker():
 
 
 def test_known_list_is_not_stale():
-    found = scan_repo()
-    stale = sorted(path for path in KNOWN if path not in found)
+    stale = stale_known(scan_repo())
     assert not stale, f"KNOWN entries no longer use the raw route table; remove them: {stale}"
 
 
