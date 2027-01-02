@@ -1,0 +1,123 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 0.95,
+  "patch_id": "TOOLBOX_WORK_ORDER_HOST_TEST_003",
+  "title": "feat(agents): run host-test reservation race through the production adapter",
+  "intent": "Replace the duplicate reservation race logic with the pinned production launch_reservations adapter, scoped to a disposable namespace.",
+  "change_type": "bugfix",
+  "behavior_change": "host_reservation_race now calls claimReservation, updateReservation, and readReservation. A scoped wrapper maps only this run's synthetic production paths into host-test-reservation-race/ and rejects every other path. execute_work_order remains an unconditional refusal.",
+  "risk_level": "medium",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/toolbox-work-order-host-test-001.json",
+      ".cbsp21/patches/toolbox-work-order-host-test-002.json",
+      ".cbsp21/patches/toolbox-work-order-host-test-003.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/toolbox-work-order-host-test-001.json",
+      ".cbsp21/patches/toolbox-work-order-host-test-002.json",
+      ".cbsp21/patches/toolbox-work-order-host-test-003.json",
+      "toolbox-work-order-host-test/.gitignore",
+      "toolbox-work-order-host-test/AGENTS.md",
+      "toolbox-work-order-host-test/bot/agent.ts",
+      "toolbox-work-order-host-test/bot/instructions.md",
+      "toolbox-work-order-host-test/bot/lib/conditional_files.ts",
+      "toolbox-work-order-host-test/bot/lib/launch_reservations.ts",
+      "toolbox-work-order-host-test/bot/lib/reservation_race.ts",
+      "toolbox-work-order-host-test/bot/lib/work_orders.ts",
+      "toolbox-work-order-host-test/bot/tools/execute_work_order.ts",
+      "toolbox-work-order-host-test/bot/tools/host_conflict_detection.ts",
+      "toolbox-work-order-host-test/bot/tools/host_reservation_race.ts",
+      "toolbox-work-order-host-test/package-lock.json",
+      "toolbox-work-order-host-test/package.json",
+      "toolbox-work-order-host-test/tests/dispatch_disabled.test.ts",
+      "toolbox-work-order-host-test/tests/memory_files.ts",
+      "toolbox-work-order-host-test/tests/reservation_race.test.ts",
+      "toolbox-work-order-host-test/tsconfig.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "The host-test race diagnostic now exercises the production reservation functions. conditional_files.ts only remaps exact run paths and forwards deployment scope and ifMatch.",
+    "why_not_redundant": "The previous diagnostic duplicated conditional-write logic instead of calling the production adapter."
+  },
+  "verification": {
+    "commands_run": [
+      "npm run check in toolbox-work-order-host-test",
+      "npm test in toolbox-work-order-host-test",
+      "agent-sdk validate --dir toolbox-work-order-host-test --json",
+      "git diff --check"
+    ]
+  },
+  "files": [
+    {
+      "path": ".cbsp21/patches/toolbox-work-order-host-test-003.json",
+      "intent": "CBSP21 patch-input manifest for the production-adapter diagnostic.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/bot/lib/launch_reservations.ts",
+      "intent": "Pin the production reservation adapter from main without the launch executor.",
+      "scan_targets": [
+        "toolbox-work-order-host-test/bot/lib/launch_reservations.ts"
+      ],
+      "risk": "medium",
+      "behavior_change": "The diagnostic calls the same claim, update, and read functions as the Work Order Agent."
+    },
+    {
+      "path": "toolbox-work-order-host-test/bot/lib/work_orders.ts",
+      "intent": "Provide only the REPOSITORY constant required by the pinned adapter.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/bot/lib/conditional_files.ts",
+      "intent": "Map exact run paths into the disposable namespace and reject every other path.",
+      "scan_targets": [
+        "toolbox-work-order-host-test/bot/lib/conditional_files.ts"
+      ],
+      "risk": "medium",
+      "behavior_change": "Production reservation paths never reach host.files."
+    },
+    {
+      "path": "toolbox-work-order-host-test/bot/lib/reservation_race.ts",
+      "intent": "Drive create and update races through claimReservation, updateReservation, and readReservation.",
+      "scan_targets": [
+        "toolbox-work-order-host-test/bot/lib/reservation_race.ts"
+      ],
+      "risk": "medium",
+      "behavior_change": "The race uses the production adapter instead of a second conditional-write implementation."
+    },
+    {
+      "path": "toolbox-work-order-host-test/bot/tools/host_reservation_race.ts",
+      "intent": "Keep the empty-input diagnostic and name the production adapter.",
+      "risk": "medium",
+      "behavior_change": "The tool still accepts no caller-supplied keys."
+    },
+    {
+      "path": "toolbox-work-order-host-test/tests/reservation_race.test.ts",
+      "intent": "Prove production-adapter races, path refusal, unsupported-store zero writes, and zero provider calls.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/tests/memory_files.ts",
+      "intent": "Record forwarded scope and ifMatch on stub writes.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/AGENTS.md",
+      "intent": "Record that the diagnostic calls the production adapter through the scoped wrapper.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/bot/instructions.md",
+      "intent": "Tell the agent the diagnostic uses the production reservation adapter.",
+      "risk": "low",
+      "behavior_change": "none"
+    }
+  ]
+}

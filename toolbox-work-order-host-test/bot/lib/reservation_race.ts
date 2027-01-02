@@ -1,18 +1,19 @@
 import { randomUUID } from "node:crypto";
 import {
   ConditionalStoreError,
-  conditionalWrite,
-  diagnosticPath,
-  readRecord,
-  type ConditionalFiles,
+  diagnosticStoragePath,
+  diagnosticWorkOrderId,
+  scopedDiagnosticFiles,
+  type HostFiles,
 } from "./conditional_files.js";
-
-export type RaceRecord = {
-  runId: string;
-  kind: "create" | "update";
-  principal: string;
-  value: string;
-};
+import {
+  claimReservation,
+  isReservationConflict,
+  readReservation,
+  updateReservation,
+  type LaunchReservation,
+} from "./launch_reservations.js";
+import { REPOSITORY } from "./work_orders.js";
 
 export type ContenderOutcome = {
   principal: string;
@@ -25,18 +26,19 @@ export type ContenderOutcome = {
 export type RaceBatchResult = {
   runId: string;
   conflictDetection: boolean;
+  adapter: "launch_reservations";
   create: {
     key: string;
     overlapped: boolean;
     outcomes: ContenderOutcome[];
-    winner: RaceRecord | undefined;
+    winner: LaunchReservation | undefined;
   };
   update: {
     key: string;
     overlapped: boolean;
     sharedEtag: string;
     outcomes: ContenderOutcome[];
-    winner: RaceRecord | undefined;
+    winner: LaunchReservation | undefined;
   };
   cleanup: {
     guardedDeleteAvailable: false;
@@ -44,19 +46,6 @@ export type RaceBatchResult = {
     refused: string[];
   };
 };
-
-function parseRecord(text: string): RaceRecord {
-  const value = JSON.parse(text) as RaceRecord;
-  if (
-    typeof value.runId !== "string" ||
-    (value.kind !== "create" && value.kind !== "update") ||
-    typeof value.principal !== "string" ||
-    typeof value.value !== "string"
-  ) {
-    throw new ConditionalStoreError("Diagnostic record is unreadable.");
-  }
-  return value;
-}
 
 function overlapped(outcomes: ContenderOutcome[]): boolean {
   if (outcomes.length !== 2) return false;
@@ -77,49 +66,60 @@ async function barrier(count: number): Promise<() => Promise<void>> {
   };
 }
 
+function reservationFor(workOrderId: string, principal: string, state: LaunchReservation["state"]): LaunchReservation {
+  return {
+    repository: REPOSITORY,
+    workOrderId,
+    attemptId: principal,
+    approver: principal,
+    approvedSha: "0".repeat(40),
+    state,
+  };
+}
+
 async function runCreateRace(
-  files: ConditionalFiles,
+  files: ReturnType<typeof scopedDiagnosticFiles>,
   runId: string,
 ): Promise<RaceBatchResult["create"]> {
-  const key = diagnosticPath(runId, "create");
+  const workOrderId = diagnosticWorkOrderId(runId, "create");
+  const key = diagnosticStoragePath(runId, "create");
   const wait = await barrier(2);
   const principals = ["contender-a", "contender-b"] as const;
   const outcomes = await Promise.all(
     principals.map(async (principal) => {
       await wait();
       const startedAt = Date.now();
-      const body: RaceRecord = { runId, kind: "create", principal, value: `${principal}-claim` };
-      const result = await conditionalWrite(files, key, JSON.stringify(body), null);
+      const result = await claimReservation(files, reservationFor(workOrderId, principal, "reserved"));
       return {
         principal,
         startedAt,
         finishedAt: Date.now(),
-        won: result.won,
-        conflict: !result.won,
+        won: result.claimed,
+        conflict: !result.claimed,
       } satisfies ContenderOutcome;
     }),
   );
-  const stored = await readRecord(files, key);
+  const stored = await readReservation(files, workOrderId);
   return {
     key,
     overlapped: overlapped(outcomes),
     outcomes,
-    winner: stored === undefined ? undefined : parseRecord(stored.text),
+    winner: stored?.reservation,
   };
 }
 
 async function runUpdateRace(
-  files: ConditionalFiles,
+  files: ReturnType<typeof scopedDiagnosticFiles>,
   runId: string,
 ): Promise<RaceBatchResult["update"]> {
-  const key = diagnosticPath(runId, "update");
-  const seed: RaceRecord = { runId, kind: "update", principal: "seed", value: "seed" };
-  const created = await conditionalWrite(files, key, JSON.stringify(seed), null);
-  if (!created.won) {
+  const workOrderId = diagnosticWorkOrderId(runId, "update");
+  const key = diagnosticStoragePath(runId, "update");
+  const created = await claimReservation(files, reservationFor(workOrderId, "seed", "reserved"));
+  if (!created.claimed) {
     throw new ConditionalStoreError("Diagnostic update seed was not created.");
   }
-  const first = await readRecord(files, key);
-  const second = await readRecord(files, key);
+  const first = await readReservation(files, workOrderId);
+  const second = await readReservation(files, workOrderId);
   if (first === undefined || second === undefined || first.etag !== second.etag) {
     throw new ConditionalStoreError("Diagnostic update contenders did not observe the same ETag.");
   }
@@ -129,57 +129,68 @@ async function runUpdateRace(
     principals.map(async (principal) => {
       await wait();
       const startedAt = Date.now();
-      const body: RaceRecord = { runId, kind: "update", principal, value: `${principal}-update` };
-      const result = await conditionalWrite(files, key, JSON.stringify(body), first.etag);
-      return {
-        principal,
-        startedAt,
-        finishedAt: Date.now(),
-        won: result.won,
-        conflict: !result.won,
-      } satisfies ContenderOutcome;
+      try {
+        await updateReservation(files, reservationFor(workOrderId, principal, "launching"), first.etag);
+        return {
+          principal,
+          startedAt,
+          finishedAt: Date.now(),
+          won: true,
+          conflict: false,
+        } satisfies ContenderOutcome;
+      } catch (error) {
+        if (!isReservationConflict(error)) throw error;
+        return {
+          principal,
+          startedAt,
+          finishedAt: Date.now(),
+          won: false,
+          conflict: true,
+        } satisfies ContenderOutcome;
+      }
     }),
   );
-  const stored = await readRecord(files, key);
+  const stored = await readReservation(files, workOrderId);
   return {
     key,
     overlapped: overlapped(outcomes),
     sharedEtag: first.etag,
     outcomes,
-    winner: stored === undefined ? undefined : parseRecord(stored.text),
+    winner: stored?.reservation,
   };
 }
 
 /** Leave a record unless this run owns it. Guarded delete is not available on host.files.remove. */
 export async function cleanupOwnedRecord(
-  files: ConditionalFiles,
-  path: string,
+  files: ReturnType<typeof scopedDiagnosticFiles>,
+  workOrderId: string,
   runId: string,
 ): Promise<"left" | "refused"> {
-  const stored = await readRecord(files, path);
+  const stored = await readReservation(files, workOrderId);
   if (stored === undefined) return "refused";
-  const record = parseRecord(stored.text);
-  if (record.runId !== runId) return "refused";
+  if (!stored.reservation.workOrderId.includes(runId)) return "refused";
   return "left";
 }
 
-export async function runReservationRace(files: ConditionalFiles): Promise<RaceBatchResult> {
-  if (!files.capabilities.conflictDetection) {
+export async function runReservationRace(host: HostFiles): Promise<RaceBatchResult> {
+  if (!host.capabilities.conflictDetection) {
     throw new ConditionalStoreError("Diagnostic requires a file store with conflict detection.");
   }
   const runId = randomUUID();
+  const files = scopedDiagnosticFiles(host, runId);
   const create = await runCreateRace(files, runId);
   const update = await runUpdateRace(files, runId);
   const leftInPlace: string[] = [];
   const refused: string[] = [];
-  for (const key of [create.key, update.key]) {
-    const status = await cleanupOwnedRecord(files, key, runId);
-    if (status === "left") leftInPlace.push(key);
-    else refused.push(key);
+  for (const kind of ["create", "update"] as const) {
+    const status = await cleanupOwnedRecord(files, diagnosticWorkOrderId(runId, kind), runId);
+    if (status === "left") leftInPlace.push(diagnosticStoragePath(runId, kind));
+    else refused.push(diagnosticStoragePath(runId, kind));
   }
   return {
     runId,
     conflictDetection: true,
+    adapter: "launch_reservations",
     create,
     update,
     cleanup: {

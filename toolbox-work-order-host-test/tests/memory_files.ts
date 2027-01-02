@@ -1,15 +1,23 @@
-import type { ConditionalFiles } from "../bot/lib/conditional_files.js";
+import type { HostFiles } from "../bot/lib/conditional_files.js";
 
 type Entry = { text: string; etag: string };
 
+export type WriteCall = {
+  path: string;
+  scope: string | undefined;
+  ifMatch: string | null | undefined;
+};
+
 /** In-memory deployment file store with create-if-absent and etag checks. */
-export function memoryFiles(conflictDetection = true): ConditionalFiles & {
+export function memoryFiles(conflictDetection = true): HostFiles & {
   entries: Map<string, Entry>;
   writes: string[];
+  writeCalls: WriteCall[];
   providerCalls: number;
 } {
   const entries = new Map<string, Entry>();
   const writes: string[] = [];
+  const writeCalls: WriteCall[] = [];
   let version = 0;
   let chain = Promise.resolve();
   const nextEtag = () => {
@@ -27,6 +35,7 @@ export function memoryFiles(conflictDetection = true): ConditionalFiles & {
   return {
     entries,
     writes,
+    writeCalls,
     providerCalls: 0,
     capabilities: { conflictDetection },
     async read(path) {
@@ -38,6 +47,11 @@ export function memoryFiles(conflictDetection = true): ConditionalFiles & {
     },
     async write(path, data, options) {
       writes.push(path);
+      writeCalls.push({
+        path,
+        scope: options?.scope,
+        ifMatch: options?.ifMatch,
+      });
       await Promise.resolve();
       await serialize(() => {
         if (!conflictDetection) {
