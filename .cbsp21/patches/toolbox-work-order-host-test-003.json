@@ -118,6 +118,66 @@
       "intent": "Tell the agent the diagnostic uses the production reservation adapter.",
       "risk": "low",
       "behavior_change": "none"
+    },
+    {
+      "path": ".cbsp21/patches/toolbox-work-order-host-test-001.json",
+      "intent": "Prior host-test manifest retained on this branch.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": ".cbsp21/patches/toolbox-work-order-host-test-002.json",
+      "intent": "Prior race-diagnostic manifest retained on this branch.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/.gitignore",
+      "intent": "Keep local install and runtime state out of the test artifact.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/bot/agent.ts",
+      "intent": "Define the host-test agent with read-only built-in tools.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/bot/tools/execute_work_order.ts",
+      "intent": "Refuse every work-order launch before any GitHub or provider call.",
+      "risk": "medium",
+      "behavior_change": "execute_work_order always returns launched false."
+    },
+    {
+      "path": "toolbox-work-order-host-test/bot/tools/host_conflict_detection.ts",
+      "intent": "Expose a read-only diagnostic for host.files.capabilities.conflictDetection.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/package-lock.json",
+      "intent": "Lock the host-test dependency tree, including @grok/agent-sdk 0.8.9.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/package.json",
+      "intent": "Declare the host-test package, pinned SDK, tests, and type check.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/tests/dispatch_disabled.test.ts",
+      "intent": "Keep proving the artifact has no launch path.",
+      "risk": "low",
+      "behavior_change": "none"
+    },
+    {
+      "path": "toolbox-work-order-host-test/tsconfig.json",
+      "intent": "Type-check the host-test sources.",
+      "risk": "low",
+      "behavior_change": "none"
     }
   ]
 }
