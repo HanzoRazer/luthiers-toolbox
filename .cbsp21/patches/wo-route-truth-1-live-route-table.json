@@ -1,0 +1,88 @@
+{
+  "schema": "cbsp21_patch_input_v1",
+  "schema_version": "cbsp21_patch_input_v1",
+  "coverage_min": 1.0,
+  "patch_id": "wo-route-truth-1-live-route-table",
+  "title": "WO-ROUTE-TRUTH-1: route gates that see the real route table (backlog PR-03, TH-02)",
+  "intent": "On FastAPI 0.137 an included router is a wrapper object, so a plain loop over app.routes sees 6 or 10 of the 1,157 routes. The conflict gate parsed a manifest with no specs and checked 0 routes; the routing-truth endpoint reported 6; both passed. Every route gate now reads the live table through a walker and fails when that table is blind (empty, an unreadable node, or disagreeing with OpenAPI).",
+  "change_type": "fix",
+  "behavior_change": "GET /api/_meta/routing-truth now returns every served route (1,157 on a9a4d806, websockets with method WEBSOCKET) instead of 6; keys, route fields, sorting and the HEAD/OPTIONS drop are unchanged. CI only: check_route_conflicts.py and verify_api_wiring.py check the 1,157 live routes against a 14-entry baseline and fail on a new or a stale entry; the routing-truth gates fail when their route table fails non-vacuity; services/api/scripts/check_routing_truth.py cross-checks /openapi.json and prints 20 of the 1,060 undocumented paths; dump_and_assert_routes.py writes metrics/live_routes.json only with --write. No route, handler, app/main.py or endpoint_truth.json change.",
+  "risk_level": "medium",
+  "risk_notes": "Gates that passed on nothing now check the real table, so a real duplicate or a blind walk now fails api_wiring_gate.yml and routing_truth.yml. All gates pass on a9a4d806. The routing-truth response grows from 6 to 1,157 entries; its consumers are the routing-truth gate (reads paths) and two workflow wait steps (status only). FastAPI 0.137.2 gives a websocket route context an empty path; the endpoint falls back to the route's own path, which has no include prefix, and test_d2_framework_walker_matches_walk_live fails if that ever differs from walk_live. The HTTP truth gate's /openapi.json fetch has its own 300 s timeout (cold build measured 15.7 s).",
+  "base_sha": "a9a4d806",
+  "scope": {
+    "paths_in_scope": [
+      ".cbsp21/patches/wo-route-truth-1-live-route-table.json",
+      ".github/workflows/routing_truth.yml",
+      "scripts/ci/check_route_conflicts.py",
+      "scripts/ci/routing_truth_witness.py",
+      "scripts/ci/verify_api_wiring.py",
+      "scripts/generate_api_contract.py",
+      "scripts/governance/check_routing_truth.py",
+      "services/api/app/ci/manufacturing_output_walk.py",
+      "services/api/app/ci/route_conflicts_baseline.json",
+      "services/api/app/governance/governance_consolidated_router.py",
+      "services/api/scripts/check_routing_truth.py",
+      "services/api/scripts/dump_and_assert_routes.py",
+      "services/api/tests/ci/test_no_naive_route_walk.py",
+      "services/api/tests/ci/test_wo_route_truth_1.py",
+      "services/api/tests/pocket_open_items.json"
+    ],
+    "files_expected_to_change": [
+      ".cbsp21/patches/wo-route-truth-1-live-route-table.json",
+      ".github/workflows/routing_truth.yml",
+      "scripts/ci/check_route_conflicts.py",
+      "scripts/ci/routing_truth_witness.py",
+      "scripts/ci/verify_api_wiring.py",
+      "scripts/generate_api_contract.py",
+      "scripts/governance/check_routing_truth.py",
+      "services/api/app/ci/manufacturing_output_walk.py",
+      "services/api/app/ci/route_conflicts_baseline.json",
+      "services/api/app/governance/governance_consolidated_router.py",
+      "services/api/scripts/check_routing_truth.py",
+      "services/api/scripts/dump_and_assert_routes.py",
+      "services/api/tests/ci/test_no_naive_route_walk.py",
+      "services/api/tests/ci/test_wo_route_truth_1.py",
+      "services/api/tests/pocket_open_items.json"
+    ]
+  },
+  "diff_articulation": {
+    "what_changed": "manufacturing_output_walk.py gains blind_problems and assert_not_blind (raises BlindRouteTable). The routing-truth endpoint lists routes through fastapi.routing.iter_route_contexts. check_route_conflicts.py imports the app and walks its table (source parsing removed); baseline = the 14 live duplicates, POST /api/preview removed; a stale entry fails. verify_api_wiring.py calls it and its live_route_table uses the shared helper. The HTTP and offline routing-truth gates, generate_api_contract.py and a new scripts/ci/routing_truth_witness.py (replacing the workflow's inline Python) read the live table. The naive-walk guard scans all of services/api/app and services/api/tests. dump_and_assert_routes.py writes only with --write. Ledger: rows 164-167.",
+    "why_not_redundant": "On a9a4d806: check_route_conflicts.py prints 'Scanned 0 routers, found 0 total routes ... PASS'; verify_api_wiring.py reports 'No conflicts among 0 routes'; GET /api/_meta/routing-truth returns count 6 while walk_live finds 1,157 routes; the truth gate exits 0 when given only those 6."
+  },
+  "verification": {
+    "commands_run": [
+      "cd services/api && py -3.11 -m pytest tests/ci/test_wo_route_truth_1.py -rA --junitxml (red on a9a4d806: 31 failed, 1 passed)",
+      "cd services/api && py -3.11 -m pytest <T8 list> -rA --junitxml",
+      "cd services/api && py -3.11 -m pytest tests/test_output_sweep.py tests/test_pocket_open_items.py -rA --junitxml",
+      "cd services/api && python ../../scripts/ci/check_route_conflicts.py",
+      "cd services/api && python ../../scripts/ci/verify_api_wiring.py",
+      "cd services/api && python ../../scripts/ci/routing_truth_witness.py",
+      "cd services/api && python scripts/check_routing_truth.py (against uvicorn app.main:app, cold)",
+      "python scripts/governance/check_routing_truth.py",
+      "python ci/file_size_gate.py",
+      "cd services/api && python -m app.ci.check_complexity --baseline app/ci/complexity_baseline.json",
+      "cd services/api && python -m app.ci.check_duplication --threshold 100",
+      "python scripts/ci/check_unmounted_routers.py",
+      "python scripts/ci/check_cbsp21_patch_input.py --base origin/main --head HEAD",
+      "python scripts/ci/check_cbsp21_gate.py --changed-files $(git diff --name-only origin/main...HEAD)"
+    ]
+  },
+  "files": [
+    {"path": ".cbsp21/patches/wo-route-truth-1-live-route-table.json", "intent": "This manifest.", "risk": "low", "behavior_change": "none"},
+    {"path": ".github/workflows/routing_truth.yml", "intent": "The witness step runs scripts/ci/routing_truth_witness.py instead of inline Python; the path filter adds that script and services/api/scripts/check_routing_truth.py. Step names and pass/fail meaning unchanged.", "risk": "low", "behavior_change": "The witness sees 1,157 routes; a blind table writes status=BLIND, which the mounted-route step refuses."},
+    {"path": "scripts/ci/check_route_conflicts.py", "intent": "Live-table conflict check with handler report, stale-baseline failure and non-vacuity.", "risk": "medium", "behavior_change": "Checks 1,157 routes instead of 0; fails on a new conflict, a stale baseline entry, or a blind table."},
+    {"path": "scripts/ci/routing_truth_witness.py", "intent": "New. The routing-truth witness text, from the live table.", "risk": "low", "behavior_change": "CI only."},
+    {"path": "scripts/ci/verify_api_wiring.py", "intent": "Conflict check calls check_route_conflicts.check_live and carries the real count; a missing checker fails instead of skipping; live_route_table uses the shared helper.", "risk": "medium", "behavior_change": "Route Conflicts check covers 1,157 routes."},
+    {"path": "scripts/generate_api_contract.py", "intent": "Reads the live table through assert_not_blind. Not run in CI; contracts/api_endpoints.json is not regenerated here.", "risk": "low", "behavior_change": "none in CI"},
+    {"path": "scripts/governance/check_routing_truth.py", "intent": "_actual_pairs through assert_not_blind; undocumented list shortened to the count and first 20.", "risk": "low", "behavior_change": "Warning-only in CI: sees 1,127 /api pairs instead of 5; missing drops from 40 to 19."},
+    {"path": "services/api/app/ci/manufacturing_output_walk.py", "intent": "BlindRouteTable, blind_problems and assert_not_blind. Nothing else changes.", "risk": "low", "behavior_change": "CI helper."},
+    {"path": "services/api/app/ci/route_conflicts_baseline.json", "intent": "The 14 live duplicates; POST /api/preview (not a conflict) removed.", "risk": "low", "behavior_change": "CI baseline."},
+    {"path": "services/api/app/governance/governance_consolidated_router.py", "intent": "_get_routes_from_app via fastapi.routing.iter_route_contexts with path_format; websockets included as WEBSOCKET.", "risk": "medium", "behavior_change": "GET /api/_meta/routing-truth returns 1,157 routes instead of 6, same shape."},
+    {"path": "services/api/scripts/check_routing_truth.py", "intent": "Non-vacuity: fail when the endpoint returns nothing or omits an /openapi.json path; undocumented list shortened to the count and first 20.", "risk": "low", "behavior_change": "CI only; passes on a9a4d806."},
+    {"path": "services/api/scripts/dump_and_assert_routes.py", "intent": "Write metrics/live_routes.json only with --write; main split into helpers to stay under complexity 15.", "risk": "low", "behavior_change": "A plain run no longer rewrites a tracked file."},
+    {"path": "services/api/tests/ci/test_no_naive_route_walk.py", "intent": "Scan services/api/app and services/api/tests too; detect client.app.routes; KNOWN updated, the two NOT REPAIRED entries removed by repair; in-memory overrides and stale_known for fail proofs; text pre-filter.", "risk": "low", "behavior_change": "Guard test."},
+    {"path": "services/api/tests/ci/test_wo_route_truth_1.py", "intent": "New: T1 to T7.", "risk": "low", "behavior_change": "New tests."},
+    {"path": "services/api/tests/pocket_open_items.json", "intent": "Rows 164-167 (second commit).", "risk": "low", "behavior_change": "Ledger only."}
+  ]
+}

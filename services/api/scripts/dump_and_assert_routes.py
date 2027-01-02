@@ -12,13 +12,15 @@ WHY THIS EXISTS
 
 WHAT IT DOES
     1. Imports app.main:app (pure introspection; no port bind, no server start).
-    2. Writes the composed route table to metrics/live_routes.json.
+    2. With --write only, writes the composed route table to
+       metrics/live_routes.json (a tracked file; a plain run leaves it alone).
     3. Counts (METHOD path) collisions across the whole surface (informational).
     4. Asserts each MVP-path URL appears exactly once. Exit 1 if any MVP-path
        URL is missing or duplicated; exit 0 otherwise.
 
 RUN
-    cd services/api && python scripts/dump_and_assert_routes.py
+    cd services/api && python scripts/dump_and_assert_routes.py            # check only
+    cd services/api && python scripts/dump_and_assert_routes.py --write    # also rewrite the dump
 
 STATUS
     UNRUN as of 2026-05-30 (authored without a working shell this session).
@@ -88,19 +90,15 @@ def collect_routes(app=None):
     ]
 
 
-def main() -> int:
-    routes = collect_routes()
-
+def _write_dump(routes) -> Path:
     METRICS_DIR.mkdir(parents=True, exist_ok=True)
     out_path = METRICS_DIR / "live_routes.json"
     out_path.write_text(json.dumps(routes, indent=2), encoding="utf-8")
+    return out_path
 
-    # Whole-surface collision count (informational; this is the real number that
-    # the static "68" should be reconciled against).
-    keys = [f"{m} {rt['path']}" for rt in routes for m in rt["methods"]]
-    collisions = {k: c for k, c in Counter(keys).items() if c > 1}
 
-    # MVP-path assertions.
+def _mvp_checks(routes) -> tuple[dict, list]:
+    """Prefix hit counts, and every MVP-path URL not resolved exactly once."""
     mvp_problems = []
     for p in MVP_EXACT:
         n = sum(1 for rt in routes if rt["path"] == p)
@@ -113,6 +111,24 @@ def main() -> int:
     for prefix, n in mvp_prefix_hits.items():
         if n == 0:
             mvp_problems.append({"url": prefix, "count": 0, "kind": "prefix-missing"})
+    return mvp_prefix_hits, mvp_problems
+
+
+def main(argv=None) -> int:
+    """Assert the MVP paths. Writes metrics/live_routes.json only with --write.
+
+    TH-02: every run used to rewrite the tracked file, so a check left a diff.
+    """
+    argv = sys.argv[1:] if argv is None else argv
+    routes = collect_routes()
+    out_path = _write_dump(routes) if "--write" in argv else None
+
+    # Whole-surface collision count (informational; this is the real number that
+    # the static "68" should be reconciled against).
+    keys = [f"{m} {rt['path']}" for rt in routes for m in rt["methods"]]
+    collisions = {k: c for k, c in Counter(keys).items() if c > 1}
+
+    mvp_prefix_hits, mvp_problems = _mvp_checks(routes)
 
     report = {
         "total_routes": len(routes),
@@ -120,7 +136,7 @@ def main() -> int:
         "collisions": collisions,
         "mvp_prefix_hits": mvp_prefix_hits,
         "mvp_problems": mvp_problems,
-        "live_routes_path": str(out_path),
+        "live_routes_path": str(out_path) if out_path else None,
     }
     print(json.dumps(report, indent=2))
 

@@ -6,7 +6,9 @@ on:
       - "services/api/pyproject.toml"
       - "services/api/app/**"
       - "services/api/app/data/endpoint_truth.json"
+      - "services/api/scripts/check_routing_truth.py"
       - "scripts/governance/check_routing_truth.py"
+      - "scripts/ci/routing_truth_witness.py"
   push:
     branches: [ main ]
 
@@ -76,44 +78,7 @@ jobs:
 
       - name: Capture routing-truth route witness
         run: |
-          python - <<'PY'
-          from pathlib import Path
-          import os
-          import traceback
-
-          witness = Path(os.environ["GITHUB_WORKSPACE"]) / "routing_truth_route_witness.txt"
-          expected = "/api/_meta/routing-truth"
-
-          try:
-              from fastapi.routing import APIRoute
-              from app.main import app
-
-              routes = sorted(
-                  route.path
-                  for route in app.routes
-                  if isinstance(route, APIRoute)
-              )
-              meta_routes = [path for path in routes if "routing" in path or path.startswith("/api/_meta")]
-              status = "MOUNTED" if expected in routes else "NOT_MOUNTED"
-              lines = [
-                  f"status={status}",
-                  f"expected={expected}",
-                  "routing_or_meta_routes:",
-                  *[f"- {path}" for path in meta_routes],
-                  f"total_routes={len(routes)}",
-              ]
-          except Exception:
-              lines = [
-                  "status=IMPORT_ERROR",
-                  f"expected={expected}",
-                  "traceback:",
-                  traceback.format_exc(),
-              ]
-
-          text = "\n".join(lines) + "\n"
-          witness.write_text(text, encoding="utf-8")
-          print(text)
-          PY
+          python ../../scripts/ci/routing_truth_witness.py
 
       - name: Upload routing-truth route witness
         uses: actions/upload-artifact@v4

@@ -8,7 +8,11 @@ Compares:
 
 Outputs:
   - ❌ missing: documented but not mounted (fail for required lanes)
-  - ⚠️  undocumented: mounted but not documented (warning by default)
+  - ⚠️  undocumented: mounted but not documented (warning by default; the
+    count and the first 20 are printed)
+  - ❌ non-vacuity: the endpoint returned no routes, or GET /openapi.json on
+    the same server documents a path the endpoint did not return. The endpoint
+    once reported 6 of 1,157 routes and this gate passed (TH-02).
 
 Lane policy:
   - Fail lanes (default): CORE,META,OPERATION,RMOS
@@ -165,6 +169,34 @@ def _runtime_paths(runtime_doc: Dict[str, Any]) -> Set[str]:
     return out
 
 
+UNDOC_SHOWN = 20
+# The first GET /openapi.json builds the document: 15.7 s locally for 1,137
+# operations (2027-01-01), past the 10 s used for the routing-truth fetch.
+OPENAPI_TIMEOUT_S = 300
+
+
+def _openapi_paths(doc: Dict[str, Any]) -> Set[str]:
+    paths = doc.get("paths")
+    if not isinstance(paths, dict) or not paths:
+        raise RuntimeError("/openapi.json has no 'paths': the cross-check cannot run")
+    return {_norm_path(str(p)) for p in paths}
+
+
+def _non_vacuity_problems(runtime: Set[str], documented: Set[str]) -> List[str]:
+    """Why the endpoint's route list cannot be trusted. Empty means it passes."""
+    problems: List[str] = []
+    if not runtime:
+        problems.append("the routing-truth endpoint returned 0 routes")
+    absent = sorted(documented - runtime)
+    if absent:
+        shown = ", ".join(absent[:UNDOC_SHOWN])
+        more = f" ... and {len(absent) - UNDOC_SHOWN} more" if len(absent) > UNDOC_SHOWN else ""
+        problems.append(
+            f"{len(absent)} path(s) in /openapi.json are absent from the routing-truth endpoint: {shown}{more}"
+        )
+    return problems
+
+
 def main() -> int:
     api_url = os.getenv("ROUTING_TRUTH_API_URL", "http://127.0.0.1:8000").rstrip("/")
     truth_path = Path(os.getenv("ROUTING_TRUTH_TRUTH_FILE", "services/api/app/data/endpoint_truth.json"))
@@ -192,12 +224,20 @@ def main() -> int:
 
     used_path, rt = _try_fetch_any(api_url, candidate_paths)
     runtime = _runtime_paths(rt)
+    documented = _openapi_paths(_fetch_json(f"{api_url}/openapi.json", timeout_s=OPENAPI_TIMEOUT_S))
 
     missing_required = sorted(expected_required - runtime)
     missing_any = sorted(expected_all - runtime)
     undocumented = sorted(runtime - expected_all)
 
     exit_code = 0
+
+    blind = _non_vacuity_problems(runtime, documented)
+    if blind:
+        print("❌ NON-VACUITY: the routing-truth endpoint does not show the app's route table:")
+        for problem in blind:
+            print(f"  - non-vacuity: {problem}")
+        exit_code = 1
 
     if missing_required:
         print("❌ MISSING REQUIRED ENDPOINTS (documented but not mounted):")
@@ -217,9 +257,11 @@ def main() -> int:
         if fail_on_undoc:
             msg = "❌ UNDOCUMENTED ENDPOINTS (mounted but not in truth file):"
         if warn_on_undoc or fail_on_undoc:
-            print(msg)
-            for p in undocumented:
+            print(f"{msg} {len(undocumented)}; first {min(UNDOC_SHOWN, len(undocumented))}:")
+            for p in undocumented[:UNDOC_SHOWN]:
                 print(f"  - {p}")
+            if len(undocumented) > UNDOC_SHOWN:
+                print(f"  ... and {len(undocumented) - UNDOC_SHOWN} more")
         if fail_on_undoc:
             exit_code = 1
 
@@ -231,6 +273,8 @@ def main() -> int:
     print(f"Expected(all): {len(expected_all)}")
     print(f"Expected(required): {len(expected_required)}")
     print(f"Runtime: {len(runtime)}")
+    print(f"OpenAPI paths: {len(documented)}")
+    print(f"Non-vacuity problems: {len(blind)}")
     print(f"Missing(required): {len(missing_required)}")
     print(f"Undocumented: {len(undocumented)}")
 

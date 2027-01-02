@@ -19,7 +19,7 @@ from typing import Any, Dict, List
 
 from fastapi import APIRouter, Request
 from fastapi.responses import PlainTextResponse
-from fastapi.routing import APIRoute
+from fastapi.routing import iter_route_contexts
 
 from .endpoint_stats import snapshot_prometheus_text
 from ..observability.metrics import render_prometheus as render_rmos_cam_metrics
@@ -33,16 +33,29 @@ router = APIRouter(prefix="/api/_meta", tags=["Meta", "Governance"])
 # ===========================================================================
 
 def _get_routes_from_app(app: Any) -> List[Dict[str, Any]]:
-    """Extract route information from the FastAPI app."""
+    """Every served route, through included routers (TH-02).
+
+    On FastAPI 0.137 an included router is a wrapper object, so a plain loop
+    over ``app.routes`` saw 6 of 1,157 routes. ``iter_route_contexts`` descends
+    the wrappers. Paths use ``path_format`` (``{file_path}``, as OpenAPI writes
+    it). FastAPI 0.137.2 gives a websocket context an empty path; the route's
+    own path is used then, which carries no include prefix. A test compares this
+    list with the CI walker, so a prefixed websocket or an ``app.mount()`` fails
+    there rather than here.
+    """
     routes = []
-    for route in app.routes:
-        if isinstance(route, APIRoute):
-            routes.append({
-                "path": route.path,
-                "methods": sorted(route.methods - {"HEAD", "OPTIONS"}) if route.methods else [],
-                "name": route.name or "",
-                "endpoint": route.endpoint.__name__ if route.endpoint else "",
-            })
+    for context in iter_route_contexts(app.routes):
+        route = context.original_route
+        is_socket = "WebSocket" in type(route).__name__
+        path = context.path_format or getattr(route, "path_format", None) or getattr(route, "path", "")
+        methods = {"WEBSOCKET"} if is_socket else set(context.methods or ())
+        endpoint = context.endpoint or getattr(route, "endpoint", None)
+        routes.append({
+            "path": path,
+            "methods": sorted(methods - {"HEAD", "OPTIONS"}),
+            "name": context.name or getattr(route, "name", "") or "",
+            "endpoint": getattr(endpoint, "__name__", "") if endpoint else "",
+        })
     return sorted(routes, key=lambda r: r["path"])
 
 

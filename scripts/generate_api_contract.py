@@ -32,15 +32,17 @@ def extract_endpoints():
         print("Make sure you're running from the repo root with dependencies installed.")
         sys.exit(1)
 
+    # TH-02: walk included routers; a plain loop over app.routes saw 10 of
+    # 1,157 routes on FastAPI 0.137. assert_not_blind refuses a blind table.
+    from app.ci.manufacturing_output_walk import assert_not_blind
+
     endpoints = {}
 
-    for route in app.routes:
-        # Skip internal routes
-        if not hasattr(route, 'path'):
+    for route in assert_not_blind(app):
+        if route.method == "WEBSOCKET":
             continue
-
         path = route.path
-        methods = list(route.methods - {"HEAD", "OPTIONS"}) if hasattr(route, 'methods') else []
+        methods = [route.method]
 
         if not path.startswith("/api"):
             # Include health and metrics but skip others
@@ -49,7 +51,7 @@ def extract_endpoints():
 
         # Get description from docstring if available
         description = ""
-        if hasattr(route, 'endpoint') and route.endpoint.__doc__:
+        if route.endpoint is not None and route.endpoint.__doc__:
             description = route.endpoint.__doc__.strip().split('\n')[0]
 
         # Determine category from path

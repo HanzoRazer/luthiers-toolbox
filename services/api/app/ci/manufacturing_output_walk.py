@@ -221,3 +221,53 @@ def reconcile(live: list[LiveRoute], schema: dict, mounted: dict[str, dict] | No
     for mount, child_schema in sorted((mounted or {}).items()):
         problems.extend(_reconcile_one(live, child_schema, mount))
     return problems
+
+
+class BlindRouteTable(RuntimeError):
+    """The route table a gate was about to check cannot be trusted (TH-02)."""
+
+
+def blind_problems(app, live: list[LiveRoute], unresolved: list[UnresolvedRoute]) -> list[str]:
+    """Why a walked route table cannot be trusted. Empty means it passes non-vacuity.
+
+    Three reasons, no hard-coded count: the walk found nothing; it met a node it
+    cannot descend; or it disagrees with the app's own OpenAPI documents
+    (``reconcile`` against the parent document and each mounted app's).
+    """
+    problems: list[str] = []
+    if not live:
+        problems.append("non-vacuity: route walk found 0 routes: nothing was verified")
+    if unresolved:
+        where = ", ".join(f"{u.type_name} at '{u.prefix}'" for u in unresolved[:3])
+        problems.append(f"non-vacuity: route walk could not read {len(unresolved)} node(s): {where}")
+    documents = {"": app.openapi(), **mounted_schemas(app.routes)}
+    for mount, schema in sorted(documents.items()):
+        owner = f"mounted app '{mount}'" if mount else "the app"
+        found = _reconcile_one(live, schema, mount)
+        missed = [item[len("openapi-only "):] for item in found if item.startswith("openapi-only ")]
+        extra = [item[len("live-only "):] for item in found if item.startswith("live-only ")]
+        if missed:
+            problems.append(
+                f"non-vacuity: {len(missed)} OpenAPI operation(s) of {owner} not found by the route walk, "
+                f"e.g. {missed[:3]}"
+            )
+        if extra:
+            problems.append(
+                f"non-vacuity: {len(extra)} walked route(s) of {owner} missing from its OpenAPI document, "
+                f"e.g. {extra[:3]}"
+            )
+    return problems
+
+
+def assert_not_blind(app, walk=walk_live) -> list[LiveRoute]:
+    """Walk ``app.routes`` and return the live list, or raise ``BlindRouteTable``.
+
+    Every route gate calls this before it checks anything, so a gate that
+    cannot see the table fails instead of passing on nothing. ``walk`` exists
+    for tests that feed a gate a blind table.
+    """
+    live, unresolved = walk(app.routes)
+    problems = blind_problems(app, live, unresolved)
+    if problems:
+        raise BlindRouteTable("route table failed non-vacuity: " + "; ".join(problems))
+    return live

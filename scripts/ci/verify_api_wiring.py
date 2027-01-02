@@ -103,29 +103,15 @@ def live_route_table(app: Any) -> Tuple[List[Any], List[str]]:
     """Live routes through nested routers, plus reasons the table is not trustworthy.
 
     F001: a plain loop over ``app.routes`` sees only top-level objects (10 of
-    1,157 on FastAPI 0.137). A non-empty problem list fails the gate: an empty
-    table, a node the walk cannot descend, or an operation OpenAPI documents
-    that the walk did not find.
+    1,157 on FastAPI 0.137). A non-empty problem list fails the gate. The
+    reasons come from the shared non-vacuity helper (TH-02): an empty table, a
+    node the walk cannot descend, or a difference from the app's OpenAPI
+    documents in either direction.
     """
-    from app.ci.manufacturing_output_walk import mounted_schemas, normalize_path, openapi_operations, walk_live
+    from app.ci.manufacturing_output_walk import blind_problems, walk_live
 
     live, unresolved = walk_live(app.routes)
-    problems: List[str] = []
-    if not live:
-        problems.append("route walk found 0 routes: nothing was verified")
-    if unresolved:
-        where = ", ".join(f"{u.type_name} at '{u.prefix}'" for u in unresolved[:3])
-        problems.append(f"route walk could not read {len(unresolved)} node(s): {where}")
-    seen = {(r.method, r.path) for r in live}
-    # Each app is checked against its own document: the parent's does not list mounted routes.
-    documents = {"": app.openapi(), **mounted_schemas(app.routes)}
-    for mount, schema in sorted(documents.items()):
-        documented = {(m, normalize_path(mount + path)) for m, path in openapi_operations(schema)}
-        missed = sorted(documented - seen)
-        if missed:
-            owner = f"mounted app '{mount}'" if mount else "the app"
-            problems.append(f"{len(missed)} OpenAPI operation(s) of {owner} not found by the route walk, e.g. {missed[:3]}")
-    return live, problems
+    return live, blind_problems(app, live, unresolved)
 
 
 # The only paths this script sends requests to. Discovery covers every route;
@@ -216,8 +202,13 @@ def check_openapi_generation(app: Any, verbose: bool = False) -> CheckResult:
     return result
 
 
-def check_route_conflicts(verbose: bool = False) -> CheckResult:
-    """Check for duplicate route registrations."""
+def check_route_conflicts(verbose: bool = False, app: Any = None, walk: Any = None,
+                          baseline: Optional[set] = None) -> CheckResult:
+    """Duplicate method+path registrations in the live table (TH-02).
+
+    Uses check_route_conflicts.check_live, which walks the real table and fails
+    a blind one. A missing checker is a failure, not a skip.
+    """
     result = CheckResult(
         name="Route Conflicts",
         passed=True,
@@ -225,45 +216,35 @@ def check_route_conflicts(verbose: bool = False) -> CheckResult:
         details=[],
     )
 
-    # Import and run the route conflict detector
     try:
         sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
-        from check_route_conflicts import parse_manifest, module_to_path, extract_routes_from_file, find_conflicts, load_baseline
+        import check_route_conflicts as conflicts_gate
+        from app.ci.manufacturing_output_walk import walk_live
 
-        specs = parse_manifest()
-        all_routes = []
-
-        for spec in specs:
-            file_path = module_to_path(spec.module)
-            if file_path:
-                routes = extract_routes_from_file(file_path, spec.prefix)
-                all_routes.extend(routes)
-
-        conflicts = find_conflicts(all_routes)
-        
-        # Filter out baselined conflicts
-        baseline = load_baseline()
-        new_conflicts = {
-            k: v for k, v in conflicts.items()
-            if f"{k[0]} {k[1]}" not in baseline
-        }
-
-        if new_conflicts:
+        report = conflicts_gate.check_live(app, walk=walk or walk_live, baseline=baseline)
+        known = len(report.conflicts) - len(report.new)
+        if report.new or report.stale:
             result.passed = False
-            result.message = f"{len(new_conflicts)} NEW route conflict(s) detected"
-            for (method, path), routes in new_conflicts.items():
-                result.details.append(f"CONFLICT: {method} {path} ({len(routes)} definitions)")
-        elif conflicts:
-            result.message = f"{len(conflicts)} known conflicts (baselined), 0 new among {len(all_routes)} routes"
+            parts = []
+            if report.new:
+                parts.append(f"{len(report.new)} NEW route conflict(s) detected")
+            if report.stale:
+                parts.append(f"{len(report.stale)} stale baseline entr(ies)")
+            result.message = ", ".join(parts) + f" among {report.route_count} routes"
+            for key in report.new:
+                result.details.extend(conflicts_gate.describe(key, report.conflicts[key]))
+            result.details.extend(f"STALE BASELINE: {key}" for key in report.stale)
+        elif known:
+            result.message = f"{known} known conflicts (baselined), 0 new among {report.route_count} routes"
         else:
-            result.message = f"No conflicts among {len(all_routes)} routes"
+            result.message = f"No conflicts among {report.route_count} routes"
+        if verbose:
+            for key in sorted(set(report.conflicts) - set(report.new)):
+                result.details.extend(conflicts_gate.describe(key, report.conflicts[key]))
 
-    except ImportError:
-        result.message = "Route conflict checker not available (check_route_conflicts.py)"
-        result.details.append("Skipped - install check_route_conflicts.py")
     except Exception as e:
         result.passed = False
-        result.message = f"Route conflict check failed: {e}"
+        result.message = f"Route conflict check failed: {type(e).__name__}: {e}"
 
     return result
 
@@ -452,7 +433,7 @@ def run_verification(verbose: bool = False) -> WiringReport:
         report.passed = False
 
     # Check 4: Route conflicts
-    result = check_route_conflicts(verbose)
+    result = check_route_conflicts(verbose, app)
     report.checks.append(result)
     if not result.passed:
         report.passed = False

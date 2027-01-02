@@ -8,7 +8,8 @@ This version imports the app directly (no server startup required), making it fa
 for local development and simpler in CI.
 
 Compares path + method pairs:
-  truth routes[]  vs  app.router.routes (APIRoute)
+  truth routes[]  vs  the live route table (walk_live through included
+  routers, checked by assert_not_blind; TH-02)
 
 Notes:
 - HEAD is ignored (FastAPI/Starlette often exposes HEAD implicitly for GET).
@@ -143,24 +144,22 @@ def _truth_pairs(truth: dict) -> Tuple[Set[Pair], list]:
     return out, warnings
 
 
-def _actual_pairs(app) -> Set[Pair]:
+def _actual_pairs(app, walk=None) -> Set[Pair]:
+    """HTTP (METHOD, PATH) pairs the app serves, through included routers (TH-02).
+
+    The plain loop over app.router.routes that was here saw 6 of 1,157 routes
+    on FastAPI 0.137. The table now comes from assert_not_blind, which raises
+    BlindRouteTable when it is empty, unreadable or disagrees with OpenAPI.
+    """
+    from app.ci.manufacturing_output_walk import assert_not_blind, walk_live
+
     out: Set[Pair] = set()
-
-    for route in app.router.routes:
-        if not isinstance(route, APIRoute):
+    for route in assert_not_blind(app, walk=walk or walk_live):
+        if route.method == "WEBSOCKET" or route.method in IGNORED_METHODS:
             continue
-
-        path = route.path
-
-        if ENFORCE_API_PREFIX_ONLY and not str(path).startswith("/api"):
+        if ENFORCE_API_PREFIX_ONLY and not route.path.startswith("/api"):
             continue
-
-        for m in route.methods or []:
-            mm = str(m).upper()
-            if mm in IGNORED_METHODS:
-                continue
-            out.add((mm, str(path)))
-
+        out.add((route.method, route.path))
     return out
 
 
@@ -184,7 +183,10 @@ def main() -> int:
         return _die(f"Failed to import app: {e}")
 
     truth_set, sunset_warnings = _truth_pairs(truth)
-    actual_set = _actual_pairs(app)
+    try:
+        actual_set = _actual_pairs(app)
+    except Exception as e:  # BlindRouteTable: the table cannot be trusted
+        return _die(str(e))
 
     missing = truth_set - actual_set
     undocumented = actual_set - truth_set
@@ -204,10 +206,14 @@ def main() -> int:
         exit_code = 1
 
     if undocumented:
-        print("\n[WARN] Undocumented routes (implemented but not in truth):")
-        for method, path in sorted(undocumented):
+        # Undocumented is warning by default, not failure. The real table has
+        # about 1,100 of them; print the count and the first 20.
+        shown = sorted(undocumented)[:20]
+        print(f"\n[WARN] Undocumented routes (implemented but not in truth): {len(undocumented)}; first {len(shown)}:")
+        for method, path in shown:
             print(f"  {method:<6} {path}")
-        # Undocumented is warning by default, not failure
+        if len(undocumented) > len(shown):
+            print(f"  ... and {len(undocumented) - len(shown)} more")
 
     # Summary
     print(f"\n--- Routing Truth Summary ---")

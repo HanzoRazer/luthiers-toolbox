@@ -1,6 +1,19 @@
 {
-  "description": "Known route conflicts (existing debt)",
+  "description": "Known route conflicts (existing debt). Each entry must still conflict; see ledger row 164.",
   "allowed_conflicts": [
-    "POST /api/preview"
+    "GET /api/_meta/routing-truth",
+    "GET /api/health",
+    "GET /api/instrument/soundhole/types",
+    "GET /api/instrument/tuning-machine/post-heights",
+    "GET /api/instrument/tuning-machine/string-trees",
+    "POST /api/instrument/nut-compensation",
+    "POST /api/instrument/nut-compensation/compare",
+    "POST /api/instrument/soundhole",
+    "POST /api/instrument/soundhole/check-position",
+    "POST /api/instrument/tuning-machine",
+    "POST /api/instrument/tuning-machine/required-height",
+    "POST /api/saw/batch/approve",
+    "POST /api/saw/batch/plan",
+    "POST /api/saw/batch/spec"
   ]
 }
